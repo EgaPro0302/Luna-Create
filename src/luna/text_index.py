@@ -34,12 +34,16 @@ def blocks(path, stop):
         line = 1
         pending = ''
         start = end = 1
+        carry = ''
         while raw := f.readline(WIDTH*4):
             if stop():
                 raise InterruptedError
             if '\x00' in raw:
                 raise ValueError('Это не текстовый файл.')
-            text = raw.rstrip('\n')
+            # A bounded read can end inside a word. Finish the physical line
+            # before applying paragraph boundaries or inserting a newline.
+            text = carry + raw.rstrip('\n')
+            carry = ''
             if pending and (HEADING.match(text) or len(pending)+len(text)+1>WIDTH):
                 yield start,end,pending
                 pending = ''
@@ -48,18 +52,17 @@ def blocks(path, stop):
                 cut = WIDTH if cut<0 else cut
                 yield line,line,text[:cut]
                 text = text[cut-96:]
+            if not raw.endswith('\n') and len(raw)==WIDTH*4:
+                carry = text
+                continue
             if text.strip():
                 if not pending:
                     start = line
                 end = line
                 pending = (pending+'\n'+text) if pending else text
-            if raw.endswith('\n'):
-                line += 1
-            elif pending and len(raw)==WIDTH*4:
-                # The next bounded read continues the same physical line.
-                yield start,line,pending
-                pending = pending[-96:]
-                start = line
+            line += 1
+        if carry.strip():
+            yield line,line,carry
         if pending.strip():
             yield start,end,pending
 
@@ -68,7 +71,7 @@ def stamp(path):
     s = path.stat()
     if not path.is_file() or s.st_size>MAX_BYTES:
         raise ValueError('Выберите обычный TXT размером до 64 МиБ.')
-    return f'{s.st_dev}:{s.st_ino}:{s.st_size}:{s.st_mtime_ns}:{s.st_ctime_ns}:2'
+    return f'{s.st_dev}:{s.st_ino}:{s.st_size}:{s.st_mtime_ns}:{s.st_ctime_ns}:3'
 
 
 def ensure(db,path,stop):
@@ -149,14 +152,7 @@ def search(path,question,cache,stop):
                     if len(candidates)<9:
                         take(pool[round(i*(len(pool)-1)/max(1,min(count,len(pool))-1))])
         selected = []
-        seen = set()
         for seq,first,last,body in candidates.values():
-            if body in seen:
-                continue
-            seen.add(body)
             label = f'строка {first}' if first==last else f'строки {first}–{last}'
-            lines = body.splitlines()
-            if len(lines)>4 and len(set(lines))<len(lines)//2:
-                body = '\n'.join(dict.fromkeys(lines))
             selected.append((label,body))
         return selected,n

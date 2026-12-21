@@ -60,6 +60,10 @@ class Engine:
                 self.process.kill()
                 self.process.wait()
 
+    def close(self):
+        self.stop()
+        self.temp.cleanup()
+
     def interrupt(self):
         if self.process and self.process.poll() is None:
             self.process.kill()
@@ -77,17 +81,25 @@ class Engine:
             if groups:
                 self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()
             status(used)
-            payload = dict(model=MODEL,messages=messages,stream=True,max_tokens=OUTPUT,temperature=.35)
+            payload = dict(model=MODEL,messages=messages,stream=True,max_tokens=OUTPUT,temperature=.15 if groups else .25)
+            complete = False
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
                 for line in response.iter_lines():
                     if cancelled():
                         break
-                    if not line.startswith('data:') or line.endswith('[DONE]'):
+                    if line.strip()=='data: [DONE]':
+                        complete = True
+                        break
+                    if not line.startswith('data:'):
                         continue
                     choice = json.loads(line[5:])['choices'][0]
                     if piece:=choice['delta'].get('content'):
                         emit(piece)
+                    if choice.get('finish_reason'):
+                        complete = True
                     if choice.get('finish_reason')=='length':
                         emit('\n\n[Достигнут лимит ответа]')
+            if not complete and not cancelled():
+                raise RuntimeError('Модель прервала ответ. Повторите запрос.')
         return source

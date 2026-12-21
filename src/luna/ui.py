@@ -2,9 +2,10 @@ import os, sys, html, logging
 from pathlib import Path
 from PySide6.QtWidgets import *
 from PySide6.QtCore import QSize, Qt, QThread, Signal, QTimer, QStandardPaths, QSettings
-from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor
+from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor, QTextCharFormat
 from PySide6.QtSvgWidgets import QSvgWidget
 from .engine import Engine
+from .instance import Instance
 from .router import ASSETS
 from .storage import database
 from .dialogs import Memory, Files, Settings
@@ -69,7 +70,7 @@ class Job(QThread):
 class Window(QWidget):
     def __init__(self,folder):
         super().__init__()
-        self.setWindowTitle('Luna 0.1.2')
+        self.setWindowTitle('Luna 0.1.3')
         self.setWindowIcon(QIcon(ICON))
         self.resize(1180,780)
         self.setMinimumSize(900,620)
@@ -88,6 +89,7 @@ class Window(QWidget):
         self.job = self.chat = self.path = None
         self.closing = False
         self.partial = ''
+        self.stream_key = None
         self.history = []
         root = QHBoxLayout(self)
         root.setContentsMargins(0,0,0,0)
@@ -357,11 +359,23 @@ class Window(QWidget):
         bar.setValue(bar.maximum()-distance)
 
     def draw(self):
+        # The completed transcript does not change while tokens arrive.
+        key = (self.chat,len(self.history),self.count,self.view.font().pointSize())
+        if self.partial and self.stream_key==key and self.partial.startswith(self.rendered):
+            bar = self.view.verticalScrollBar()
+            follow = bar.maximum()-bar.value()<30
+            addition = self.partial[len(self.rendered):]
+            self.stream_cursor.insertText(addition)
+            self.rendered = self.partial
+            if follow:
+                bar.setValue(bar.maximum())
+            return
+        self.stream_key = None
         self.older.setVisible(len(self.history)>self.count)
         self.stack.setCurrentIndex(int(bool(self.history)))
         self.copy.setVisible(any(r=='assistant' for r,_,_ in self.history))
         output = []
-        for role,text,source in self.history[-self.count:] + ([('assistant',self.partial,'')] if self.partial else []):
+        for role,text,source in self.history[-self.count:]:
             user = role=='user'
             name = 'Вы' if user else 'Luna'
             color = '#beb7ce' if user else '#c099ff'
@@ -381,6 +395,15 @@ class Window(QWidget):
         follow = bar.maximum()-bar.value()<30 or not self.partial
         position = bar.value()
         self.view.setHtml(''.join(output))
+        if self.partial:
+            self.stream_key = key
+            self.rendered = self.partial
+            self.stream_cursor = QTextCursor(self.view.document())
+            self.stream_cursor.movePosition(QTextCursor.End)
+            self.stream_cursor.insertHtml('<p style="color:#c099ff"><b>Luna</b></p>')
+            self.stream_cursor.insertBlock()
+            self.stream_cursor.setCharFormat(QTextCharFormat())
+            self.stream_cursor.insertText(self.partial)
         bar = self.view.verticalScrollBar()
         bar.setValue(bar.maximum() if follow else position)
 
@@ -609,9 +632,10 @@ class Window(QWidget):
             event.ignore()
             return
         self.save_draft()
+        self.draw_timer.stop()
         self.settings.setValue('chat',self.chat)
         self.settings.setValue('geometry',self.saveGeometry())
-        self.engine.stop()
+        self.engine.close()
         self.settings.sync()
         self.db.close()
         event.accept()
@@ -626,10 +650,21 @@ def main():
     folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
     folder.mkdir(parents=True,exist_ok=True)
     logging.basicConfig(filename=folder/'luna.log',level=logging.WARNING)
-    window = Window(folder)
-    window.view.setStyleSheet(f"font-size:{window.settings.value('size',12)}pt")
-    window.show()
-    sys.exit(app.exec())
+    instance = Instance(folder)
+    try:
+        if not instance.acquire():
+            return
+    except RuntimeError as error:
+        QMessageBox.warning(None,'Luna',str(error))
+        return
+    try:
+        window = Window(folder)
+        instance.bind(window)
+        window.show()
+        result = app.exec()
+    finally:
+        instance.close()
+    sys.exit(result)
 
 if __name__=='__main__':
     main()
