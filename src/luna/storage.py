@@ -35,6 +35,10 @@ def database(folder):
         body TEXT NOT NULL UNIQUE, updated TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS digests(chat INTEGER REFERENCES chats ON DELETE CASCADE,
         last_id INTEGER, body TEXT, PRIMARY KEY(chat,last_id));
+    CREATE TABLE IF NOT EXISTS attachments(chat INTEGER REFERENCES chats ON DELETE CASCADE,
+        path TEXT NOT NULL, PRIMARY KEY(chat,path));
+    CREATE TABLE IF NOT EXISTS drafts(chat INTEGER PRIMARY KEY REFERENCES chats ON DELETE CASCADE,
+        text TEXT NOT NULL);
     COMMIT;
     """)
     if version == 0:

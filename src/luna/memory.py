@@ -1,6 +1,7 @@
 """Only explicit user statements become durable facts. Never learn from generated replies."""
 import json
 from collections import Counter
+import math
 import re
 import sqlite3
 
@@ -9,8 +10,11 @@ COMMAND = re.compile(r'^запомни(?:\s+что)?[,:\s]+(.+)', re.I | re.S)
 STOP = set('что какой какая как меня мой мое моя мои мне это для где когда есть про тебе было уже наш назови помнишь напомни расскажи запомни пользователя или его нее'.split())
 
 
+STOP.update('файл файле файла документ документа документе луна этом этот какие есть будет расскажи можно ответь пожалуйста'.split())
+
+
 def terms(text):
-    return {w[:5] for w in re.findall(r'\w+', text.lower().replace('ё','е'))
+    return {w if w.isdigit() else w[:5] for w in re.findall(r'\w+', text.lower().replace('ё','е'))
             if w not in STOP and (len(w)>2 or w.isdigit())}
 
 
@@ -36,6 +40,35 @@ def facts(db, query=''):
             or (keys and keys <= terms(r[1]+' '+r[2]))]
 
 
+def digest(batch):
+    # Extract the user's own sentences. Keep decisions and constraints with negation.
+    sections = {}
+    seen = set()
+    for _,text,_ in reversed(batch):
+        if COMMAND.match(text):
+            continue
+        for line in re.split(r'(?<=[.!?])\s+|\n+',text):
+            line = line.strip()
+            if not line or line.casefold() in seen:
+                continue
+            seen.add(line.casefold())
+            if line.endswith('?'):
+                kind = 'Вопрос'
+            elif re.search(r'\b(решил|выбр|договор|утверд|оставл|использу)',line,re.I):
+                kind = 'Решение'
+            elif re.search(r'\b(нельзя|не |без |огранич|срок|бюджет|только)',line,re.I):
+                kind = 'Условие'
+            elif re.search(r'\b(нужно|задача|цель|хочу|план|сдела|надо)',line,re.I):
+                kind = 'Задача'
+            else:
+                kind = 'Контекст'
+            bucket = sections.setdefault(kind,[])
+            if len(bucket)<3:
+                bucket.append(line[:320]+('…' if len(line)>320 else ''))
+    return {'диапазон':[batch[0][0],batch[-1][0]],'разделы':sections,
+            'файлы':list(dict.fromkeys(s[:120] for _,_,s in batch if s))}
+
+
 def summarize(db, chat):
     cursor = db.execute('SELECT COALESCE(max(last_id),0) FROM digests WHERE chat=?',(chat,)).fetchone()[0]
     rows = db.execute("""SELECT id,body,source FROM messages
@@ -43,12 +76,24 @@ def summarize(db, chat):
     with db:
         for start in range(0,len(rows)-5,6):
             batch = rows[start:start+6]
-            quotes = [t[:180] for _,t,_ in batch if not COMMAND.match(t)]
-            words = Counter(w for q in quotes for w in re.findall(r'\w{4,}',q.lower()) if w not in STOP)
-            summary = {'темы':[w for w,_ in words.most_common(5)], 'выдержки':quotes,
-                       'файлы':list(dict.fromkeys(s[:120] for _,_,s in batch if s))}
             db.execute('INSERT OR IGNORE INTO digests VALUES(?,?,?)',
-                       (chat,batch[-1][0],json.dumps(summary,ensure_ascii=False)))
+                       (chat,batch[-1][0],json.dumps(digest(batch),ensure_ascii=False)))
+
+
+def personal(db,question):
+    rows = facts(db)
+    keys = terms(question)
+    if re.search('зовут|имя|обращай',question,re.I):
+        keys.update({'имя','зовут','назыв'})
+    tokens = [terms(cat+' '+body) for _,cat,body in rows]
+    freq = Counter(w for words in tokens for w in words)
+    scored = []
+    for row,words in zip(rows,tokens):
+        _,cat,body = row
+        rank = sum(1+math.log((len(rows)+1)/(freq[w]+1)) for w in words & keys)
+        if rank or cat in ('Обо мне','Предпочтения') or re.search('обо мне|что ты помнишь',question,re.I):
+            scored.append((rank,f'{cat}: {body}'))
+    return [text for _,text in sorted(scored,key=lambda x:-x[0])[:6]]
 
 
 def recall(file, chat, question, previous=True):
@@ -62,8 +107,7 @@ def recall(file, chat, question, previous=True):
         keys = terms(question)
         def score(t):
             return len(keys & terms(t))
-        saved = sorted(facts(db),key=lambda r:score(r[2]),reverse=True)
-        result = [f'{cat}: {text}' for _,cat,text in saved[:6]]
+        result = personal(db,question)
         if not previous:
             scope = 'chat=?'
             args = (chat,)
@@ -83,11 +127,13 @@ def recall(file, chat, question, previous=True):
         summaries = []
         for key,body in db.execute(f'SELECT chat,body FROM digests WHERE {scope} ORDER BY last_id DESC LIMIT 200',args):
             data = json.loads(body)
-            rank = score(' '.join(data['выдержки']))
-            if key==chat or rank:
-                selected = sorted(data['выдержки'],key=score,reverse=True)[:3]
-                summaries.append((rank, 'Сводка реплик пользователя. Темы: '+', '.join(data['темы'])+
-                                  '. Выдержки: '+' / '.join(selected)+' Файлы: '+', '.join(data['файлы'])))
+            sections = data.get('разделы',{'Контекст':data.get('выдержки',[])})
+            entries = [(score(t),label+': '+t) for label in ('Решение','Условие','Задача','Контекст','Вопрос')
+                       for t in sections.get(label,[])]
+            rank = max((n for n,_ in entries),default=0)
+            if entries and (key==chat or rank):
+                selected = [t for _,t in sorted(entries,key=lambda x:-x[0])[:5]]
+                summaries.append((rank,'Сводка реплик пользователя. '+' / '.join(selected)))
         result.extend(t for _,t in sorted(summaries,key=lambda x:-x[0])[:2])
         return result
     finally:

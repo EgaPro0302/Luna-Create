@@ -9,7 +9,8 @@ from .context import build
 class Engine:
     def __init__(self, folder=None, limit=DEFAULT_CONTEXT):
         self.folder = folder
-        self.limit = limit
+        self.limit = self.requested = limit
+        self.excerpts = ""
         self.temp = tempfile.TemporaryDirectory(prefix='luna-')
         self.sock = self.temp.name+'/luna.sock'
         self.process = None
@@ -18,7 +19,9 @@ class Engine:
         return httpx.Client(transport=httpx.HTTPTransport(uds=self.sock),
                             base_url='http://localhost',timeout=httpx.Timeout(600,connect=3),trust_env=False)
 
-    def start(self):
+    def start(self,cancelled=lambda:False):
+        if cancelled():
+            raise InterruptedError
         if self.process and self.process.poll() is None:
             return
         Path(self.sock).unlink(missing_ok=True)
@@ -26,15 +29,21 @@ class Engine:
         if not model.exists() or model.stat().st_size != 1117320736:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
-            '--host', self.sock, '--no-webui', '-t','6','-c',str(self.limit),'-np','1','-a',MODEL],
+            '--host', self.sock, '--no-webui', '-t','6','-c',str(self.requested),'-np','1','-a',MODEL],
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         with self.client() as c:
             for _ in range(300):
+                if cancelled():
+                    self.stop()
+                    raise InterruptedError
                 if self.process.poll() is not None:
                     raise RuntimeError('Не удалось запустить llama-server.')
                 try:
                     if c.get('/health',timeout=1).is_success:
                         self.limit = c.get('/props').raise_for_status().json()['default_generation_settings']['n_ctx']
+                        if self.limit != self.requested:
+                            self.stop()
+                            raise RuntimeError(f'Запрошено {self.requested} токенов, сервер выделил {self.limit}.')
                         return
                 except httpx.HTTPError:
                     pass
@@ -55,15 +64,18 @@ class Engine:
         if self.process and self.process.poll() is None:
             self.process.kill()
 
-    def answer(self, history, question, paths, scope, emit, status, cancelled):
+    def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
+        self.excerpts = ""
         chat,previous = scope
-        groups = documents(paths,question,self.folder/'documents.sqlite3',cancelled)
+        groups = documents(paths,question,self.folder/'documents.sqlite3',cancelled,progress)
         memories = recall(self.folder/'history.sqlite3',chat,question,previous)
         if cancelled():
             raise InterruptedError()
-        self.start()
+        self.start(cancelled)
         with self.client() as c:
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled)
+            if groups:
+                self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()
             status(used)
             payload = dict(model=MODEL,messages=messages,stream=True,max_tokens=OUTPUT,temperature=.35)
             with c.stream('POST','/v1/chat/completions',json=payload) as response:

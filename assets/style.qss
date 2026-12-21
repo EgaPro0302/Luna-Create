@@ -34,3 +34,8 @@ QCheckBox {padding:8px 0}
 QListWidget::indicator {width:17px;height:17px;border-radius:4px;border:1px solid #655b76}
 QListWidget::indicator:checked {background:#9857ff;border:1px solid #c09aff}
 QListWidget::indicator:disabled {border:none}
+QListWidget#tray {background:#292536; border:1px solid #443959; border-radius:8px}
+QListWidget#tray::item {padding:0; margin:0}
+QListWidget#tray QWidget {background:transparent}
+QPushButton#remove {padding:1px 9px; font-size:19px; color:#d5b9ff}
+QPushButton#remove:hover {color:#ff93a6}

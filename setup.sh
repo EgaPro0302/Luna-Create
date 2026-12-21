@@ -2,9 +2,15 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 python3 - <<'PY'
-import platform,sys
-if sys.version_info[:2] != (3,14) or platform.machine()!='x86_64':
-    sys.exit('Для этого комплекта требуются Python 3.14 и x86_64.')
+import platform,sys,sqlite3
+if sys.version_info < (3,11):
+    sys.exit('Требуется Python 3.14.')
+import tomllib
+with open('pyproject.toml','rb') as project:
+    required = tomllib.load(project)['project']['requires-python']
+sqlite3.connect(':memory:').execute('CREATE VIRTUAL TABLE probe USING fts5(text)')
+if required != f'=={sys.version_info.major}.{sys.version_info.minor}.*' or platform.machine()!='x86_64':
+    sys.exit(f'Для этого комплекта требуются Python {required} и x86_64.')
 PY
 mkdir -p offline/wheels
 fetch() {

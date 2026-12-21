@@ -97,7 +97,7 @@ class Memory(Panel):
 class Files(Panel):
     def __init__(self,parent,paths):
         super().__init__(parent,'Рабочий стол')
-        self.hint('Выберите до шести документов. Текст выбранных файлов индексируется только при отправке вопроса.')
+        self.hint('Выберите до шести документов. Файлы остаются в диалоге до открепления. Первое чтение — при отправке вопроса.')
         self.search = QLineEdit(placeholderText='Найти по имени или расширению')
         self.box.addWidget(self.search)
         self.rows = QListWidget()
@@ -115,7 +115,7 @@ class Files(Panel):
                         self.add(p,False)
             except OSError:
                 self.hint('Рабочий стол недоступен. Выберите файл вручную.')
-        self.hint('Поддерживаются  '+ '   '.join(FORMATS)+'   ·   до 20 МБ каждый')
+        self.hint('Поддерживаются  '+ '   '.join(FORMATS)+'   ·   TXT до 64 МиБ, остальные до 20 МиБ')
         self.action('Обзор…',self.browse)
         self.action('Снять все',self.reset)
         self.action('Отмена',self.reject)

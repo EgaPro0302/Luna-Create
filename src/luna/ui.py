@@ -1,14 +1,15 @@
 import os, sys, html, logging
 from pathlib import Path
 from PySide6.QtWidgets import *
-from PySide6.QtCore import Qt, QThread, Signal, QTimer, QStandardPaths, QSettings
-from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices
+from PySide6.QtCore import QSize, Qt, QThread, Signal, QTimer, QStandardPaths, QSettings
+from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor
 from PySide6.QtSvgWidgets import QSvgWidget
 from .engine import Engine
 from .router import ASSETS
 from .storage import database
 from .dialogs import Memory, Files, Settings
-from .config import DEFAULT_CONTEXT, CONTEXTS, MODEL
+from .config import DEFAULT_CONTEXT, CONTEXTS, MODEL, MAX_FILES
+from .documents import FORMATS
 from .memory import COMMAND, save
 
 ICON = str(ASSETS/'luna.svg')
@@ -45,6 +46,7 @@ class Transcript(QTextBrowser):
 class Job(QThread):
     piece = Signal(str)
     usage = Signal(int)
+    progress = Signal(str,str)
     def __init__(self,engine,args=None):
         super().__init__()
         self.engine,self.args = engine,args
@@ -53,9 +55,9 @@ class Job(QThread):
     def run(self):
         try:
             if self.args is None:
-                self.engine.start()
+                self.engine.start(self.isInterruptionRequested)
             else:
-                self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested)
+                self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit)
         except InterruptedError:
             self.cancelled = True
         except Exception as exc:
@@ -67,7 +69,7 @@ class Job(QThread):
 class Window(QWidget):
     def __init__(self,folder):
         super().__init__()
-        self.setWindowTitle('Luna 0.1.1')
+        self.setWindowTitle('Luna 0.1.2')
         self.setWindowIcon(QIcon(ICON))
         self.resize(1180,780)
         self.setMinimumSize(900,620)
@@ -109,6 +111,14 @@ class Window(QWidget):
         nav.addWidget(self.new)
         nav.addSpacing(16)
         nav.addWidget(label('   ДИАЛОГИ','tag'))
+        self.find = QLineEdit(placeholderText='Найти в диалогах…')
+        self.find.setClearButtonEnabled(True)
+        self.find.setToolTip('Введите текст и нажмите Enter для перехода к совпадению')
+        self.find.returnPressed.connect(self.next_match)
+        self.search_timer = QTimer(self,interval=180,singleShot=True)
+        self.search_timer.timeout.connect(self.filter_chats)
+        self.find.textChanged.connect(lambda: self.search_timer.start())
+        nav.addWidget(self.find)
         self.list = QListWidget()
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setTextElideMode(Qt.ElideRight)
@@ -177,15 +187,25 @@ class Window(QWidget):
         main.addWidget(panel)
         compose = QVBoxLayout(panel)
         compose.setContentsMargins(12,9,12,12)
+        self.tray = QListWidget()
+        self.tray.setObjectName('tray')
+        self.tray.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tray.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.tray.hide()
+        compose.addWidget(self.tray)
+        self.states = {}
         self.input = Input(objectName='input')
-        self.input.setPlaceholderText('Напишите Луне…')
+        self.input.setPlaceholderText('Напишите Луне или перетащите документ…')
+        self.setAcceptDrops(True)
+        for target in (self.input,self.tray,self.view):
+            target.setAcceptDrops(False)
         self.input.setFixedHeight(68)
         self.input.submit.connect(self.send)
         compose.addWidget(self.input)
         tools = row(compose)
         self.add = button('＋  Файл',self.attach)
         tools.addWidget(self.add)
-        self.chip = button('',self.attach)
+        self.chip = button('Фрагменты',self.excerpts)
         self.chip.hide()
         tools.addWidget(self.chip)
         tools.addStretch()
@@ -196,9 +216,60 @@ class Window(QWidget):
         foot.addStretch()
         self.copy = button('Копировать ответ',self.copy_last,'nav')
         foot.addWidget(self.copy)
-        self.reload()
+        last = self.settings.value('chat',0,type=int)
+        self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
         self.input.setFocus()
         self.start(None)
+
+    def dragEnterEvent(self,event):
+        urls = event.mimeData().urls()
+        if self.add.isEnabled() and urls and all(u.isLocalFile() for u in urls):
+            event.acceptProposedAction()
+
+    def dropEvent(self,event):
+        urls = event.mimeData().urls()
+        if not self.add.isEnabled() or not urls or not all(u.isLocalFile() for u in urls):
+            return
+        files = list(dict.fromkeys(self.paths()+[u.toLocalFile() for u in urls]))
+        if len(files)>MAX_FILES or any(Path(p).suffix.lower() not in FORMATS or not Path(p).is_file() for p in files):
+            self.notice.setText('Выберите до шести поддерживаемых документов. Форматы указаны в разделе «Файлы».')
+            return
+        self.set_files(files)
+        self.notice.clear()
+        event.acceptProposedAction()
+
+    def next_match(self):
+        if self.job:
+            return
+        q = self.find.text().strip()
+        if not q:
+            return
+        self.filter_chats()
+        if not self.list.currentItem() or self.list.currentItem().isHidden():
+            item = next((self.list.item(i) for i in range(self.list.count()) if not self.list.item(i).isHidden()),None)
+            if not item:
+                return
+            self.list.setCurrentItem(item)
+        if self.view.find(q):
+            return
+        if self.count<len(self.history):
+            self.count = len(self.history)
+            self.draw()
+        self.view.moveCursor(QTextCursor.Start)
+        self.view.find(q)
+
+    def filter_chats(self):
+        query = self.find.text().strip().casefold()
+        matches = set()
+        if query:
+            self.db.create_function('fold',1,lambda text:(text or '').casefold())
+            matches = {r[0] for r in self.db.execute(
+                'SELECT DISTINCT chat FROM messages WHERE instr(fold(body),?) OR instr(fold(source),?)',
+                (query,query))}
+        for i in range(self.list.count()):
+            item = self.list.item(i)
+            item.setHidden(bool(query and query not in item.data(Qt.UserRole+1).casefold()
+                                and item.data(Qt.UserRole) not in matches))
 
     def reload(self,active=None):
         self.list.blockSignals(True)
@@ -213,6 +284,7 @@ class Window(QWidget):
             if key==active:
                 self.list.setCurrentItem(item)
         self.list.blockSignals(False)
+        self.filter_chats()
         if not self.list.count():
             self.create()
         elif active is None:
@@ -221,12 +293,19 @@ class Window(QWidget):
             self.select(self.list.currentItem())
 
     def create(self):
-        if self.chat and not self.history:
+        self.find.clear()
+        if self.chat and not self.history and not self.paths() and not self.input.toPlainText():
             self.input.setFocus()
             return
         with self.db:
             key = self.db.execute("INSERT INTO chats VALUES(NULL,'Новый диалог',datetime('now','localtime'))").lastrowid
         self.reload(key)
+
+    def save_draft(self):
+        if self.chat:
+            with self.db:
+                self.db.execute('INSERT OR REPLACE INTO drafts VALUES(?,?)',
+                                (self.chat,self.input.toPlainText()))
 
     def select(self,item):
         if not item:
@@ -234,8 +313,13 @@ class Window(QWidget):
         key = item.data(Qt.UserRole)
         if self.chat!=key:
             self.count = 60
-            self.detach()
-            self.input.clear()
+            self.save_draft()
+            self.path = [r[0] for r in self.db.execute('SELECT path FROM attachments WHERE chat=? ORDER BY rowid',(key,))]
+            self.states = {}
+            self.show_files()
+            self.chip.hide()
+            draft = self.db.execute('SELECT text FROM drafts WHERE chat=?',(key,)).fetchone()
+            self.input.setPlainText(draft[0] if draft else '')
             self.notice.clear()
             self.set_usage(0)
         self.chat = key
@@ -316,16 +400,58 @@ class Window(QWidget):
             return
         dialog = Files(self,self.paths())
         if dialog.exec():
-            self.path = dialog.selected
-            self.chip.setText(f'Документы · {len(self.path)}  ▾')
-            self.chip.setToolTip('\n'.join(self.path))
-            self.chip.setVisible(bool(self.path))
+            self.set_files(dialog.selected)
             self.input.setFocus()
         dialog.deleteLater()
 
-    def detach(self):
-        self.path = None
+    def set_files(self,paths):
+        self.path = list(dict.fromkeys(map(str,paths)))
+        self.states = {}
+        with self.db:
+            self.db.execute('DELETE FROM attachments WHERE chat=?',(self.chat,))
+            self.db.executemany('INSERT INTO attachments VALUES(?,?)',[(self.chat,p) for p in self.path])
         self.chip.hide()
+        self.show_files()
+
+    def file_status(self,path,state):
+        self.states[path] = state
+        self.show_files()
+
+    def show_files(self):
+        paths = self.paths()
+        self.tray.clear()
+        self.tray.setVisible(bool(paths))
+        self.tray.setFixedHeight(min(3,len(paths))*38+4)
+        for path in paths:
+            item = QListWidgetItem(self.tray)
+            panel = QWidget()
+            line = QHBoxLayout(panel)
+            line.setContentsMargins(6,0,4,0)
+            ext = Path(path).suffix[1:].upper()
+            line.addWidget(label(ext,'tag'))
+            title = label(Path(path).name,'hint')
+            title.setToolTip(str(path))
+            title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+            line.addWidget(title,1)
+            line.addWidget(label(self.states.get(path,'Прикреплён')))
+            remove = button('×',lambda _,p=path:self.set_files([f for f in self.paths() if f!=p]),'remove')
+            remove.setToolTip('Открепить от этого диалога')
+            line.addWidget(remove)
+            item.setSizeHint(panel.sizeHint().expandedTo(QSize(0,38)))
+            self.tray.setItemWidget(item,panel)
+
+    def excerpts(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle('Luna · Фрагменты последнего запроса')
+        dialog.resize(720,520)
+        layout = QVBoxLayout(dialog)
+        view = QPlainTextEdit()
+        view.setReadOnly(True)
+        view.setPlainText(self.engine.excerpts)
+        layout.addWidget(view)
+        layout.addWidget(button('Закрыть',dialog.accept,'primary'))
+        dialog.exec()
+        dialog.deleteLater()
 
     def analyze(self):
         self.attach()
@@ -384,7 +510,7 @@ class Window(QWidget):
         q = self.input.toPlainText().strip()
         if self.job or not q:
             return
-        command = COMMAND.match(q) if not self.path else None
+        command = COMMAND.match(q)
         if command:
             try:
                 save(self.db,'Факты',command.group(1))
@@ -392,6 +518,7 @@ class Window(QWidget):
                 self.notice.setText(str(exc))
                 return
             self.input.clear()
+            self.save_draft()
             self.notice.setText('Сохранено в разделе «Память».')
             self.notice.setStyleSheet('color:#65C99A')
             return
@@ -405,6 +532,7 @@ class Window(QWidget):
             self.db.execute("INSERT INTO messages VALUES(NULL,?,'user',?,?)",(self.chat,q,source))
         self.input.clear()
         self.count = 60
+        self.save_draft()
         self.reload(self.chat)
         self.start(args)
 
@@ -413,6 +541,7 @@ class Window(QWidget):
         self.job = Job(self.engine,args)
         self.job.piece.connect(self.chunk)
         self.job.usage.connect(self.set_usage)
+        self.job.progress.connect(self.file_status)
         self.pulse.start()
         self.meter.setRange(0,0)
         self.notice.setStyleSheet('color:#f5a6b6')
@@ -421,7 +550,7 @@ class Window(QWidget):
         if args is not None:
             self.go.setText('Остановить')
             self.state.setText('◌   Luna отвечает…')
-            for w in (self.list,self.new,self.files,self.add,self.chip):
+            for w in (self.list,self.new,self.files,self.add,self.tray,self.chip):
                 w.setEnabled(False)
         self.job.start()
 
@@ -455,10 +584,14 @@ class Window(QWidget):
             self.draw()
             if job.error and not self.input.toPlainText():
                 self.input.setPlainText(job.args[1])
-            if not job.error and not stopped:
-                self.detach()
+            self.chip.setVisible(bool(self.paths() and self.engine.excerpts and not job.error))
+            if stopped or job.error:
+                for path in self.paths():
+                    if self.states.get(path)=='Чтение…':
+                        self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
+                self.show_files()
         self.go.setText('Отправить  ↑')
-        for w in (self.list,self.new,self.files,self.add,self.chip,self.go):
+        for w in (self.list,self.new,self.files,self.add,self.tray,self.chip,self.go):
             w.setEnabled(True)
         self.input.setFocus()
         job.deleteLater()
@@ -475,6 +608,8 @@ class Window(QWidget):
             self.hide()
             event.ignore()
             return
+        self.save_draft()
+        self.settings.setValue('chat',self.chat)
         self.settings.setValue('geometry',self.saveGeometry())
         self.engine.stop()
         self.settings.sync()

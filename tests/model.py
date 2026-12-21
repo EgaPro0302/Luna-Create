@@ -37,6 +37,14 @@ with tempfile.TemporaryDirectory() as folder:
             print([x for x in status if x.startswith(('VmRSS','VmHWM'))])
     finally:
         e.stop()
+    for limit in (4096,16384):
+        check = Engine(root,limit)
+        try:
+            check.start()
+            assert check.limit==limit
+            print('Window verified',limit)
+        finally:
+            check.stop()
     e = Engine(root,32768)
     try:
         e.start()

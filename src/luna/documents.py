@@ -90,6 +90,9 @@ def indexed(path, cache, cancelled):
 def ranked(path, question, cache=None, cancelled=lambda:False):
     from .memory import terms
     path = Path(path).resolve(strict=True)
+    if path.suffix.lower()==".txt":
+        from .text_index import search
+        return search(path,question,cache,cancelled)
     words = terms(question)
     chunks = indexed(path,cache,cancelled)
     mode = classify(question)
@@ -109,18 +112,30 @@ def extract(path,question):
     return source,'\n'.join(f'[{label}] {block}' for label,block in selected)
 
 
-def documents(paths, question, cache, cancelled):
+def documents(paths, question, cache, cancelled, progress=lambda *_:None):
     groups = []
     for path in paths:
+        if cancelled():
+            raise InterruptedError
+        progress(str(path),'Чтение…')
         try:
             rows,total = ranked(path,question,cache,cancelled)
         except InterruptedError:
             raise
         except Exception as exc:
+            if cancelled():
+                raise InterruptedError from exc
             reason = str(exc) if isinstance(exc,ValueError) else 'Не удалось прочитать документ.'
+            if isinstance(exc,FileNotFoundError):
+                reason = 'Файл не найден. Уберите вложение или выберите его заново.'
+            if isinstance(exc,PermissionError):
+                reason = 'Нет доступа к файлу.'
+            if isinstance(exc,UnicodeError):
+                reason = 'Не удалось прочитать кодировку. Сохраните документ в UTF-8.'
             raise ValueError(f'{Path(path).name}: {reason}') from exc
         name = Path(path).name
         if sum(Path(p).name==name for p in paths)>1:
             name = str(path)
+        progress(str(path),f'Готово · {total} блок.' if total>1 else 'Готово')
         groups.append((name,rows,total))
     return groups
