@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Luna
+Comment=Локальный ассистент
+Exec="@ROOT@/run.sh"
+Icon=@ROOT@/assets/luna.svg
+Terminal=false
+Categories=Utility;Qt;

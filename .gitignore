@@ -1,0 +1,11 @@
+.venv/
+.runtime/
+__pycache__/
+*.sqlite3*
+*.log
+offline/
+Luna.desktop
+*.gguf
+*.zip
+.env
+screenshots/

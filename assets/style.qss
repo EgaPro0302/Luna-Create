@@ -1,0 +1,28 @@
+QWidget { background:#17161D; color:#F4F1FA; font: 15px "Noto Sans"; }
+QLabel {background: transparent}
+QFrame#sidebar, QListWidget {background:#1D1B25; border:0}
+QFrame#composer {background:#24212E; border:1px solid #494055; border-radius:15px}
+QLabel#brand {font-size:25px; font-weight:700}
+QLabel#heading {font-size:18px; font-weight:600}
+QLabel#hint {color:#B6AFC4; font-size:13px}
+QLabel#hero {font-size:30px; font-weight:600}
+QLabel#tag {color:#c79bff;font-size:12px;font-weight:600;letter-spacing:1px}
+QPushButton {background:#2D2939; border:none; border-radius:9px; padding:10px 15px}
+QPushButton:hover {background:#3c354c}
+QPushButton#primary {background:#7138D8; color:white; font-weight:600}
+QPushButton#primary:hover {background:#874ae9}
+QPushButton#nav {background:transparent;text-align:left;color:#d9d3e6}
+QPushButton#nav:hover {background:#2D2939}
+QPushButton:disabled, QPushButton#primary:disabled {background:#332d40; color:#928a9e}
+QListWidget::item {border-radius:8px; padding:10px}
+QListWidget::item:hover {background:#282533}
+QListWidget::item:selected {background:#392958;color:#efe2ff}
+QTextEdit, QLineEdit, QPlainTextEdit {background:#24212E; border:1px solid #373141; border-radius:8px; padding:7px; selection-background-color:#7138D8}
+QTextBrowser, QPlainTextEdit#input {border:0; background:transparent}
+QMenu {padding:6px; background:#24212E}
+QMenu::item {padding:8px 18px}
+QMenu::item:selected {background:#7138D8}
+QScrollBar:vertical {background:transparent;width:8px}
+QScrollBar::handle:vertical {background:#494055; border-radius:4px; min-height:24px}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0}
+QSvgWidget {background:transparent}
