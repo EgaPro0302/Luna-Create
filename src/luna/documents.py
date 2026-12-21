@@ -46,29 +46,81 @@ def parts(path):
         for n,line in enumerate(text.splitlines(),1):
             yield f'строка {n}', line
 
-def extract(path, question):
-    words = set(w[:5] for w in re.findall(r'\w{3,}',question.lower()))
-    chunks = []
+def read_chunks(path, cancelled=lambda:False):
     size = 0
-    for label, text in parts(Path(path)):
+    chunks = []
+    for label,text in parts(path):
+        if cancelled():
+            raise InterruptedError()
         size += len(text)
-        if size > 2000000:
-            raise ValueError("Больше 2 млн символов. Выберите меньший фрагмент.")
+        if size > 2000000 or len(chunks)>50000:
+            raise ValueError("Слишком большой документ. Выберите меньший фрагмент.")
         for i in range(0,len(text),480):
             block = text[i:i+480].strip()
             if block:
-                rank = sum(w in block.lower() for w in words)
-                chunks.append((rank,label,block))
+                chunks.append((label,block))
     if not chunks:
         raise ValueError("Нет читаемого текста. Для скана требуется OCR.")
+    return chunks
+
+
+def indexed(path, cache, cancelled):
+    import sqlite3
+    if not cache:
+        return read_chunks(path,cancelled)
+    stat = path.stat()
+    stamp = f'{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:1'
+    db = sqlite3.connect(cache)
+    try:
+        db.execute('CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,stamp TEXT, chunks TEXT)')
+        row = db.execute('SELECT chunks FROM docs WHERE path=? AND stamp=?',(str(path),stamp)).fetchone()
+        if row:
+            return [tuple(pair) for pair in json.loads(row[0])]
+        chunks = read_chunks(path,cancelled)
+        if path.stat().st_mtime_ns != stat.st_mtime_ns:
+            raise ValueError('Документ изменился при чтении. Повторите запрос.')
+        with db:
+            db.execute('INSERT OR REPLACE INTO docs VALUES(?,?,?)',
+                       (str(path),stamp,json.dumps(chunks,ensure_ascii=False)))
+        return chunks
+    finally:
+        db.close()
+
+
+def ranked(path, question, cache=None, cancelled=lambda:False):
+    from .memory import terms
+    path = Path(path).resolve(strict=True)
+    words = terms(question)
+    chunks = indexed(path,cache,cancelled)
     mode = classify(question)
-    if mode == 'summary':
-        count = min(5,len(chunks))
+    if mode=='summary':
+        count = min(8,len(chunks))
         selected = [chunks[round(i*(len(chunks)-1)/max(1,count-1))] for i in range(count)]
     else:
-        selected = sorted(chunks,key=lambda x:-x[0])[:(3 if mode=='lookup' else 5)]
-    source = Path(path).name + ' · ' + ', '.join(dict.fromkeys(x[1] for x in selected))
-    if len(selected)<len(chunks):
+        selected = sorted(chunks,key=lambda x:-len(words & terms(x[1])))[:(4 if mode=='lookup' else 6)]
+    return selected,len(chunks)
+
+
+def extract(path,question):
+    selected,total = ranked(path,question)
+    source = Path(path).name+' · '+', '.join(dict.fromkeys(x[0] for x in selected))
+    if len(selected)<total:
         source += ' (фрагменты)'
-    body = '\n'.join(f'[{label}] {block}' for _,label,block in selected)
-    return source, body
+    return source,'\n'.join(f'[{label}] {block}' for label,block in selected)
+
+
+def documents(paths, question, cache, cancelled):
+    groups = []
+    for path in paths:
+        try:
+            rows,total = ranked(path,question,cache,cancelled)
+        except InterruptedError:
+            raise
+        except Exception as exc:
+            reason = str(exc) if isinstance(exc,ValueError) else 'Не удалось прочитать документ.'
+            raise ValueError(f'{Path(path).name}: {reason}') from exc
+        name = Path(path).name
+        if sum(Path(p).name==name for p in paths)>1:
+            name = str(path)
+        groups.append((name,rows,total))
+    return groups

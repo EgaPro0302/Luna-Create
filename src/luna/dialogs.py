@@ -1,0 +1,188 @@
+from pathlib import Path
+from PySide6.QtCore import Qt, QStandardPaths
+from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QPushButton,QLabel,
+    QLineEdit,QComboBox,QSpinBox,QCheckBox,QPlainTextEdit,QListWidget,QListWidgetItem,
+    QMessageBox,QFileDialog,QAbstractItemView)
+from .memory import CATEGORIES, facts, save
+from .documents import FORMATS
+from .config import MAX_FILES, CONTEXTS, DEFAULT_CONTEXT
+
+
+class Panel(QDialog):
+    def __init__(self,parent,title):
+        super().__init__(parent)
+        self.setWindowTitle('Luna · '+title)
+        self.resize(610,460)
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(24,22,24,22)
+        self.box.setSpacing(12)
+        self.box.addWidget(QLabel(title,objectName='brand'))
+        self.actions = QHBoxLayout()
+        self.actions.addStretch()
+
+    def action(self,text,slot,primary=False):
+        btn = QPushButton(text)
+        btn.setAutoDefault(False)
+        if primary:
+            btn.setObjectName('primary')
+        btn.clicked.connect(slot)
+        self.actions.addWidget(btn)
+        return btn
+
+    def hint(self,text):
+        w = QLabel(text,objectName='hint')
+        w.setWordWrap(True)
+        self.box.addWidget(w)
+
+
+class Memory(Panel):
+    def __init__(self,parent):
+        super().__init__(parent,'Память')
+        self.db = parent.db
+        self.hint('Добавляйте проверенные факты здесь или напишите «Запомни: …» в чате. История разговоров хранится отдельно.')
+        self.search = QLineEdit(placeholderText='Поиск по записям и категориям')
+        self.box.addWidget(self.search)
+        self.rows = QListWidget()
+        self.box.addWidget(self.rows)
+        self.kind = QComboBox()
+        self.kind.addItems(CATEGORIES)
+        self.box.addWidget(self.kind)
+        self.body = QPlainTextEdit(placeholderText='Например, я предпочитаю короткие ответы')
+        self.body.setMaximumHeight(96)
+        self.box.addWidget(self.body)
+        self.action('Новая',self.clear)
+        self.action('Удалить',self.remove)
+        self.action('Закрыть',self.reject)
+        self.action('Сохранить',self.store,True)
+        self.box.addLayout(self.actions)
+        self.rows.currentItemChanged.connect(self.choose)
+        self.search.textChanged.connect(self.refresh)
+        self.refresh()
+
+    def refresh(self):
+        self.rows.clear()
+        self.clear()
+        for row in facts(self.db,self.search.text()):
+            item = QListWidgetItem(row[1]+'   ·   '+' '.join(row[2].split())[:75])
+            item.setData(Qt.UserRole,row)
+            self.rows.addItem(item)
+
+    def choose(self,item):
+        if item:
+            self.key,category,text = item.data(Qt.UserRole)
+            self.kind.setCurrentText(category)
+            self.body.setPlainText(text)
+
+    def clear(self):
+        self.key = None
+        self.rows.setCurrentRow(-1)
+        self.body.clear()
+
+    def store(self):
+        try:
+            save(self.db,self.kind.currentText(),self.body.toPlainText(),self.key)
+        except ValueError as exc:
+            QMessageBox.warning(self,'Память',str(exc))
+            return
+        self.search.clear()
+        self.refresh()
+
+    def remove(self):
+        if self.key and QMessageBox.question(self,'Память','Удалить выбранный факт?')==QMessageBox.Yes:
+            with self.db:
+                self.db.execute('DELETE FROM facts WHERE id=?',(self.key,))
+            self.refresh()
+
+
+class Files(Panel):
+    def __init__(self,parent,paths):
+        super().__init__(parent,'Рабочий стол')
+        self.hint('Выберите до шести документов. Текст выбранных файлов индексируется только при отправке вопроса.')
+        self.search = QLineEdit(placeholderText='Найти по имени или расширению')
+        self.box.addWidget(self.search)
+        self.rows = QListWidget()
+        self.rows.setSelectionMode(QAbstractItemView.NoSelection)
+        self.box.addWidget(self.rows)
+        self.search.textChanged.connect(self.filter)
+        self.desktop = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
+        self.paths = []
+        for path in paths:
+            self.add(Path(path),True)
+        if self.desktop.is_dir() and self.desktop!=Path.home():
+            try:
+                for p in sorted(self.desktop.iterdir(),key=lambda x:x.name.casefold()):
+                    if not p.name.startswith('.') and not p.is_symlink() and p.is_file():
+                        self.add(p,False)
+            except OSError:
+                self.hint('Рабочий стол недоступен. Выберите файл вручную.')
+        self.hint('Поддерживаются  '+ '   '.join(FORMATS)+'   ·   до 20 МБ каждый')
+        self.action('Обзор…',self.browse)
+        self.action('Снять все',self.reset)
+        self.action('Отмена',self.reject)
+        self.action('Применить',self.apply,True)
+        self.box.addLayout(self.actions)
+
+    def add(self,path,checked):
+        if path in self.paths:
+            item = self.rows.item(self.paths.index(path))
+        else:
+            self.paths.append(path)
+            item = QListWidgetItem(path.name)
+            item.setToolTip(str(path))
+            self.rows.addItem(item)
+            if path.suffix.lower() not in FORMATS:
+                item.setFlags(Qt.NoItemFlags)
+                return
+            item.setCheckState(Qt.Unchecked)
+        if checked and path.suffix.lower() in FORMATS:
+            item.setCheckState(Qt.Checked)
+
+    def reset(self):
+        for i,p in enumerate(self.paths):
+            if p.suffix.lower() in FORMATS:
+                self.rows.item(i).setCheckState(Qt.Unchecked)
+
+    def browse(self):
+        paths,_ = QFileDialog.getOpenFileNames(self,'Документы',str(self.desktop),
+                       'Документы ('+' '.join('*'+s for s in FORMATS)+')')
+        self.search.clear()
+        for p in paths:
+            self.add(Path(p),True)
+
+    def filter(self,text):
+        for i,path in enumerate(self.paths):
+            self.rows.item(i).setHidden(text.casefold() not in path.name.casefold())
+
+    def apply(self):
+        self.selected = [str(p) for i,p in enumerate(self.paths) if self.rows.item(i).checkState()==Qt.Checked]
+        if len(self.selected)>MAX_FILES:
+            QMessageBox.warning(self,'Файлы',f'Выберите до {MAX_FILES} документов.')
+            return
+        self.accept()
+
+
+class Settings(Panel):
+    def __init__(self,parent):
+        super().__init__(parent,'Настройки')
+        self.resize(540,370)
+        s = parent.settings
+        form = QFormLayout()
+        form.setSpacing(16)
+        self.size = QSpinBox()
+        self.size.setRange(9,24)
+        self.size.setValue(s.value('size',12,type=int))
+        form.addRow('Шрифт диалога, пт',self.size)
+        self.context = QComboBox()
+        self.context.addItems([str(n) for n in CONTEXTS])
+        self.context.setCurrentText(str(s.value('context',DEFAULT_CONTEXT)))
+        form.addRow('Окно контекста, токенов',self.context)
+        self.box.addLayout(form)
+        self.previous = QCheckBox('Искать по прошлым диалогам')
+        self.previous.setChecked(s.value('previous',True,type=bool))
+        self.box.addWidget(self.previous)
+        self.hint('Размер контекста изменится после перезапуска. Большое окно требует больше памяти. На ответ отводится до 512 токенов.')
+        self.hint('Отключение поиска не затрагивает сохранённые факты. Документы и история остаются на компьютере.')
+        self.box.addStretch()
+        self.action('Отмена',self.reject)
+        self.action('Сохранить',self.accept,True)
+        self.box.addLayout(self.actions)

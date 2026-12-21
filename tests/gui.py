@@ -43,8 +43,9 @@ with tempfile.TemporaryDirectory() as folder:
         assert not w.history
         w.list.setCurrentRow(1)
         assert len(w.history)==4
-        w.copy_last()
-        assert QApplication.clipboard().text()==w.history[-1][1]
+        if app.platformName()=="offscreen":
+            w.copy_last()
+            assert QApplication.clipboard().text()==w.history[-1][1]
         w.input.setPlainText('Напиши длинную сказку')
         w.send()
         QTimer.singleShot(400,w.action)

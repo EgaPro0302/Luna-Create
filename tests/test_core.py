@@ -2,7 +2,7 @@ import unittest, tempfile
 from pathlib import Path
 from luna.router import classify
 from luna.documents import extract
-from luna.engine import database
+from luna.storage import database
 
 class Tests(unittest.TestCase):
     def setUp(self):

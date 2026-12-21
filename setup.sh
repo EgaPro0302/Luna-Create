@@ -1,32 +1,59 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"
+python3 - <<'PY'
+import platform,sys
+if sys.version_info[:2] != (3,14) or platform.machine()!='x86_64':
+    sys.exit('Для этого комплекта требуются Python 3.14 и x86_64.')
+PY
 mkdir -p offline/wheels
 fetch() {
-    if [[ ! -f "$1" ]]; then
-        curl -fL --retry 3 "$2" -o "$1.part"
-        mv "$1.part" "$1"
+    local expected
+    expected=$(awk -v path="$1" '$2==path {print $1}' SHA256SUMS)
+    if [[ -f "$1" ]] && echo "$expected  $1" | sha256sum --quiet -c -; then
+        return
     fi
+    curl -fL --retry 3 "$2" -o "$1.part"
+    echo "$expected  $1.part" | sha256sum --quiet -c -
+    mv "$1.part" "$1"
 }
 fetch offline/llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13583/llama-b13583-bin-ubuntu-x64.tar.gz
 fetch offline/qwen.gguf https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
-head -n 2 SHA256SUMS | sha256sum --quiet -c -
 python3 -m venv .venv
-if ! sha256sum --quiet -c SHA256SUMS 2>/dev/null; then
-    .venv/bin/python -m pip download --only-binary=:all: -d offline/wheels -r requirements.txt
+stage=$(mktemp -d .install.XXXXXX)
+trap 'rm -rf -- "$stage"' EXIT
+if ! tail -n +3 SHA256SUMS | sha256sum --quiet -c - 2>/dev/null; then
+    .venv/bin/python -m pip download --only-binary=:all: -d "$stage" -r requirements.txt
+    while read -r hash file; do
+        wheel="$stage/${file##*/}"
+        echo "$hash  $wheel" | sha256sum --quiet -c -
+        mv "$wheel" "$file"
+    done < <(tail -n +3 SHA256SUMS)
 fi
-sha256sum --quiet -c SHA256SUMS
 .venv/bin/python -m pip install --no-index --find-links=offline/wheels -r requirements.txt
-mkdir -p .runtime
-tar -xzf offline/llama.tar.gz -C .runtime --strip-components=1
-ln -sfn ../offline/qwen.gguf .runtime/qwen.gguf
-python3 - <<'PY'
+.venv/bin/python -m pip check
+mkdir "$stage/runtime"
+tar -xzf offline/llama.tar.gz -C "$stage/runtime" --strip-components=1
+"$stage/runtime/llama-server" --version
+ln -s ../offline/qwen.gguf "$stage/runtime/qwen.gguf"
+if [[ -d .runtime ]]; then mv .runtime "$stage/previous"; fi
+if ! mv "$stage/runtime" .runtime; then
+    if [[ -d "$stage/previous" ]]; then mv "$stage/previous" .runtime; fi
+    exit 1
+fi
+chmod +x run.sh
+.venv/bin/python - <<'PY'
+import os
 from pathlib import Path
 root = Path.cwd()
-p = root/'Luna.desktop'
-lines = (root/'Luna.desktop.in').read_text().splitlines()
-lines = [f'Exec="{root}/run.sh"' if x.startswith('Exec=') else f'Icon={root}/assets/luna.svg' if x.startswith('Icon=') else x for x in lines]
-p.write_text('\n'.join(lines)+'\n')
+text = (root/'Luna.desktop.in').read_text().replace('@ROOT@',str(root))
+menu = Path(os.getenv('XDG_DATA_HOME') or Path.home()/'.local/share')/'applications'
+menu.mkdir(parents=True,exist_ok=True)
+for path in (root/'Luna.desktop',menu/'luna-local.desktop'):
+    tmp = path.with_suffix('.desktop.tmp')
+    tmp.write_text(text)
+    tmp.chmod(0o755)
+    tmp.replace(path)
 PY
-chmod +x run.sh Luna.desktop
-echo "Готово. Запуск — ./run.sh"
+if command -v kbuildsycoca6 >/dev/null; then kbuildsycoca6 --noincremental >/dev/null 2>&1 || echo "Обновление меню отложено."; fi
+echo "Готово. Запустите Luna из меню KDE или через ./run.sh"

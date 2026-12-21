@@ -26,3 +26,11 @@ QScrollBar:vertical {background:transparent;width:8px}
 QScrollBar::handle:vertical {background:#494055; border-radius:4px; min-height:24px}
 QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0}
 QSvgWidget {background:transparent}
+QProgressBar {background:#302b3d; border:none; border-radius:2px}
+QProgressBar::chunk {background:#ad75ff; border-radius:2px}
+QComboBox, QSpinBox {background:#282434; border:1px solid #494055; padding:7px; border-radius:6px}
+QListWidget::item:disabled {color:#837c91}
+QCheckBox {padding:8px 0}
+QListWidget::indicator {width:17px;height:17px;border-radius:4px;border:1px solid #655b76}
+QListWidget::indicator:checked {background:#9857ff;border:1px solid #c09aff}
+QListWidget::indicator:disabled {border:none}

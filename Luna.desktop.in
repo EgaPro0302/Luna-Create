@@ -5,4 +5,5 @@ Comment=Локальный ассистент
 Exec="@ROOT@/run.sh"
 Icon=@ROOT@/assets/luna.svg
 Terminal=false
+StartupWMClass=Luna
 Categories=Utility;Qt;
