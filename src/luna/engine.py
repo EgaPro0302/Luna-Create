@@ -12,6 +12,8 @@ class Engine:
     def __init__(self, folder=None, limit=DEFAULT_CONTEXT, model=MODEL, output=OUTPUT):
         self.model = model
         self.output = output if output in ANSWER_LIMITS else OUTPUT
+        self.tool_root = self.approve = None
+        self.last_files = {}
         self.verified = None
         self.folder = folder
         self.limit = self.requested = limit
@@ -127,6 +129,10 @@ class Engine:
             raise InterruptedError()
         self.start(cancelled)
         with self.client() as c:
+            if self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
+                from .tools import perform
+                if source := perform(self,c,question,chat,emit,progress,cancelled):
+                    return source
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,self.output,extracts)
             if groups:
                 self.evidence = dict(files=files,paths=list(map(str,paths)),extracts=extracts)

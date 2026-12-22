@@ -51,6 +51,7 @@ class Input(QPlainTextEdit):
             super().keyPressEvent(event)
 
 class Job(QThread):
+    permission = Signal(object)
     piece = Signal(str)
     usage = Signal(int)
     progress = Signal(str,str)
@@ -59,11 +60,21 @@ class Job(QThread):
         self.engine,self.args = engine,args
         self.error = self.source = ''
         self.cancelled = False
+    def ask(self, action, path, value):
+        from threading import Event
+        request = dict(action=action,path=path,value=value,done=Event(),allowed=False)
+        self.permission.emit(request)
+        while not request['done'].wait(.1):
+            if self.isInterruptionRequested():
+                raise InterruptedError
+        return request['allowed']
+
     def run(self):
         try:
             if self.args is None:
                 self.engine.start(self.isInterruptionRequested)
             else:
+                self.engine.approve = self.ask
                 self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit)
         except InterruptedError:
             self.cancelled = True
@@ -72,6 +83,10 @@ class Job(QThread):
                 return
             logging.warning('Request failed: %s',type(exc).__name__)
             self.error = str(exc) if isinstance(exc,(ValueError,RuntimeError)) else 'Нет ответа от модели. Повторите запрос или запустите bash setup.sh для восстановления.'
+
+        finally:
+            self.engine.approve = None
+
 
 class Window(QWidget):
     def __init__(self,folder):
@@ -149,6 +164,10 @@ class Window(QWidget):
         self.list.customContextMenuRequested.connect(self.menu)
         self.list.currentItemChanged.connect(self.select)
         nav.addWidget(self.list,1)
+        self.desktop = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
+        self.engine.tool_root = self.desktop
+        self.access = button('Инструменты',self.permissions,'nav')
+        nav.addWidget(self.access)
         self.files = button('▤    Файлы',self.attach,'nav')
         nav.addWidget(self.files)
         self.library = button('▥    Библиотека',self.browse,'nav')
@@ -262,6 +281,61 @@ class Window(QWidget):
                        (panel,5.87),(self.view,5.53)]
         self.entrance.extend((choices.itemAt(i).widget(),5.76+i*.095) for i in range(1,4))
         self.start(None)
+
+    def permissions(self):
+        if self.job:
+            return
+        dialog = QDialog(self,windowTitle='Инструменты')
+        dialog.setMinimumWidth(480)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(label('Доступ к файлам','heading'))
+        layout.addWidget(label('Режим «Авто» без вложений. Каждое действие требует согласия.'))
+        current = label(self.engine.tool_root or 'Доступ отключён')
+        current.setWordWrap(True)
+        layout.addWidget(current)
+
+        def choose(path):
+            if path and (Path(path) in (Path.home(),Path('/')) or Path(path).resolve()!=Path(path)):
+                QMessageBox.warning(dialog,'Доступ','Выбери отдельную папку без ссылок.')
+                return
+            self.engine.tool_root = path
+            self.engine.last_files.clear()
+            self.access.setText('Инструменты' if path==self.desktop else
+                                'Папка · '+Path(path).name[:16] if path else 'Инструменты · выкл.')
+            dialog.accept()
+
+        def select_folder():
+            path = QFileDialog.getExistingDirectory(dialog,'Разрешить одну папку',self.desktop)
+            if path:
+                choose(path)
+        layout.addWidget(button('Рабочий стол',lambda:choose(self.desktop)))
+        layout.addWidget(button('Выбрать другую папку до выхода…',select_folder))
+        layout.addWidget(button('Отключить до выхода',lambda:choose(None)))
+        dialog.exec()
+
+    def authorize(self, request):
+        try:
+            if self.sender()!=self.job or self.closing or self.job.cancelled:
+                return
+            dialog = QDialog(self,windowTitle='Разрешение Luna')
+            dialog.resize(540,280)
+            layout = QVBoxLayout(dialog)
+            layout.addWidget(label(request['action'],'heading'))
+            detail = QPlainTextEdit(readOnly=True)
+            detail.setPlainText(request['path']+'\n\n'+request['value'])
+            layout.addWidget(detail)
+            layout.addWidget(label('Разрешение действует один раз. Ответ сохранится в чате.'))
+            buttons = row(layout)
+            buttons.addStretch()
+            cancel = button('Отмена',dialog.reject)
+            cancel.setDefault(True)
+            buttons.addWidget(cancel)
+            allow = button('Разрешить',dialog.accept,'primary')
+            allow.setAutoDefault(False)
+            buttons.addWidget(allow)
+            request['allowed'] = bool(dialog.exec())
+        finally:
+            request['done'].set()
 
     def launch(self,options=None):
         if not self.intro and (options is not None or self.effects['launch']):
@@ -627,6 +701,10 @@ class Window(QWidget):
         self.show_files()
 
     def file_status(self,path,state):
+        if not path:
+            self.phase = state
+            self.state.setText(state)
+            return
         self.states[path] = state
         self.show_files()
 
@@ -749,7 +827,7 @@ class Window(QWidget):
 
     def animate(self):
         self.frame = (self.frame+1)%4
-        text = 'Luna отвечает' if self.job and self.job.args else 'Загрузка модели'
+        text = self.phase if self.job and self.job.args else 'Загрузка модели'
         self.state.setText(text+' ·'*(1+self.frame))
 
     def set_usage(self,n):
@@ -834,7 +912,10 @@ class Window(QWidget):
         self.activity('thinking')
         if args:
             self.cue('send')
+        self.phase = 'Luna отвечает'
+        self.access.setEnabled(False)
         self.job = Job(self.engine,args)
+        self.job.permission.connect(self.authorize)
         self.job.piece.connect(self.chunk)
         self.job.usage.connect(self.set_usage)
         self.job.progress.connect(self.file_status)
@@ -859,6 +940,7 @@ class Window(QWidget):
 
     def done(self):
         job,self.job = self.job,None
+        self.access.setEnabled(True)
         self.export_btn.setEnabled(not self.export_job)
         self.sources.setEnabled(True)
         self.pulse.stop()

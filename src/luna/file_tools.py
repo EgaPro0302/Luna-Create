@@ -1,0 +1,198 @@
+"""One explicit directory capability per request. Linux dir_fd operations only."""
+import ctypes
+import fnmatch
+import os
+import secrets
+import stat
+import tempfile
+import unicodedata
+from contextlib import contextmanager
+from pathlib import Path
+
+from .documents import parts, FORMATS
+
+ACTIONS = {
+    'list_directory': 'Просмотр папки', 'search_files': 'Поиск файлов',
+    'read_file': 'Чтение файла', 'create_directory': 'Создание папки',
+    'create_file': 'Создание файла', 'write_file': 'Замена содержимого',
+    'append_file': 'Добавление текста', 'move_file': 'Перемещение файла',
+    'rename_file': 'Переименование файла',
+}
+TEXT = {'.txt', '.md', '.json', '.log', '.csv'}
+DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def components(path):
+    items = path.split('/')
+    if (len(items)>24 or any(not s or s.startswith('.') for s in items)
+            or '\\' in path or any(unicodedata.category(c).startswith('C') for c in path)):
+        raise ValueError('Нужен относительный путь без скрытых каталогов, ссылок и переходов вверх.')
+    return items
+
+
+@contextmanager
+def directory(base, names):
+    fd = os.dup(base)
+    try:
+        for name in names:
+            child = os.open(name, DIR, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def regular(fd, name):
+    info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError('Ссылки и специальные файлы не поддерживаются.')
+    return info
+
+
+def snapshot(fd, name, info):
+    if info.st_size > 20*1024**2:
+        raise ValueError('Файл больше 20 МиБ. Используй вложение.')
+    with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd),'rb') as f:
+        if os.fstat(f.fileno()) != info:
+            raise ValueError('Файл изменился. Повтори запрос.')
+        data = f.read(info.st_size+1)
+        if len(data)!=info.st_size or os.fstat(f.fileno())!=info:
+            raise ValueError('Файл изменился во время чтения.')
+        return data
+
+
+def browse(fd, pattern, cancelled):
+    rows = []
+    budget = 5000
+
+    def walk(parent, prefix, depth):
+        nonlocal budget
+        with os.scandir(parent) as entries:
+            for item in entries:
+                if cancelled():
+                    raise InterruptedError
+                if budget<=0 or len(rows)>=100:
+                    return
+                budget -= 1
+                name = item.name
+                try:
+                    components(name)
+                except ValueError:
+                    continue
+                if item.is_symlink():
+                    continue
+                if item.is_dir(follow_symlinks=False):
+                    if not pattern:
+                        rows.append(prefix+name+'/')
+                    elif depth<8:
+                        try:
+                            with directory(parent,[name]) as child:
+                                walk(child,prefix+name+'/',depth+1)
+                        except PermissionError:
+                            continue
+                elif item.is_file(follow_symlinks=False) and fnmatch.fnmatchcase(name.casefold(),pattern.casefold() or '*'):
+                    rows.append(prefix+name)
+    walk(fd,'',0)
+    if len(rows)>=100 or budget<=0:
+        rows.append('… достигнут лимит поиска')
+    return '\n'.join(sorted(rows)) or 'Нет результатов'
+
+
+def publish(fd, name, data, previous):
+    temp = '.luna-'+secrets.token_hex(12)
+    handle = os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600,dir_fd=fd)
+    try:
+        with os.fdopen(handle,'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if previous is None:
+            os.link(temp,name,src_dir_fd=fd,dst_dir_fd=fd,follow_symlinks=False)
+        else:
+            if regular(fd,name)!=previous:
+                raise ValueError('Файл изменился после запроса. Повтори операцию.')
+            os.replace(temp,name,src_dir_fd=fd,dst_dir_fd=fd)
+            return
+    finally:
+        try:
+            os.unlink(temp,dir_fd=fd)
+        except FileNotFoundError:
+            pass
+
+
+def execute(root, tool, path, value, approve, cancelled=lambda:False):
+    if tool not in ACTIONS or not isinstance(path,str) or not isinstance(value,str) or len(value)>8192:
+        raise ValueError('Некорректные параметры инструмента.')
+    root = Path(root)
+    if not root.is_absolute() or root in (Path('/'),Path.home()) or root.resolve()!=root:
+        raise ValueError('Выбери отдельную папку без символических ссылок.')
+    listing = tool in ('list_directory','search_files')
+    items = [] if listing and path in ('.','') else components(path)
+    if listing and ('/' in value or len(value)>128 or tool=='search_files' and not value):
+        raise ValueError('Укажи маску имени, например *.txt.')
+    with directory_root(root) as base, directory(base,items if listing else items[:-1]) as fd:
+        name = items[-1] if items else '.'
+        suffix = Path(name).suffix.lower()
+        info = None
+        if tool in ('read_file','write_file','append_file','move_file','rename_file'):
+            info = regular(fd,name)
+        if not listing and tool!='create_directory':
+            if suffix not in (FORMATS if tool in ('read_file','move_file','rename_file') else TEXT):
+                raise ValueError('Неподдерживаемый тип документа. Для записи выбери TXT, MD, CSV, LOG или JSON.')
+        moving = tool in ('move_file','rename_file')
+        if moving:
+            target = components(value)
+            if tool=='rename_file':
+                if len(target)!=1:
+                    raise ValueError('Для переименования укажи только новое имя.')
+                target = items[:-1]+target
+                value = '/'.join(target)
+            if Path(value).suffix.lower()!=suffix:
+                raise ValueError('Сохрани исходное расширение документа.')
+        if not approve(ACTIONS[tool],str(root/path),value):
+            raise ValueError('Доступ отклонён. Действие отменено.')
+        if cancelled():
+            raise InterruptedError
+        if listing:
+            return browse(fd,value if tool=='search_files' else '',cancelled)
+        if tool=='read_file':
+            data = snapshot(fd,name,info)
+            with tempfile.TemporaryDirectory() as tmp:
+                copy = Path(tmp)/('document'+suffix)
+                copy.write_bytes(data)
+                result = ''
+                for _,line in parts(copy,cancelled):
+                    result += line+'\n'
+                    if len(result)>3000:
+                        return result[:3000]+'\n[Показано начало документа]'
+                return result.rstrip('\n') or '[Пусто]'
+        if tool=='create_directory':
+            os.mkdir(name,0o700,dir_fd=fd)
+        elif moving:
+            with directory(base,target[:-1]) as dest:
+                rename = ctypes.CDLL(None,use_errno=True).renameat2
+                if regular(fd,name)!=info:
+                    raise ValueError('Файл изменился.')
+                if rename(fd,os.fsencode(name),dest,os.fsencode(target[-1]),1):  # RENAME_NOREPLACE
+                    err = ctypes.get_errno()
+                    raise OSError(err,os.strerror(err))
+            return f'{path} → {value}'
+        else:
+            data = value.encode()
+            if tool=='append_file':
+                original = snapshot(fd,name,info)
+                original.decode('utf-8')
+                data = original+data
+            publish(fd,name,data,info)
+        return f'{ACTIONS[tool]} · {path} · готово'
+
+
+@contextmanager
+def directory_root(root):
+    fd = os.open('/',DIR)
+    try:
+        with directory(fd,root.parts[1:]) as base:
+            yield base
+    finally:
+        os.close(fd)
