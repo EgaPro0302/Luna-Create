@@ -36,6 +36,19 @@ def conversational(question):
     return re.sub(r'\b[а-яё]+\b', lambda m: fixes.get(m[0].lower(),m[0]),question,flags=re.I)
 
 
+def addressed(note):
+    """Render a saved possessive phrase from Luna's perspective, only in the prompt."""
+    match = re.match(r'^(Обо мне|Предпочтения|Проекты|Факты|Задачи|Интересы): (мой|моя|моё|мои) (.+)$',
+                     note,re.I)
+    if not match:
+        return note
+    category,word,body = match.groups()
+    if any(c in body[:-1] for c in '.!?') or re.search(r'[,;:]|\b(я|мне|меня|мой|моя|моё|мои)\b',body,re.I):
+        return note
+    pronoun = {'мой':'Твой','моя':'Твоя','моё':'Твоё','мои':'Твои'}[word.lower()]
+    return f'{category}: {pronoun} {body}'
+
+
 def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT):
     system = (ASSETS/'system.txt').read_text()
     if not groups:
@@ -79,7 +92,7 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT)
             raise ValueError('Не помещаются все источники. Выберите меньше файлов или увеличьте контекст.')
     base = render()[1]
     for note in memories:
-        notes.append(note)
+        notes.append(addressed(note))
         if render()[1]>min(budget-min(512,(budget-base)//3),base+limit//4):
             notes.pop()
     for i in range(len(history)-1,max(-1,len(history)-41),-1):

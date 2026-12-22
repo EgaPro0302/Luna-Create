@@ -29,3 +29,9 @@ class Personal(unittest.TestCase):
     def test_typos(self):
         self.assertEqual(conversational('обьясни как рабоатет радуга'),'объясни как работает радуга')
         self.assertEqual(conversational('Цитата «раскажи»'),'Цитата «раскажи»')
+
+    def test_perspective(self):
+        from luna.context import addressed
+        self.assertEqual(addressed('Предпочтения: Мой любимый цвет синий.'),'Предпочтения: Твой любимый цвет синий.')
+        for text in ['Сводка реплик пользователя. Мой дом','Проекты: Мой дом, мой сад','Факты: Моя мама меня встретила']:
+            self.assertEqual(addressed(text),text)
