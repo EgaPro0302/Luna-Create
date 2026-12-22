@@ -34,7 +34,7 @@ def glow(p,x,y,w,h,color,amount):
     g=QRadialGradient(0,0,1)
     c=QColor(color)
     for pos,a in ((0,1),(.26,.65),(.62,.16),(1,0)):
-        c.setAlphaF(min(1,a*amount))
+        c.setAlphaF(min(1,a*amount*.35))
         g.setColorAt(pos,c)
     p.setBrush(g)
     p.setPen(Qt.NoPen)
@@ -295,9 +295,9 @@ class Intro(QWidget):
         p.setOpacity(sky)
         if self.background is None or self.background.size()!=self.size():
             self.background=QPixmap(self.size())
-            self.background.fill(QColor('#0d0c20'))
+            self.background.fill(QColor('#191a1e'))
             with QPainter(self.background) as back:
-                glow(back,w/2,h*.46,w*.59,h*.75,'#392b68',.65)
+                glow(back,w/2,h*.46,w*.59,h*.75,'#393441',.65)
         if sky:
             p.drawPixmap(0,0,self.background)
         if sky and not self.reduced:

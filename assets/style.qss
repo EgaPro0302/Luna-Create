@@ -1,79 +1,53 @@
-QWidget { background:#17161D; color:#F4F1FA; font: 15px "Noto Sans"; }
-QLabel {background: transparent}
-QFrame#sidebar, QListWidget {background:#1D1B25; border:0}
-QFrame#composer {background:#24212E; border:1px solid #494055; border-radius:15px}
-QLabel#brand {font-size:25px; font-weight:700}
-QLabel#heading {font-size:18px; font-weight:600}
-QLabel#hint {color:#B6AFC4; font-size:13px}
-QLabel#hero {font-size:30px; font-weight:600}
-QLabel#tag {color:#c79bff;font-size:12px;font-weight:600;letter-spacing:1px}
-QPushButton {background:#2D2939; border:none; border-radius:9px; padding:10px 15px}
-QPushButton:hover {background:#3c354c}
-QPushButton#primary {background:#7138D8; color:white; font-weight:600}
-QPushButton#primary:hover {background:#874ae9}
-QPushButton#nav {background:transparent;text-align:left;color:#d9d3e6}
-QPushButton#nav:hover {background:#2D2939}
-QPushButton:disabled, QPushButton#primary:disabled {background:#332d40; color:#928a9e}
-QListWidget::item {border-radius:8px; padding:10px}
-QListWidget::item:hover {background:#282533}
-QListWidget::item:selected {background:#392958;color:#efe2ff}
-QTextEdit, QLineEdit, QPlainTextEdit {background:#24212E; border:1px solid #373141; border-radius:8px; padding:7px; selection-background-color:#7138D8}
-QTextBrowser, QPlainTextEdit#input {border:0; background:transparent}
-QMenu {padding:6px; background:#24212E}
-QMenu::item {padding:8px 18px}
-QMenu::item:selected {background:#7138D8}
-QScrollBar:vertical {background:transparent;width:8px}
-QScrollBar::handle:vertical {background:#494055; border-radius:4px; min-height:24px}
-QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0}
-QSvgWidget {background:transparent}
-QProgressBar {background:#302b3d; border:none; border-radius:2px}
-QProgressBar::chunk {background:#ad75ff; border-radius:2px}
-QComboBox, QSpinBox {background:#282434; border:1px solid #494055; padding:7px; border-radius:6px}
-QListWidget::item:disabled {color:#837c91}
-QCheckBox {padding:8px 0}
-QListWidget::indicator {width:17px;height:17px;border-radius:4px;border:1px solid #655b76}
-QListWidget::indicator:checked {background:#9857ff;border:1px solid #c09aff}
-QListWidget::indicator:disabled {border:none}
-QListWidget#tray {background:#292536; border:1px solid #443959; border-radius:8px}
-QListWidget#tray::item {padding:0; margin:0}
+/* Graphite surfaces. Shared geometry for windows, sheets and tool dialogs. */
+QWidget {background:#17181b;color:#ececf0;font:14px "Noto Sans";selection-background-color:#594b78;selection-color:white}
+QLabel, QSvgWidget, QStackedWidget, QStackedWidget > QWidget, QCheckBox, QRadioButton {background:transparent}
+QFrame#sidebar {background:#111215;border-right:1px solid #2b2c31}
+QFrame#workspace {background:#191a1e}
+QFrame#composer {background:#222328;border:1px solid #414249;border-radius:10px}
+QLabel#brand {font-size:21px;font-weight:600}
+QLabel#heading {font-size:17px;font-weight:600}
+QLabel#hero {font-size:27px;font-weight:600}
+QLabel#hint {color:#aaabb6;font-size:13px}
+QLabel#tag {color:#989aa7;font-size:11px;font-weight:600;letter-spacing:1px}
+QLabel#actionTitle {font-weight:600;color:#e7e3f1}
+QPushButton, QToolButton {background:#292a30;border:1px solid #37383f;border-radius:6px;padding:7px 12px}
+QPushButton#nav {background:transparent;border-color:transparent;text-align:left;color:#ceced8;padding:6px 10px}
+QPushButton#project {text-align:left;color:#d6c9ef;background:#24232c;border-color:#393643;padding:9px}
+QPushButton#shortcut {padding:0;background:#202126;border-color:#34353c;border-radius:8px;text-align:left}
+QPushButton:hover,QToolButton:hover,QPushButton#project:hover,QPushButton#nav:hover,QPushButton#shortcut:hover {background:#303139;border-color:#555360}
+QPushButton#primary {background:#bda8ea;border-color:#bda8ea;color:#211a30;font-weight:600}
+QPushButton#primary:hover {background:#cebcf5}
+QPushButton:pressed,QPushButton#primary:pressed {background:#8472ab}
+QPushButton:disabled,QPushButton#primary:disabled {background:#24252a;border-color:#2c2d32;color:#898994}
+QPushButton#only,QPushButton#remove {padding:2px 7px;font-size:13px;color:#cfbcef}
+QPushButton#remove:hover {color:#ffabb4}
+QLineEdit,QTextEdit,QPlainTextEdit,QComboBox,QSpinBox,QDateEdit,QAbstractItemView,QGroupBox {
+ background:#202126;border:1px solid #373840;border-radius:6px;padding:7px}
+QLineEdit:focus,QPlainTextEdit:focus,QComboBox:focus,QPushButton:focus,QTextEdit:focus {border-color:#9785bc}
+QTextBrowser,QPlainTextEdit#input,QFrame#sidebar QListWidget {background:transparent;border:0;padding:4px}
+QDialog QTextBrowser {background:#202126;padding:12px}
+QDialog QPlainTextEdit {padding:10px}
+QDialog QSplitter::handle {background:transparent;width:7px}
+QListWidget::item {border-radius:5px;padding:8px;margin:1px 0}
+QListWidget::item:hover {background:#28292f}
+QListWidget::item:selected,QMenu::item:selected {background:#353141;color:#eee7ff}
+QListWidget::item:disabled {color:#858692}
+QListWidget#tray {padding:0;background:#292931}
+QListWidget#tray::item {padding:0;margin:0}
 QListWidget#tray QWidget {background:transparent}
-QPushButton#remove {padding:1px 9px; font-size:19px; color:#d5b9ff}
-QPushButton#remove:hover {color:#ff93a6}
-QFrame#workspace {background:qradialgradient(cx:.53,cy:.32,radius:.73,fx:.53,fy:.32,stop:0 #261d39,stop:.63 #14121d,stop:1 #100f16)}
-QStackedWidget, QStackedWidget > QWidget {background:transparent}
-QFrame#sidebar {background:#191720;border-right:1px solid #302c3c}
-QFrame#sidebar QListWidget {background:transparent}
-QFrame#composer {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #282335,stop:1 #201d29);border:1px solid #514363;border-radius:20px}
-QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #935bef,stop:1 #6431be);border:1px solid #a173eb;border-radius:11px}
-QPushButton#primary:hover {background:#9051ee}
-QPushButton:pressed, QPushButton#primary:pressed {background:#4d2789}
-QPushButton#shortcut {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #302941,stop:1 #201c2b);border-radius:15px;border:1px solid #453955;padding:0}
-QPushButton#shortcut:hover {border-color:#b689fc;background:#362949}
-QLabel#actionTitle {font-weight:600;color:#efe3ff}
-QLabel#hero {font-size:33px;font-weight:700}
-QLineEdit:focus,QPlainTextEdit:focus {border-color:#9567d6}
-QToolTip {color:#f6eeff;background:#31263f;border:1px solid #674b87;padding:5px}
-QFrame#sidebar {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #211930,stop:.36 #16141d,stop:1 #141219);border-right:1px solid #352b40}
-QFrame#workspace {background:qradialgradient(cx:.51,cy:.34,radius:.64,fx:.51,fy:.34,stop:0 #302044,stop:.53 #1a1524,stop:1 #100f15)}
-QPushButton#project {background:#30243f;border:1px solid #564269;text-align:left;color:#e3c9ff;padding:11px}
-QPushButton#project:hover {background:#423053;border-color:#ad86ef}
-QPushButton#nav {padding:8px 13px}
-QPushButton#shortcut {border-radius:16px;border-top:2px solid #715196}
-QDialog {background:#17141e}
-QDialog QListWidget {background:#201c2b;border:1px solid #3c304d;border-radius:12px;padding:4px}
-QDialog QListWidget::item {padding:12px;margin:2px;background:#282135;border:1px solid #3b304c;border-radius:10px}
-QDialog QListWidget::item:selected {background:#433058;border-color:#9468cc}
-QDialog QPlainTextEdit {border-radius:12px;background:#1e1a26;padding:12px}
-QDialog QSplitter::handle {background:transparent;width:8px}
-QFrame#composer {border:1px solid #6a5085;border-radius:22px;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2b2438,stop:1 #1c1924)}
-QLabel#hero {font-weight:600;font-size:34px}
-QPushButton#only {padding:3px 8px;font-size:12px;color:#dcbbff}
-QPushButton#only:hover {background:#453352}
-QTabWidget::pane {border:1px solid #49385e;border-radius:10px;background:#1a1624}
-QTabBar::tab {padding:8px 17px;color:#a89bbd;background:transparent}
-QTabBar::tab:selected {color:#eddfff;border-bottom:2px solid #ae82ff}
-QDialog QTextBrowser {background:#201c2b;padding:15px;border:none;color:#eee9fc}
-QCheckBox::indicator {width:15px;height:15px;border:1px solid #79648f;border-radius:5px}
-QCheckBox::indicator:checked {background:#bd98ff;border:3px solid #493666;width:11px;height:11px}
-QPushButton#shortcut {border:1px solid #544064;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #362749,stop:1 #221e31)}
-QPushButton#shortcut:hover {border-color:#b08ded;background:#392a51}
+QCheckBox {padding:6px 0}
+QCheckBox::indicator,QListWidget::indicator {width:14px;height:14px;border:1px solid #777982;border-radius:3px}
+QCheckBox::indicator:checked,QListWidget::indicator:checked {background:#bca6e8;border:3px solid #544966;width:10px;height:10px}
+QListWidget::indicator:disabled {border:none}
+QMenu,QToolTip {padding:5px;background:#24252b;border:1px solid #414249;color:#e5e3ec}
+QMenu::item {padding:7px 18px;border-radius:4px}
+QMenu::separator {height:1px;background:#393941;margin:4px}
+QScrollBar:vertical {background:transparent;width:9px}
+QScrollBar::handle:vertical {background:#454650;border-radius:4px;min-height:24px}
+QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0}
+QProgressBar {background:#303138;border:none;border-radius:1px}
+QProgressBar::chunk {background:#ab94d4}
+QTabWidget::pane {border:1px solid #35363e;border-radius:6px}
+QTabBar::tab {padding:8px 14px;color:#b3b3bd;background:transparent}
+QTabBar::tab:selected {color:#ebe5ff;border-bottom:2px solid #baa3ea}
+QHeaderView::section {background:#25262c;padding:6px;border:0}

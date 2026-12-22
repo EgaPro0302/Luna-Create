@@ -1,6 +1,6 @@
 """One selectable document with independently aligned message frames."""
 from PySide6.QtCore import Qt
-from PySide6.QtGui import (QColor, QLinearGradient, QPainter, QPen, QTextCursor,
+from PySide6.QtGui import (QColor, QPainter, QPen, QTextCursor,
                            QTextFrameFormat, QTextCharFormat, QTextBlockFormat)
 from PySide6.QtWidgets import QTextBrowser
 
@@ -68,11 +68,8 @@ class Transcript(QTextBrowser):
                 continue
             if rect.top()>self.verticalScrollBar().value()+self.viewport().height():
                 break
-            fill = QLinearGradient(rect.topLeft(),rect.bottomRight())
-            fill.setColorAt(0,QColor('#302b40' if left else '#443063'))
-            fill.setColorAt(1,QColor('#242131' if left else '#302344'))
-            paint.setBrush(fill)
-            paint.setPen(QPen(QColor('#494159' if left else '#725398'),1))
-            paint.drawRoundedRect(rect.adjusted(.5,.5,-.5,-.5),19,19)
+            paint.setBrush(QColor('#202126' if left else '#302c3c'))
+            paint.setPen(QPen(QColor('#32333b' if left else '#494256'),1))
+            paint.drawRoundedRect(rect.adjusted(.5,.5,-.5,-.5),8,8)
         paint.end()
         super().paintEvent(event)

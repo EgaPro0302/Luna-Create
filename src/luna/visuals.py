@@ -52,7 +52,7 @@ class Orbit(QWidget):
         alpha=135+18*wave if self.mode=='idle' else 200+49*wave if self.mode=='generating' else 225
         if self.mode=='complete':
             alpha=140+110*sin(self.flash.remainingTime()/650*3.14159)
-        glow.setColorAt(0,QColor(253,87,135,200) if self.mode=='error' else QColor(153,89,255,int(alpha)))
+        glow.setColorAt(0,QColor(253,87,135,200) if self.mode=='error' else QColor(153,89,255,int(alpha*.28)))
         glow.setColorAt(1,QColor(130,58,250,0))
         p.setPen(Qt.NoPen)
         p.setBrush(glow)
@@ -83,7 +83,7 @@ class Shortcut(QPushButton):
         self.setObjectName('shortcut')
         self.setAccessibleName(caption)
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumSize(169,88)
+        self.setMinimumSize(174,72)
         box = QVBoxLayout(self)
         box.setContentsMargins(13,10,13,10)
         for text,kind in ((caption,'actionTitle'),(detail,'hint')):
@@ -141,7 +141,7 @@ class Starfield(Orbit):
             return
         now=monotonic()
         speed={'thinking':2.8,'generating':2}.get(self.mode,1.)
-        self.velocity+=.16*(speed-self.velocity)
+        self.velocity+=.16*(.4*speed-self.velocity)
         if self.last is not None:
             self.seconds+=min(.06,now-self.last)*self.velocity
         self.last=now
@@ -156,8 +156,10 @@ class Starfield(Orbit):
             p.setOpacity(self.strength)
             p.translate(self.width()/2,self.height()/2)
             p.setPen(Qt.NoPen)
+            if not self.in_intro:
+                p.scale(.67,.67)
             t=self.seconds
-            for i in range(54):
+            for i in range(12 if self.in_intro else 0):
                 alpha=round(96+72*cos(i*2.7+t*.45))
                 p.setBrush(QColor(210,193,255,alpha))
                 radius=1.35 if i%8==0 else .7
@@ -167,7 +169,7 @@ class Starfield(Orbit):
             alpha=140+18*sin(t*1.35)+55*pulse
             if self.mode in ('thinking','generating'):
                 alpha+=45+26*sin(t*3)
-            light.setColorAt(0,QColor(255 if self.mode=='error' else 159,94,255,int(alpha)))
+            light.setColorAt(0,QColor(255 if self.mode=='error' else 159,94,255,int(alpha*.28)))
             light.setColorAt(1,QColor(130,58,250,0))
             p.setBrush(light)
             p.drawEllipse(QPointF(),90,90)
@@ -271,4 +273,4 @@ class MotionButton(QPushButton):
                 painter.setRenderHint(QPainter.Antialiasing)
                 painter.setPen(Qt.NoPen)
                 painter.setBrush(QColor(192,148,255,int(value*(40 if self.isDown() else 22))))
-                painter.drawRoundedRect(self.rect(),9,9)
+                painter.drawRoundedRect(self.rect(),6,6)

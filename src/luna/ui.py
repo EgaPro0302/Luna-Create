@@ -109,6 +109,7 @@ class Window(QWidget):
         self.history = []
         root = QHBoxLayout(self)
         root.setContentsMargins(0,0,0,0)
+        root.setSpacing(0)
         side = QFrame(objectName='sidebar')
         side.setFixedWidth(256)
         root.addWidget(side)
@@ -116,13 +117,13 @@ class Window(QWidget):
         nav.setContentsMargins(14,15,14,12)
         nav.setSpacing(6)
         brand = row(nav)
-        self.brand_logo = logo = Orbit(52)
+        self.brand_logo = logo = Orbit(44)
         brand.addWidget(logo)
         titles = QVBoxLayout()
         titles.setSpacing(0)
         brand.addLayout(titles,1)
         titles.addWidget(label('Luna','brand'))
-        titles.addWidget(label('Рабочее пространство'))
+        titles.addWidget(label('Локальный помощник'))
         self.project = button('',self.board,'project')
         self.refresh_project()
         nav.addWidget(self.project)
@@ -175,7 +176,7 @@ class Window(QWidget):
         self.export_btn.setToolTip('Сохранить весь диалог в Markdown или PDF')
         header.addWidget(self.export_btn)
         self.meter = QProgressBar()
-        self.meter.setFixedHeight(4)
+        self.meter.setFixedHeight(2)
         self.meter.setTextVisible(False)
         self.meter.setRange(0,0)
         main.addWidget(self.meter)
@@ -187,7 +188,8 @@ class Window(QWidget):
         hero.addStretch()
         self.moon = moon = constellation()
         hero.addWidget(moon,0,Qt.AlignCenter)
-        hero.addWidget(label('Чем займёмся?','hero'),0,Qt.AlignCenter)
+        hero.addSpacing(-20)
+        hero.addWidget(label('С чего начнём?','hero'),0,Qt.AlignCenter)
         hero.addWidget(label('Диалоги, документы и память хранятся на этом компьютере.'),0,Qt.AlignCenter)
         hero.addSpacing(12)
         choices = row(hero)
@@ -256,7 +258,7 @@ class Window(QWidget):
         self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
         self.input.setFocus()
         self.entrance=[(foot.itemAt(0).widget(),5.99),(self.copy,5.99),(self.export_btn,5.6),(side,5.31),(self.title,5.4),(self.state,5.44),(self.usage,5.48),
-                       (self.meter,5.52),(hero.itemAt(2).widget(),5.79),(hero.itemAt(3).widget(),5.87),
+                       (self.meter,5.52),(hero.itemAt(3).widget(),5.79),(hero.itemAt(4).widget(),5.87),
                        (panel,5.87),(self.view,5.53)]
         self.entrance.extend((choices.itemAt(i).widget(),5.76+i*.095) for i in range(1,4))
         self.start(None)
@@ -584,7 +586,7 @@ class Window(QWidget):
     def export_done(self):
         job,self.export_job = self.export_job,None
         self.export_btn.setEnabled(not self.job)
-        self.notice.setStyleSheet('color:#f5a6b6' if job.error else 'color:#65C99A')
+        self.notice.setStyleSheet('color:#f5a6b6' if job.error else 'color:#9bc9b7')
         self.notice.setText(job.error or 'Диалог сохранён · '+Path(job.args[0]).name)
         job.deleteLater()
         if self.closing:
@@ -789,7 +791,7 @@ class Window(QWidget):
             self.input.clear()
             self.save_draft()
             self.notice.setText(f'{kind} сохранена в текущем проекте')
-            self.notice.setStyleSheet('color:#65C99A')
+            self.notice.setStyleSheet('color:#9bc9b7')
             return
         command = COMMAND.match(q)
         if command:
@@ -801,7 +803,7 @@ class Window(QWidget):
             self.input.clear()
             self.save_draft()
             self.notice.setText(f'Память · {category} · сохранено')
-            self.notice.setStyleSheet('color:#65C99A')
+            self.notice.setStyleSheet('color:#9bc9b7')
             return
         scope = (self.chat,self.settings.value('previous',True,type=bool) and not self.title.toolTip().startswith('Ветка · '))
         scope += (self.sources.currentText(), self.settings.value('route/'+self.folder.name,''),
@@ -870,7 +872,7 @@ class Window(QWidget):
         self.state.setToolTip(self.engine.model)
         if (job.error or stopped) and not self.intro and not self.effects['reduce']:
             fade(self.notice)
-        self.state.setStyleSheet('color:#65C99A' if ready else 'color:#F0788B')
+        self.state.setStyleSheet('color:#9bc9b7' if ready else 'color:#e396a1')
         self.notice.setText(job.error or ('Ответ остановлен. Модель загрузится при следующем запросе.' if stopped else ''))
         self.activity('error' if job.error else 'complete' if job.args and not stopped else 'idle')
         if job.args is not None:
