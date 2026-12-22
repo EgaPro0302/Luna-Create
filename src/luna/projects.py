@@ -1,11 +1,12 @@
 """Each project is an independent workspace on disk. A single engine follows the selection."""
 import json
 import uuid
+import re
 from pathlib import Path
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLineEdit,QPlainTextEdit,
     QPushButton,QListWidget,QListWidgetItem,QMessageBox,QFileDialog,QLabel,QInputDialog,
-    QComboBox,QCheckBox,QSplitter)
+    QComboBox,QCheckBox,QSplitter,QTextBrowser,QTabWidget)
 from .storage import database
 from .export import export
 
@@ -47,13 +48,23 @@ def switch(window,folder):
     window.reload(last if target.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
 
 
+class Preview(QTextBrowser):
+    def loadResource(self,*args):
+        return None
+
+
 class Board(QDialog):
     def __init__(self,parent):
         super().__init__(parent)
         self.setWindowTitle('Luna · Проекты')
-        self.resize(930,640)
+        self.resize(1050,760)
         self.host = parent
         self.db = parent.db
+        self.key = None
+        self.dirty = False
+        self.loading = True
+        self.timer = QTimer(self,interval=900,singleShot=True)
+        self.timer.timeout.connect(self.flush)
         box = QVBoxLayout(self)
         box.setContentsMargins(22,22,22,22)
         box.addWidget(QLabel('Проекты',objectName='brand'))
@@ -87,6 +98,13 @@ class Board(QDialog):
         self.search = QLineEdit(placeholderText='Поиск заметок и задач')
         self.search.textChanged.connect(self.refresh)
         line.addWidget(self.search,1)
+        self.sort = QComboBox()
+        self.sort.addItems(['Новые','Название','Папка'])
+        self.archives = QCheckBox('Архив')
+        self.archives.toggled.connect(self.refresh)
+        self.sort.currentIndexChanged.connect(self.refresh)
+        line.addWidget(self.sort)
+        line.addWidget(self.archives)
         for title,fn in [('Документы',parent.browse),('Память',parent.memory),('К диалогам',self.accept)]:
             btn = QPushButton(title)
             btn.clicked.connect(fn)
@@ -104,8 +122,33 @@ class Board(QDialog):
         self.body=QPlainTextEdit(placeholderText='Содержание')
         self.due=QLineEdit(placeholderText='Срок, например 25 декабря')
         self.complete=QCheckBox('Выполнено')
-        for widget in (self.kind,self.title,self.body,self.due,self.complete):
+        self.folder = QLineEdit(placeholderText='Папка / раздел')
+        self.tags = QLineEdit(placeholderText='#теги')
+        self.archive = QCheckBox('В архив')
+        self.status = QLabel(objectName='hint')
+        head = QHBoxLayout()
+        form.addLayout(head)
+        for widget in (self.kind,self.title,self.archive):
+            head.addWidget(widget)
+        meta = QHBoxLayout()
+        form.addLayout(meta)
+        for widget in (self.folder,self.tags):
+            meta.addWidget(widget)
+        self.tabs = QTabWidget()
+        self.preview = Preview()
+        self.preview.setOpenLinks(False)
+        self.preview.anchorClicked.connect(self.jump)
+        self.tabs.addTab(self.body,'Markdown')
+        self.tabs.addTab(self.preview,'Просмотр')
+        self.tabs.currentChanged.connect(self.render)
+        self.body.setPlaceholderText('Пиши в Markdown. Для связи укажи [[Название заметки]].')
+        form.addWidget(self.tabs,1)
+        for widget in (self.due,self.complete,self.status):
             form.addWidget(widget)
+        for signal in (self.kind.currentIndexChanged,self.title.textChanged,self.body.textChanged,
+                       self.tags.textChanged,self.folder.textChanged,self.archive.toggled,
+                       self.due.textChanged,self.complete.toggled):
+            signal.connect(self.change)
         self.kind.currentIndexChanged.connect(self.task_fields)
         self.task_fields(0)
         split.addWidget(editor)
@@ -113,6 +156,7 @@ class Board(QDialog):
         line=QHBoxLayout()
         box.addLayout(line)
         for title,fn in [('Новая',self.clear),('Из ответа',self.from_answer),('Экспорт MD',self.write),
+                         ('Версии',self.versions),('В чат',self.insert),
                          ('Удалить',self.remove),('Сохранить',self.store)]:
             btn=QPushButton(title)
             btn.clicked.connect(fn)
@@ -126,6 +170,7 @@ class Board(QDialog):
         self.complete.setVisible(bool(i))
 
     def open_space(self,*args):
+        self.flush()
         switch(self.host,self.spaces.currentItem().data(Qt.UserRole))
         self.accept()
 
@@ -134,37 +179,146 @@ class Board(QDialog):
         if ok and name.strip():
             desc,ok=QInputDialog.getText(self,'Проект','Описание')
             if ok:
+                self.flush()
                 switch(self.host,create(self.host.root,name,desc))
                 self.accept()
 
-    def refresh(self,*args):
+    def change(self,*args):
+        if not self.loading:
+            self.dirty = True
+            self.status.setText('Сохранение…')
+            self.timer.start()
+
+    def done(self,result):
+        self.flush()
+        super().done(result)
+
+    def flush(self,refresh=True):
+        self.timer.stop()
+        if not self.dirty:
+            return
+        title = self.title.text().strip() or self.body.toPlainText().strip()[:48].split('\n')[0]
+        if not title and not self.key and not self.due.text().strip() and not self.body.toPlainText().strip():
+            return
+        row = (self.kind.currentText(),title or 'Без названия',self.body.toPlainText(),
+               self.due.text() if self.kind.currentIndex() else '',int(self.complete.isChecked() and self.kind.currentIndex()),
+               self.folder.text().strip(),self.tags.text().strip(),int(self.archive.isChecked()))
+        with self.db:
+            if self.key and not self.db.execute('SELECT 1 FROM revisions WHERE material=?',(self.key,)).fetchone():
+                old=self.db.execute('SELECT kind,title,body,due,done FROM materials WHERE id=?',(self.key,)).fetchone()
+                if old:
+                    self.db.execute('INSERT INTO revisions(material,snapshot) VALUES(?,?)',
+                                    (self.key,json.dumps((*old,'','',0),ensure_ascii=False)))
+            key = self.db.execute("""INSERT INTO materials VALUES(?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,title=excluded.title,
+                body=excluded.body,due=excluded.due,done=excluded.done""",(self.key,*row[:5])).lastrowid
+            key = self.key or key
+            self.db.execute("INSERT OR REPLACE INTO organization VALUES(?,?,?,?)",(key,*row[5:]))
+            self.db.execute("INSERT INTO revisions(material,snapshot) VALUES(?,?)",
+                            (key,json.dumps(row,ensure_ascii=False)))
+        self.key = key
+        self.dirty = False
+        self.status.setText('Сохранено локально')
+        if refresh:
+            self.populate(key)
+
+    def populate(self,active=None):
+        self.rows.blockSignals(True)
         self.rows.clear()
-        self.clear()
-        for row in self.db.execute('SELECT * FROM materials ORDER BY done,id DESC'):
-            key,kind,title,body,due,done=row
-            if self.search.text().casefold() not in ' '.join(row[1:5]).casefold():
+        order = ['m.done,m.id DESC','m.title','folder,m.title'][self.sort.currentIndex()]
+        for row in self.db.execute("""SELECT m.*,coalesce(folder,''),coalesce(tags,''),coalesce(archived,0)
+                FROM materials m LEFT JOIN organization ON m.id=material
+                WHERE coalesce(archived,0)=? ORDER BY """+order,(int(self.archives.isChecked()),)):
+            key,kind,title,body,due,done,folder,tags,archived=row
+            if self.search.text().casefold() not in ' '.join((title,body,due,kind,folder,tags)).casefold():
                 continue
-            item=QListWidgetItem(('✓ ' if done else '')+title+'\n'+kind+'   '+due)
+            item=QListWidgetItem(('✓ ' if done else '')+title+'\n'+'  ·  '.join(filter(None,[kind,folder,tags,due])))
             item.setData(Qt.UserRole,row)
             self.rows.addItem(item)
+            if key==active:
+                self.rows.setCurrentItem(item)
+        self.rows.blockSignals(False)
 
-    def choose(self,item):
+    def refresh(self,*args):
+        self.clear()
+        self.populate()
+
+    def choose(self,item,*args):
         if item:
-            self.key,kind,title,body,due,done=item.data(Qt.UserRole)
-            self.kind.setCurrentText(kind)
-            self.title.setText(title)
-            self.body.setPlainText(body)
-            self.due.setText(due)
-            self.complete.setChecked(bool(done))
+            row = item.data(Qt.UserRole)
+            pending = self.dirty
+            self.flush(False)
+            self.load(row)
+            if pending:
+                QTimer.singleShot(0,self,self.reselect)
+
+    def reselect(self):
+        if self.isVisible():
+            self.populate(self.key)
+
+    def load(self,row):
+        self.loading = True
+        self.key,kind,title,body,due,done,folder,tags,archived=row
+        self.kind.setCurrentText(kind)
+        self.title.setText(title)
+        self.body.setPlainText(body)
+        self.due.setText(due)
+        self.complete.setChecked(bool(done))
+        self.folder.setText(folder)
+        self.tags.setText(tags)
+        self.archive.setChecked(bool(archived))
+        self.status.clear()
+        self.tabs.setCurrentIndex(0)
+        self.dirty = self.loading = False
 
     def clear(self):
+        self.flush()
         self.rows.setCurrentRow(-1)
-        self.key=None
-        self.title.clear()
-        self.body.clear()
-        self.due.clear()
-        self.complete.setChecked(False)
-        self.kind.setCurrentIndex(0)
+        self.load((None,'Заметка','','','',0,'','',0))
+
+    def render(self,index):
+        if index==1:
+            self.targets = []
+            def link(match):
+                self.targets.append(match[1])
+                return f'[{match[1]}](note:{len(self.targets)-1})'
+            self.preview.setMarkdown(re.sub(r'\[\[([^\[\]\n]+)\]\]',link,self.body.toPlainText()))
+
+    def jump(self,url):
+        if url.scheme()=='note' and url.path().isdigit() and int(url.path())<len(self.targets):
+            name=self.targets[int(url.path())]
+            keys=self.db.execute('SELECT id FROM materials WHERE title=?',(name,)).fetchall()
+            if len(keys)==1:
+                self.open_key(keys[0][0])
+            else:
+                self.status.setText('Название не найдено или повторяется · '+name)
+
+    def open_key(self,key):
+        self.flush()
+        self.search.clear()
+        row = self.db.execute('SELECT archived FROM organization WHERE material=?',(key,)).fetchone()
+        self.archives.setChecked(bool(row and row[0]))
+        self.populate(key)
+        self.choose(self.rows.currentItem())
+
+    def versions(self):
+        self.flush()
+        rows = list(self.db.execute('SELECT id,created,snapshot FROM revisions WHERE material=? ORDER BY id DESC',(self.key,)))
+        if not rows:
+            self.status.setText('Пока нет сохранённых версий')
+            return
+        choices = {f'{i} · {date} UTC · {json.loads(data)[1]}':data for i,date,data in rows}
+        name,ok=QInputDialog.getItem(self,'Версии','Восстановить как новую версию',list(choices),0,False)
+        if ok:
+            self.load((self.key,*json.loads(choices[name])))
+            self.change()
+            self.flush()
+
+    def insert(self):
+        if self.body.toPlainText().strip():
+            self.flush()
+            self.host.input.appendPlainText('Заметка «'+self.title.text()+'»\n'+self.body.toPlainText())
+            self.accept()
 
     def from_answer(self):
         for role,body,source in reversed(self.host.history):
@@ -175,19 +329,14 @@ class Board(QDialog):
                 return
 
     def store(self):
-        if not self.title.text().strip():
-            self.title.setFocus()
-            return
-        task=self.kind.currentIndex()
-        row=(self.key,self.kind.currentText(),self.title.text(),self.body.toPlainText(),
-             self.due.text() if task else '',int(task and self.complete.isChecked()))
-        with self.db:
-            self.db.execute('INSERT OR REPLACE INTO materials VALUES(?,?,?,?,?,?)',row)
+        self.flush()
         self.search.clear()
         self.refresh()
 
     def remove(self):
         if self.key and QMessageBox.question(self,'Удаление','Удалить выбранную запись?')==QMessageBox.Yes:
+            self.timer.stop()
+            self.dirty = False
             with self.db:
                 self.db.execute('DELETE FROM materials WHERE id=?',(self.key,))
             self.refresh()

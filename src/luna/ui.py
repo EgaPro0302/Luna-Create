@@ -124,6 +124,9 @@ class Window(QWidget):
         self.project = button('',self.board,'project')
         self.refresh_project()
         nav.addWidget(self.project)
+        finder = button('⌕    Поиск                  Ctrl+K',self.find_all,'nav')
+        finder.setShortcut('Ctrl+K')
+        nav.addWidget(finder)
         self.new = button('＋   Новый диалог',self.create,'primary')
         nav.addWidget(self.new)
         nav.addSpacing(3)
@@ -646,6 +649,16 @@ class Window(QWidget):
             if path==self.folder:
                 self.project.setText('◈    '+name[:16]+'     /    Проекты')
                 self.project.setToolTip('Проекты, заметки и задачи · '+desc)
+
+    def find_all(self):
+        if self.job or self.export_job:
+            self.notice.setText('Дождись завершения текущей операции.')
+            return
+        from .finder import Finder,open_result
+        dialog = Finder(self)
+        if dialog.exec() and dialog.selection:
+            open_result(self,dialog.selection,dialog.query.text().strip())
+        dialog.deleteLater()
 
     def board(self):
         if not self.job and not self.export_job:
