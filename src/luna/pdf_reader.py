@@ -46,7 +46,24 @@ def recognize(path, number, cancelled):
         return run(['tesseract',base+'.png','stdout','-l','rus+eng'],cancelled)
 
 
-def pages(path, cancelled, progress):
+def resume_ocr(path,number,cancelled,progress,checkpoint):
+    if not checkpoint:
+        return recognize(path,number,cancelled)
+    db,stamp = checkpoint
+    row = db.execute('SELECT body FROM ocr_progress WHERE path=? AND stamp=? AND page=?',
+                     (str(path),stamp,number)).fetchone()
+    if row and isinstance(row[0],str) and row[0].strip():
+        progress(f'Восстановлена страница {number}')
+        return row[0]
+    text = recognize(path,number,cancelled)
+    if text.strip() and len(text)<=8000000:
+        with db:
+            db.execute('INSERT OR REPLACE INTO ocr_progress VALUES(?,?,?,?)',
+                       (str(path),stamp,number,text))
+    return text
+
+
+def pages(path, cancelled, progress, checkpoint=None):
     try:
         with path.open('rb') as stream:
             reader = PdfReader(stream)
@@ -65,7 +82,7 @@ def pages(path, cancelled, progress):
                     text = page.extract_text()
                 if not text.strip() and page.get_contents() is not None:
                     progress(f'OCR · {i} / {count}')
-                    text = recognize(path,i,cancelled)
+                    text = resume_ocr(path,i,cancelled,progress,checkpoint)
                     label += ' (OCR)'
                     if not text.strip():
                         text = '[OCR не распознал страницу. Проверь оригинал.]'

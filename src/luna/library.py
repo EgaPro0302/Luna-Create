@@ -22,6 +22,8 @@ def cached(file):
 def forget(file,path):
     with closing(sqlite3.connect(file,timeout=2)) as db, db:
         tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'ocr_progress' in tables:
+            db.execute('DELETE FROM ocr_progress WHERE path=?',(path,))
         if 'vectors' in tables:
             db.execute('DELETE FROM vectors WHERE path=?',(path,))
         if 'books' in tables:

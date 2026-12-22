@@ -4,7 +4,7 @@ from .router import classify
 
 FORMATS = '.md .txt .log .json .csv .pdf .docx .xlsx'.split()
 
-def parts(path, cancelled=lambda:False, progress=lambda _:None):
+def parts(path, cancelled=lambda:False, progress=lambda _:None, checkpoint=None):
     ext = path.suffix.lower()
     if ext not in FORMATS or not path.is_file() or path.stat().st_size > (100 if ext==".pdf" else 20)*1024**2:
         raise ValueError("Допустимый размер PDF — 100 МиБ, остальных документов — 20 МиБ.")
@@ -14,7 +14,7 @@ def parts(path, cancelled=lambda:False, progress=lambda _:None):
                 raise ValueError("Слишком большой объём распакованных данных.")
     if ext == '.pdf':
         from .pdf_reader import pages
-        yield from pages(path,cancelled,progress)
+        yield from pages(path,cancelled,progress,checkpoint)
     elif ext == '.docx':
         from docx import Document
         from docx.text.paragraph import Paragraph
@@ -89,10 +89,10 @@ def stamp(path):
     return f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:5'
 
 
-def read_chunks(path, cancelled=lambda:False, progress=lambda _:None):
+def read_chunks(path, cancelled=lambda:False, progress=lambda _:None, checkpoint=None):
     size = 0
     chunks = []
-    for label,text in parts(path,cancelled,progress):
+    for label,text in parts(path,cancelled,progress,checkpoint):
         if cancelled():
             raise InterruptedError()
         size += len(text)
@@ -130,13 +130,22 @@ def indexed(path, cache, cancelled, progress):
             except (TypeError,ValueError):
                 pass
             progress('Перестраиваю повреждённый индекс…')
-        chunks = read_chunks(path,cancelled,progress)
+        checkpoint = None
+        if path.suffix.casefold()=='.pdf':
+            db.execute('''CREATE TABLE IF NOT EXISTS ocr_progress(
+                path TEXT, stamp TEXT, page INTEGER, body TEXT, PRIMARY KEY(path,page))''')
+            with db:
+                db.execute('DELETE FROM ocr_progress WHERE path=? AND stamp!=?',(str(path),version))
+            checkpoint = db,version
+        chunks = read_chunks(path,cancelled,progress,checkpoint)
         if cancelled():
             raise InterruptedError
         now = path.stat()
         if now.st_ctime_ns != stat.st_ctime_ns or now.st_ino != stat.st_ino:
             raise ValueError('Документ изменился при чтении. Повторите запрос.')
         with db:
+            if checkpoint:
+                db.execute('DELETE FROM ocr_progress WHERE path=?',(str(path),))
             db.execute('INSERT OR REPLACE INTO docs VALUES(?,?,?)',
                        (str(path),version,json.dumps(chunks,ensure_ascii=False)))
         return chunks

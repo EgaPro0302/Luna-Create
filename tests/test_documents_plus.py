@@ -110,3 +110,18 @@ class DocumentsPlus(unittest.TestCase):
         self.assertEqual([r[0] for r in rows],['стр. 12'])
         with self.assertRaisesRegex(ValueError,'номеру'):
             ranked(self.pdf,'стр. 25',self.cache)
+
+    def test_resume_ocr(self):
+        make_pdf(self.pdf,3,True)
+        with patch('luna.pdf_reader.recognize',side_effect=['Первый',InterruptedError]):
+            with self.assertRaises(InterruptedError):
+                ranked(self.pdf,'стр. 1',self.cache)
+        states=[]
+        with patch('luna.pdf_reader.recognize',side_effect=['Второй','Третий']) as read:
+            self.assertEqual(ranked(self.pdf,'стр. 1',self.cache,progress=states.append)[0][0][1],'Первый')
+            self.assertEqual(read.call_count,2)
+            self.assertIn('Восстановлена страница 1',states)
+        from contextlib import closing
+        import sqlite3
+        with closing(sqlite3.connect(self.cache)) as db:
+            self.assertFalse(db.execute('SELECT * FROM ocr_progress').fetchall())
