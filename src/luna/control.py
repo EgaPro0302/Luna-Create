@@ -1,0 +1,170 @@
+"""Model lifecycle, integrity checks and workspace diagnostics."""
+from pathlib import Path
+import shutil
+import sqlite3
+from PySide6.QtCore import QProcess,QThread,Qt
+from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,
+    QMessageBox,QPlainTextEdit)
+from .backups import backup
+from .config import ROOT,RUNTIME,MODEL,LARGER_MODEL,LARGER_FILE,LARGER_SHA,FLASH,available_models
+
+
+class Diagnostic(QThread):
+    def __init__(self,parent,folder):
+        super().__init__(parent)
+        self.folder = folder
+        self.result = ''
+
+    def run(self):
+        try:
+            self.result = 'Целостность проверена. Копия сохранена\n'+str(backup(self.folder))
+        except (OSError,ValueError,sqlite3.Error) as exc:
+            self.result = 'Не удалось создать копию · '+str(exc)
+
+
+class Control(QDialog):
+    def __init__(self,parent):
+        super().__init__(parent)
+        self.resize(735,510)
+        self.setWindowTitle('Luna · Модели и диагностика')
+        self.host = parent
+        self.engine = parent.engine
+        self.worker = None
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(24,22,24,22)
+        self.box.addWidget(QLabel('Модели и диагностика',objectName='brand'))
+        self.combo = QComboBox()
+        self.combo.addItems([MODEL,LARGER_MODEL])
+        self.combo.setCurrentText(self.engine.model)
+        self.box.addWidget(self.combo)
+        self.details = QPlainTextEdit(readOnly=True)
+        self.box.addWidget(self.details)
+        self.result = QLabel()
+        self.result.setTextFormat(Qt.PlainText)
+        self.result.setWordWrap(True)
+        self.result.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.box.addWidget(self.result)
+        self.buttons = []
+        for items in [[('Загрузить',self.load),('Остановить',self.stop),('Настройки',parent.options),
+                       ('Проверить SHA-256',self.verify)],
+                      [('Установить 3B',self.install),('Убрать 3B',self.remove),
+                       ('Проверить БД и создать копию',self.snapshot),('Закрыть',self.accept)]]:
+            line = QHBoxLayout()
+            self.box.addLayout(line)
+            for title,fn in items:
+                b = QPushButton(title)
+                b.setAutoDefault(False)
+                b.clicked.connect(fn)
+                self.buttons.append(b)
+                line.addWidget(b)
+        self.combo.currentIndexChanged.connect(self.refresh)
+        self.refresh()
+
+    def refresh(self,*args):
+        model = self.combo.currentText()
+        larger = model==LARGER_MODEL
+        self.path = LARGER_FILE if larger else RUNTIME/'qwen.gguf'
+        size = self.path.stat().st_size/1e9 if self.path.is_file() else 0
+        ram = int(next(l.split()[1] for l in Path('/proc/meminfo').read_text().splitlines() if l.startswith('MemAvailable:')))/1048576
+        e = self.engine
+        running = e.process and e.process.poll() is None
+        status = 'остановлена'
+        if running:
+            try:
+                line = next(s for s in Path(f'/proc/{e.process.pid}/status').read_text().splitlines() if s.startswith('VmRSS'))
+                status = f'PID {e.process.pid}  ·  RSS {int(line.split()[1])/1048576:.2f} ГиБ'
+            except (OSError,StopIteration):
+                status = 'завершение'
+        need = 6 if larger else 3
+        self.details.setPlainText(f'{FLASH}   /   CPU · 6 потоков · Q4_K_M\n\n'
+            f'{model}   ·   {size:.2f} ГБ\n{self.path.resolve()}\n'
+            f'Для окна 8192 ориентир {need} ГиБ RAM, доступно {ram:.1f} ГиБ.\n'
+            f'На диске свободно {shutil.disk_usage(ROOT).free/2**30:.1f} ГиБ.\n\n'
+            f'Активная конфигурация · {e.model}\n{status}\n'
+            f'Контекст {e.limit} · ответ {e.output} · температура 0,25 / 0,15 с файлами · seed 42\n\n'
+            f'Данные · {self.host.folder}')
+        self.buttons[0].setEnabled(model in available_models() and not self.host.job)
+        self.buttons[1].setEnabled(bool(running and not self.host.job))
+        self.buttons[3].setEnabled(bool(size))
+        self.buttons[4].setEnabled(not LARGER_FILE.exists())
+        self.buttons[5].setEnabled(LARGER_FILE.exists() and e.model!=LARGER_MODEL and
+                                   self.host.settings.value('model',MODEL)!=LARGER_MODEL and
+                                   (RUNTIME/'qwen.gguf').is_file())
+
+    def busy(self,worker):
+        self.worker = worker
+        self.combo.setEnabled(False)
+        for btn in self.buttons:
+            btn.setEnabled(False)
+        self.result.setText('Выполняется локальная операция…')
+        worker.finished.connect(self.finished_worker)
+
+    def finished_worker(self,*args):
+        worker,self.worker = self.worker,None
+        if isinstance(worker,Diagnostic):
+            result = worker.result
+        else:
+            result = 'Готово' if worker.exitCode()==0 else 'Ошибка · '+bytes(worker.readAllStandardError()).decode(errors='replace')[-250:]
+            if worker.exitCode()==0 and self.move:
+                try:
+                    if self.engine.model==LARGER_MODEL or self.host.settings.value('model',MODEL)==LARGER_MODEL:
+                        raise ValueError('Модель выбрана для запуска')
+                    from PySide6.QtCore import QFile
+                    if not QFile(str(LARGER_FILE)).moveToTrash():
+                        raise ValueError('Корзина недоступна')
+                    result = '3B перемещена в корзину'
+                except (ValueError,OSError) as exc:
+                    result = str(exc)
+        worker.deleteLater()
+        self.combo.setEnabled(True)
+        for btn in self.buttons:
+            btn.setEnabled(True)
+        self.result.setText(result)
+        self.refresh()
+
+    def command(self,args,move=False):
+        self.move=move
+        proc=QProcess(self)
+        self.busy(proc)
+        proc.setWorkingDirectory(str(ROOT))
+        proc.start(args[0],args[1:])
+
+    def verify(self,checked=False,move=False):
+        base=(ROOT/'SHA256SUMS').read_text().splitlines()[1].split()[0]
+        path=RUNTIME/'qwen.gguf' if move else self.path
+        digest=LARGER_SHA if path==LARGER_FILE else base
+        self.command(['sha256sum','-c','-'],move)
+        self.worker.write(f'{digest}  {path}\n'.encode())
+        self.worker.closeWriteChannel()
+
+    def install(self):
+        if QMessageBox.question(self,'Установить 3B','Скачать 2,1 ГБ с Hugging Face? Для работы желательно 6 ГиБ свободной памяти.')==QMessageBox.Yes:
+            self.command(['bash','install-3b.sh'])
+
+    def remove(self):
+        if self.buttons[5].isEnabled() and QMessageBox.question(self,'Модель','Переместить 3B в корзину после проверки 1.5B?')==QMessageBox.Yes:
+            self.verify(move=True)
+
+    def snapshot(self):
+        job=Diagnostic(self,self.host.folder)
+        self.busy(job)
+        job.start()
+
+    def stop(self):
+        self.engine.interrupt()
+        self.host.state.setText('○   Пауза')
+        self.accept()
+
+    def load(self):
+        if self.host.job:
+            return
+        model=self.combo.currentText()
+        self.host.settings.setValue('model',model)
+        self.engine.interrupt()
+        self.engine.model=model
+        self.host.start(None)
+        self.accept()
+
+    def reject(self):
+        if not self.worker:
+            super().reject()

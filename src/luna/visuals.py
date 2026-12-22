@@ -1,6 +1,6 @@
 """Small animated surfaces for the desktop shell."""
 from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QPropertyAnimation, QEasingCurve
-from PySide6.QtGui import QPainter, QRadialGradient, QColor, QPen, QLinearGradient
+from PySide6.QtGui import QPainter, QRadialGradient, QColor, QPen
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QWidget, QGraphicsOpacityEffect, QPushButton, QVBoxLayout, QLabel
 from .router import ASSETS
@@ -36,15 +36,23 @@ class Orbit(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(glow)
         p.drawEllipse(QPointF(),80,80)
-        self.logo.render(p,QRectF(-45,-45,90,90))
-        p.rotate(self.angle)
-        p.setPen(QPen(QColor(192,148,255,90),1.3))
+        from math import radians,cos,sin
+        theta = radians(self.angle*2)
+        p.rotate(-24)
         p.setBrush(Qt.NoBrush)
-        p.drawEllipse(QPointF(),61,61)
-        p.drawArc(QRectF(-69,-69,138,138),180*16,80*16)
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor('#f2dcff'))
-        p.drawEllipse(QPointF(61,0),3,3)
+        p.setPen(QPen(QColor(192,148,255,110),1))
+        ring = QRectF(-74,-21,148,42)
+        p.drawArc(ring,0,180*16)
+        p.rotate(24)
+        self.logo.render(p,QRectF(-60,-60,120,120))
+        p.rotate(-24)
+        p.setPen(QPen(QColor(222,198,255,170),1.6))
+        p.drawArc(ring,180*16,180*16)
+        z = sin(theta)
+        if z>0 or abs(cos(theta))>.65:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor('#fff2ff'))
+            p.drawEllipse(QPointF(74*cos(theta),21*z),3+z,3+z)
         p.end()
 
 
@@ -54,9 +62,9 @@ class Shortcut(QPushButton):
         self.setObjectName('shortcut')
         self.setAccessibleName(caption)
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumSize(204,82)
+        self.setMinimumSize(169,88)
         box = QVBoxLayout(self)
-        box.setContentsMargins(17,12,17,12)
+        box.setContentsMargins(13,10,13,10)
         for text,kind in ((caption,'actionTitle'),(detail,'hint')):
             label = QLabel(text,objectName=kind)
             label.setAttribute(Qt.WA_TransparentForMouseEvents)

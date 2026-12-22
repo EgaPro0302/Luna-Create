@@ -111,7 +111,7 @@ class Window(QWidget):
         side.setFixedWidth(256)
         root.addWidget(side)
         nav = QVBoxLayout(side)
-        nav.setContentsMargins(16,26,16,20)
+        nav.setContentsMargins(14,15,14,12)
         nav.setSpacing(6)
         brand = row(nav)
         logo = Orbit(52)
@@ -120,14 +120,14 @@ class Window(QWidget):
         titles.setSpacing(0)
         brand.addLayout(titles,1)
         titles.addWidget(label('Luna','brand'))
-        titles.addWidget(label('Локальный ассистент'))
+        titles.addWidget(label('Рабочее пространство'))
         self.project = button('',self.board,'project')
         self.refresh_project()
         nav.addWidget(self.project)
         self.new = button('＋   Новый диалог',self.create,'primary')
         nav.addWidget(self.new)
         nav.addSpacing(3)
-        nav.addWidget(label('   ДИАЛОГИ','tag'))
+        nav.addWidget(label('   ИСТОРИЯ','tag'))
         self.find = QLineEdit(placeholderText='Найти в диалогах…')
         self.find.setClearButtonEnabled(True)
         self.find.setToolTip('Введите текст и нажмите Enter для перехода к совпадению')
@@ -178,17 +178,18 @@ class Window(QWidget):
         main.addWidget(self.stack,1)
         welcome = QWidget()
         hero = QVBoxLayout(welcome)
-        hero.setSpacing(12)
+        hero.setSpacing(8)
         hero.addStretch()
-        moon = Orbit(144)
+        moon = Orbit(156)
         hero.addWidget(moon,0,Qt.AlignCenter)
-        hero.addWidget(label('С чего начнём?','hero'),0,Qt.AlignCenter)
-        hero.addWidget(label('Диалоги и документы остаются на этом компьютере.'),0,Qt.AlignCenter)
+        hero.addWidget(label('Чем займёмся?','hero'),0,Qt.AlignCenter)
+        hero.addWidget(label('Диалоги, документы и память хранятся на этом компьютере.'),0,Qt.AlignCenter)
         hero.addSpacing(12)
         choices = row(hero)
         choices.addStretch()
-        choices.addWidget(Shortcut('Разобрать документ','Текст, сканы и таблицы',self.analyze))
-        choices.addWidget(Shortcut('Составить план','От цели к шагам',self.plan))
+        choices.addWidget(Shortcut('Документы','Открыть библиотеку',self.browse))
+        choices.addWidget(Shortcut('Заметки и задачи','К проектам',self.board))
+        choices.addWidget(Shortcut('Новый план','Наметить шаги',self.plan))
         choices.addStretch()
         hero.addStretch()
         self.stack.addWidget(welcome)
@@ -219,7 +220,7 @@ class Window(QWidget):
         compose.addWidget(self.tray)
         self.states = {}
         self.input = Input(objectName='input')
-        self.input.setPlaceholderText('Спроси Luna или перетащи документ…')
+        self.input.setPlaceholderText('Напиши сообщение или перетащи файлы сюда…')
         self.setAcceptDrops(True)
         for target in (self.input,self.tray,self.view):
             target.setAcceptDrops(False)
@@ -227,12 +228,13 @@ class Window(QWidget):
         self.input.submit.connect(self.send)
         compose.addWidget(self.input)
         tools = row(compose)
-        self.add = button('＋  Файл',self.attach)
+        self.add = button('＋  Вложение',self.attach)
         tools.addWidget(self.add)
         self.chip = button('Фрагменты',self.excerpts)
         self.chip.hide()
         tools.addWidget(self.chip)
         tools.addStretch()
+        tools.addWidget(button('◇  Заметки',self.board,'nav'))
         self.go = button('Отправить  ↑',self.action,'primary')
         tools.addWidget(self.go)
         foot = row(main)
@@ -633,7 +635,7 @@ class Window(QWidget):
         from .projects import projects
         for path,name,desc in projects(self.root):
             if path==self.folder:
-                self.project.setText('◈   '+name[:18]+'   ⌄')
+                self.project.setText('◈    '+name[:16]+'     /    Проекты')
                 self.project.setToolTip('Проекты, заметки и задачи · '+desc)
 
     def board(self):
@@ -655,8 +657,10 @@ class Window(QWidget):
         dialog.deleteLater()
 
     def model(self):
-        QMessageBox.information(self,'Локальная модель',
-            f'{self.engine.model}\nllama.cpp · CPU · контекст {self.engine.limit} токенов\nLuna Route · выбор фрагментов документа\n\n{self.state.text()}')
+        from .control import Control
+        dialog = Control(self)
+        dialog.exec()
+        dialog.deleteLater()
 
     def options(self):
         dialog = Settings(self)

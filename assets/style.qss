@@ -53,3 +53,17 @@ QLabel#actionTitle {font-weight:600;color:#efe3ff}
 QLabel#hero {font-size:33px;font-weight:700}
 QLineEdit:focus,QPlainTextEdit:focus {border-color:#9567d6}
 QToolTip {color:#f6eeff;background:#31263f;border:1px solid #674b87;padding:5px}
+QFrame#sidebar {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #211930,stop:.36 #16141d,stop:1 #141219);border-right:1px solid #352b40}
+QFrame#workspace {background:qradialgradient(cx:.51,cy:.34,radius:.64,fx:.51,fy:.34,stop:0 #302044,stop:.53 #1a1524,stop:1 #100f15)}
+QPushButton#project {background:#30243f;border:1px solid #564269;text-align:left;color:#e3c9ff;padding:11px}
+QPushButton#project:hover {background:#423053;border-color:#ad86ef}
+QPushButton#nav {padding:8px 13px}
+QPushButton#shortcut {border-radius:16px;border-top:2px solid #715196}
+QDialog {background:#17141e}
+QDialog QListWidget {background:#201c2b;border:1px solid #3c304d;border-radius:12px;padding:4px}
+QDialog QListWidget::item {padding:12px;margin:2px;background:#282135;border:1px solid #3b304c;border-radius:10px}
+QDialog QListWidget::item:selected {background:#433058;border-color:#9468cc}
+QDialog QPlainTextEdit {border-radius:12px;background:#1e1a26;padding:12px}
+QDialog QSplitter::handle {background:transparent;width:8px}
+QFrame#composer {border:1px solid #6a5085;border-radius:22px;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2b2438,stop:1 #1c1924)}
+QLabel#hero {font-weight:600;font-size:34px}
