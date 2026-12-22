@@ -76,9 +76,11 @@ def context(folder, request, history, files, question, chat, previous, memory=Tr
             else:
                 rows = recall(file,chat,question,previous)
         if notes and request.intent=='Проект' and (folder/'project.json').is_file():
-            import json
-            name,desc = json.loads((folder/'project.json').read_text())
-            rows.append(f'Активный проект «{name}» · {desc[:500]}')
+            from .projects import projects
+            for path,name,desc in projects(folder.parent.parent):
+                if path==folder:
+                    rows.append(f'Активный проект «{name}» · {desc[:500]}')
+                    break
         if notes and (not files or re.search('заметк|задач|проект',question,re.I)):
             keys = terms(question)
             matches = []

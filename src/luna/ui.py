@@ -183,7 +183,7 @@ class Window(QWidget):
         hero = QVBoxLayout(welcome)
         hero.setSpacing(8)
         hero.addStretch()
-        moon = constellation()
+        self.moon = moon = constellation()
         hero.addWidget(moon,0,Qt.AlignCenter)
         hero.addWidget(label('Чем займёмся?','hero'),0,Qt.AlignCenter)
         hero.addWidget(label('Диалоги, документы и память хранятся на этом компьютере.'),0,Qt.AlignCenter)
@@ -192,7 +192,7 @@ class Window(QWidget):
         choices.addStretch()
         choices.addWidget(Shortcut('Документы','Открыть библиотеку',self.browse))
         choices.addWidget(Shortcut('Заметки и задачи','К проектам',self.board))
-        choices.addWidget(Shortcut('Поиск по проектам','Открыть  ·  Ctrl+K',self.find_all))
+        choices.addWidget(Shortcut('Новый план','Наметить шаги',self.plan))
         choices.addStretch()
         hero.addStretch()
         self.stack.addWidget(welcome)
@@ -223,6 +223,7 @@ class Window(QWidget):
         compose.addWidget(self.tray)
         self.states = {}
         self.input = Input(objectName='input')
+        self.input.setToolTip('Заметка: текст  ·  Задача: текст  ·  Запомни: факт  ·  Новая тема')
         self.input.setPlaceholderText('Напиши сообщение или перетащи файлы сюда…')
         self.setAcceptDrops(True)
         for target in (self.input,self.tray,self.view):
@@ -253,6 +254,15 @@ class Window(QWidget):
         self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
         self.input.setFocus()
         self.start(None)
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        if hasattr(self,'moon'):
+            self.fit_hero()
+
+    def fit_hero(self):
+        height = self.height() - (self.tray.height() if self.paths() else 0)
+        self.moon.setVisible(height>=680)
 
     def dragEnterEvent(self,event):
         urls = event.mimeData().urls()
@@ -599,6 +609,7 @@ class Window(QWidget):
         self.tray.clear()
         self.tray.setVisible(bool(paths))
         self.tray.setFixedHeight(min(3,len(paths))*38+4)
+        self.fit_hero()
         for path in paths:
             item = QListWidgetItem(self.tray)
             panel = QWidget()
@@ -837,6 +848,8 @@ class Window(QWidget):
                 self.notice.setText('Модель вернула пустой ответ.')
             self.partial = ''
             self.draw()
+            if not stopped and not job.error and self.history and self.history[-1][0]=='assistant':
+                fade(self.view)
             if job.error and not self.input.toPlainText():
                 self.input.setPlainText(job.args[1])
             self.chip.setVisible(bool(self.paths() and self.engine.excerpts and not job.error))

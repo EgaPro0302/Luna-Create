@@ -74,7 +74,15 @@ class Board(QDialog):
         self.timer.timeout.connect(self.flush)
         box = QVBoxLayout(self)
         box.setContentsMargins(22,22,22,22)
-        box.addWidget(QLabel('Проекты',objectName='brand'))
+        header = QHBoxLayout()
+        box.addLayout(header)
+        header.addWidget(QLabel('Проекты',objectName='brand'))
+        header.addStretch()
+        self.show_archived = QCheckBox('Показать архив проектов')
+        header.addWidget(self.show_archived)
+        self.toggle_archive = QPushButton('В архив / вернуть')
+        self.toggle_archive.clicked.connect(self.archive_space)
+        header.addWidget(self.toggle_archive)
         top = QHBoxLayout()
         box.addLayout(top)
         self.spaces = QListWidget()
@@ -89,6 +97,8 @@ class Board(QDialog):
             self.spaces.addItem(item)
             if folder==parent.folder:
                 self.spaces.setCurrentItem(item)
+        self.show_archived.toggled.connect(self.filter_spaces)
+        self.filter_spaces()
         self.spaces.itemDoubleClicked.connect(self.open_space)
         tools = QVBoxLayout()
         top.addLayout(tools)
@@ -175,6 +185,30 @@ class Board(QDialog):
     def task_fields(self,i):
         self.due.setVisible(bool(i))
         self.complete.setVisible(bool(i))
+
+    def filter_spaces(self):
+        for i in range(self.spaces.count()):
+            item = self.spaces.item(i)
+            folder = item.data(Qt.UserRole)
+            archived = self.host.settings.value('archive/'+folder.name,False,type=bool)
+            item.setHidden(archived and folder!=self.host.folder and not self.show_archived.isChecked())
+            item.setText(('▣   ' if archived else '◈   ')+item.text()[4:])
+        if self.spaces.currentItem() and self.spaces.currentItem().isHidden():
+            self.spaces.setCurrentRow(0)
+
+    def archive_space(self):
+        item = self.spaces.currentItem()
+        if not item:
+            return
+        folder = item.data(Qt.UserRole)
+        if folder==self.host.root:
+            self.status.setText('Личное пространство всегда открыто')
+            return
+        key = 'archive/'+folder.name
+        archived = not self.host.settings.value(key,False,type=bool)
+        self.host.settings.setValue(key,archived)
+        self.filter_spaces()
+        self.status.setText('Проект в архиве. Активный проект виден до переключения.' if archived else 'Проект восстановлен')
 
     def open_space(self,*args):
         self.flush()
