@@ -5,7 +5,7 @@ from .config import RUNTIME, MODEL, DEFAULT_CONTEXT, OUTPUT
 from .config import LARGER_MODEL, LARGER_FILE, LARGER_SIZE, LARGER_SHA, ANSWER_LIMITS
 from .documents import documents
 from .memory import recall
-from .provenance import scoped,revision
+from .provenance import scoped,revision,focus
 from .context import build
 
 class Engine:
@@ -101,6 +101,7 @@ class Engine:
         self.excerpts = ""
         self.evidence = None
         chat,previous = scope
+        paths = focus(paths,question)
         try:
             files = revision(paths)
         except OSError:

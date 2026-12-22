@@ -116,7 +116,7 @@ class Files(Panel):
                         self.add(p,False)
             except OSError:
                 self.hint('Рабочий стол недоступен. Выберите файл вручную.')
-        self.hint('Поддерживаются  '+ '   '.join(FORMATS)+'   ·   TXT до 64 МиБ, остальные до 20 МиБ')
+        self.hint('Поддерживаются  '+ '   '.join(FORMATS)+'   ·   PDF до 100 МиБ, TXT до 64 МиБ, остальные до 20 МиБ')
         self.action('Обзор…',self.browse)
         self.action('Снять все',self.reset)
         self.action('Отмена',self.reject)

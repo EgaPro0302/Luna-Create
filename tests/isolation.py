@@ -29,9 +29,9 @@ def wait():
     assert not w.notice.text(),w.notice.text()
 
 
-def ask(ids,continuation=False):
-    w.set_files([str(paths[i]) for i in ids])
-    w.input.setPlainText('Повтори все коды из вложений без изменений.' if ids else 'Привет! Как тебя зовут?')
+def ask(ids,continuation=False,only=False):
+    w.set_files(list(map(str,paths)) if only else [str(paths[i]) for i in ids])
+    w.input.setPlainText('Повтори все коды только из TXT.' if only else 'Повтори все коды из вложений без изменений.' if ids else 'Привет! Как тебя зовут?')
     w.send()
     wait()
     answer=w.history[-1][1]
@@ -73,7 +73,8 @@ with tempfile.TemporaryDirectory() as tmp,patch.object(httpx.Client,'send',captu
         w.show()
         wait()
         ask([1],True)
+        ask([1],only=True)
         ask([])
-        assert len(sent)==8
+        assert len(sent)==9
     finally:
         w.close()

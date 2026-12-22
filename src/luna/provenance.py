@@ -57,3 +57,22 @@ def complete_codes(answer,question,meta):
         if lines:
             answer += '\n\nДополнительно в отрывках\n\n'+'\n'.join(dict.fromkeys(lines[:30]))
     return answer
+
+
+def focus(paths,question):
+    """Scope an explicit file request even if other files remain in the tray."""
+    import re
+    if len(paths)<2:
+        return paths
+    text=question.casefold()
+    if re.search(r'\b(сравни\w*|сопостав\w*|различ\w*|оба|обоих|всех)\b',text):
+        return paths
+    named=[p for p in paths if re.search(r'(?<!\w)'+re.escape(Path(p).name.casefold())+r'(?!\w)',text)]
+    if named:
+        return named
+    typed=[p for p in paths if re.search(r'\b'+re.escape(Path(p).suffix[1:].casefold())+r'\b',text)]
+    if typed:
+        return typed
+    if re.search(r'\b(?:нов(?:ый|ом|ого)|последн(?:ий|ем|его)) (?:файл|документ|вложени)',text):
+        return paths[-1:]
+    return paths

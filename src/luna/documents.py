@@ -94,7 +94,7 @@ def indexed(path, cache, cancelled, progress):
     if not cache:
         return read_chunks(path,cancelled,progress)
     stat = path.stat()
-    stamp = f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:3'
+    stamp = f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:4'
     db = sqlite3.connect(cache)
     try:
         db.execute('CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,stamp TEXT, chunks TEXT)')

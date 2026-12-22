@@ -67,3 +67,5 @@ QDialog QPlainTextEdit {border-radius:12px;background:#1e1a26;padding:12px}
 QDialog QSplitter::handle {background:transparent;width:8px}
 QFrame#composer {border:1px solid #6a5085;border-radius:22px;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #2b2438,stop:1 #1c1924)}
 QLabel#hero {font-weight:600;font-size:34px}
+QPushButton#only {padding:3px 8px;font-size:12px;color:#dcbbff}
+QPushButton#only:hover {background:#453352}

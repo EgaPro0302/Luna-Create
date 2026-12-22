@@ -603,6 +603,10 @@ class Window(QWidget):
             title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
             line.addWidget(title,1)
             line.addWidget(label(self.states.get(path,'Прикреплён')))
+            if len(paths)>1:
+                only = button('Только этот',lambda _,p=path:self.set_files([p]),'only')
+                only.setToolTip('Открепить остальные файлы от диалога')
+                line.addWidget(only)
             remove = button('×',lambda _,p=path:self.set_files([f for f in self.paths() if f!=p]),'remove')
             remove.setToolTip('Открепить от этого диалога')
             line.addWidget(remove)
