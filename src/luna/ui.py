@@ -12,6 +12,7 @@ from .router import ASSETS
 from .storage import database
 from .dialogs import Memory, Files, Settings
 from .config import DEFAULT_CONTEXT, CONTEXTS, MODEL, MAX_FILES
+from .config import available_models, OUTPUT
 from .documents import FORMATS
 from .memory import COMMAND, remember
 
@@ -82,7 +83,10 @@ class Window(QWidget):
             self.restoreGeometry(geo)
         self.folder = folder
         limit = self.settings.value('context',DEFAULT_CONTEXT,type=int)
-        self.engine = Engine(folder,limit if limit in CONTEXTS else DEFAULT_CONTEXT)
+        model = self.settings.value('model',MODEL)
+        self.engine = Engine(folder,limit if limit in CONTEXTS else DEFAULT_CONTEXT,
+                             model if model in available_models() else MODEL,
+                             self.settings.value('output',OUTPUT,type=int))
         self.draw_timer = QTimer(self,interval=90,singleShot=True)
         self.draw_timer.timeout.connect(self.draw)
         self.pulse = QTimer(self,interval=320)
@@ -535,13 +539,15 @@ class Window(QWidget):
 
     def model(self):
         QMessageBox.information(self,'Локальная модель',
-            f'{MODEL}\nllama.cpp · CPU · контекст {self.engine.limit} токенов\nLuna Route · выбор фрагментов документа\n\n{self.state.text()}')
+            f'{self.engine.model}\nllama.cpp · CPU · контекст {self.engine.limit} токенов\nLuna Route · выбор фрагментов документа\n\n{self.state.text()}')
 
     def options(self):
         dialog = Settings(self)
         if dialog.exec():
             size = dialog.size.value()
             self.settings.setValue('size',size)
+            self.settings.setValue('model',dialog.model.currentText())
+            self.settings.setValue('output',int(dialog.output.currentText()))
             self.settings.setValue('context',int(dialog.context.currentText()))
             self.settings.setValue('previous',dialog.previous.isChecked())
             self.settings.sync()
@@ -636,7 +642,7 @@ class Window(QWidget):
         if stopped:
             job.error = ''
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
-        self.state.setText('●   Qwen2.5 · 1.5B' if ready else ('○   Пауза' if stopped else '○   Нет связи'))
+        self.state.setText(('●   Qwen2.5 · 1.5B' if self.engine.model==MODEL else '●   Qwen2.5 · 3B') if ready else ('○   Пауза' if stopped else '○   Нет связи'))
         self.state.setStyleSheet('color:#65C99A' if ready else 'color:#F0788B')
         self.notice.setText(job.error or ('Ответ остановлен. Модель загрузится при следующем запросе.' if stopped else ''))
         if job.args is not None:

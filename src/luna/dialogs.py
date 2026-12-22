@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QPush
     QMessageBox,QFileDialog,QAbstractItemView)
 from .memory import CATEGORIES, facts, save
 from .documents import FORMATS
+from .config import available_models, ANSWER_LIMITS, OUTPUT, MODEL
 from .config import MAX_FILES, CONTEXTS, DEFAULT_CONTEXT
 
 
@@ -172,6 +173,14 @@ class Settings(Panel):
         self.size.setRange(9,24)
         self.size.setValue(s.value('size',12,type=int))
         form.addRow('Шрифт диалога, пт',self.size)
+        self.model = QComboBox()
+        self.model.addItems(available_models())
+        self.model.setCurrentText(s.value('model',MODEL))
+        form.addRow('Локальная модель',self.model)
+        self.output = QComboBox()
+        self.output.addItems([str(n) for n in ANSWER_LIMITS])
+        self.output.setCurrentText(str(s.value('output',OUTPUT)))
+        form.addRow('Лимит ответа, токенов',self.output)
         self.context = QComboBox()
         self.context.addItems([str(n) for n in CONTEXTS])
         self.context.setCurrentText(str(s.value('context',DEFAULT_CONTEXT)))
@@ -180,7 +189,7 @@ class Settings(Panel):
         self.previous = QCheckBox('Искать по прошлым диалогам')
         self.previous.setChecked(s.value('previous',True,type=bool))
         self.box.addWidget(self.previous)
-        self.hint('Размер контекста изменится после перезапуска. Большое окно требует больше памяти. На ответ отводится до 512 токенов.')
+        self.hint('Модель и лимиты меняются после перезапуска. Чем больше лимит ответа, тем меньше места для истории и документов.')
         self.hint('Отключение поиска не затрагивает сохранённые факты. Документы и история остаются на компьютере.')
         self.box.addStretch()
         self.action('Отмена',self.reject)

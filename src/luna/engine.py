@@ -2,12 +2,16 @@ import subprocess, tempfile, time, json
 from pathlib import Path
 import httpx
 from .config import RUNTIME, MODEL, DEFAULT_CONTEXT, OUTPUT
+from .config import LARGER_MODEL, LARGER_FILE, LARGER_SIZE, LARGER_SHA, ANSWER_LIMITS
 from .documents import documents
 from .memory import recall
 from .context import build
 
 class Engine:
-    def __init__(self, folder=None, limit=DEFAULT_CONTEXT):
+    def __init__(self, folder=None, limit=DEFAULT_CONTEXT, model=MODEL, output=OUTPUT):
+        self.model = model
+        self.output = output if output in ANSWER_LIMITS else OUTPUT
+        self.verified = None
         self.folder = folder
         self.limit = self.requested = limit
         self.excerpts = ""
@@ -32,10 +36,26 @@ class Engine:
             return
         Path(self.sock).unlink(missing_ok=True)
         model = RUNTIME/'qwen.gguf'
-        if not model.exists() or model.stat().st_size != 1117320736:
+        if self.model==LARGER_MODEL:
+            import hashlib
+            model = LARGER_FILE
+            if not model.is_file() or model.stat().st_size!=LARGER_SIZE:
+                raise ValueError('Модель 3B недоступна. Выбери 1.5B в настройках.')
+            stamp = model.stat().st_ctime_ns
+            if self.verified!=stamp:
+                checksum = hashlib.sha256()
+                with model.open('rb') as stream:
+                    while block:=stream.read(2**20):
+                        if cancelled():
+                            raise InterruptedError
+                        checksum.update(block)
+                if checksum.hexdigest()!=LARGER_SHA:
+                    raise ValueError('Не совпадает SHA-256 модели 3B. Выбери 1.5B в настройках.')
+                self.verified = stamp
+        elif not model.exists() or model.stat().st_size != 1117320736:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
-            '--host', self.sock, '--no-webui', '-t','6','-c',str(self.requested),'-np','1','-a',MODEL],
+            '--host', self.sock, '--no-webui', '-t','6','-c',str(self.requested),'-np','1','-a',self.model],
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         with self.client() as c:
             for _ in range(300):
@@ -85,11 +105,11 @@ class Engine:
             raise InterruptedError()
         self.start(cancelled)
         with self.client() as c:
-            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled)
+            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,self.output)
             if groups:
                 self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()
             status(used)
-            payload = dict(model=MODEL,messages=messages,stream=True,max_tokens=OUTPUT,temperature=.15 if groups else .25)
+            payload = dict(model=self.model,messages=messages,stream=True,seed=42,max_tokens=self.output,temperature=.15 if groups else .25)
             complete = False
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
