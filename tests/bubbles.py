@@ -32,6 +32,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
         populate(rows)
         if dest:=os.getenv('LUNA_SCREEN_DIR'):
             w.grab().save(dest+'/chat.png')
+        assert [left for _,left,_ in w.view.bubbles]==[False,True,False,True]
         for frame,left,_ in w.view.bubbles:
             assert (frame.frameFormat().rightMargin()>0)==left
         assert w.view.find('Алтай')
@@ -44,6 +45,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
         w.draw()
         w.partial+=' отвечать'
         w.draw()
+        assert w.view.bubbles[-1][1] is True
         assert 'Продолжаю отвечать' in w.view.toPlainText()
         print('Bubbles OK')
     finally:

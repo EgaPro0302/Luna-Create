@@ -432,7 +432,7 @@ class Window(QWidget):
         for mid,(role,text,source) in zip(ids,self.history[-self.count:]):
             user = role=='user'
             name = 'Ты' if user else 'Luna'
-            color = '#c9bedf' if user else '#e2c6ff'
+            color = '#e2c6ff' if user else '#c9bedf'
             output = [f'<span style="color:{color};font-weight:600">{name}</span>']
             if user:
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
@@ -464,12 +464,12 @@ class Window(QWidget):
                 output.append('<p style="color:#B6AFC4;font-size:13px">'+html.escape(source).replace('\n','<br>')+'</p>')
             longest = max((self.view.fontMetrics().horizontalAdvance(line[:180]) for line in text.splitlines()),default=0)
             ideal = 10000 if source or not user and ('|' in text or '```' in text) else max(255 if user else 160,longest+75)
-            messages.append((user,''.join(output),ideal))
+            messages.append((not user,''.join(output),ideal))
         bar = self.view.verticalScrollBar()
         follow = bar.maximum()-bar.value()<30 or not self.partial
         position = bar.value()
         if self.partial:
-            messages.append((False,'<b style="color:#e2c6ff">Luna</b><!--stream-->',10000))
+            messages.append((True,'<b style="color:#c9bedf">Luna</b><!--stream-->',10000))
         self.stream_cursor = self.view.render(messages,self.partial)
         if self.partial:
             self.stream_key = (self.chat,len(self.history),self.count,self.view.font().pointSize())

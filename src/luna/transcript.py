@@ -1,5 +1,5 @@
 """One selectable document with independently aligned message frames."""
-from PySide6.QtCore import Qt, QRectF
+from PySide6.QtCore import Qt
 from PySide6.QtGui import (QColor, QLinearGradient, QPainter, QPen, QTextCursor,
                            QTextFrameFormat, QTextCharFormat, QTextBlockFormat)
 from PySide6.QtWidgets import QTextBrowser
