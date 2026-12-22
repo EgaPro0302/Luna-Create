@@ -1,0 +1,38 @@
+name: Luna checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src
+      QT_QPA_PLATFORM: offscreen
+      QT_QUICK_BACKEND: software
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 fonts-dejavu-core poppler-utils tesseract-ocr-rus tesseract-ocr-eng
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -m pip check
+      - name: Fetch pinned search encoder only
+        run: |
+          mkdir -p offline
+          for file in model_optimized.onnx vocab.txt; do
+            curl -fL --retry 3 "https://huggingface.co/Vuy/rubert-tiny2-onnx/resolve/b30bfc9ab0662a1996b61c89c97e04dd90904d9d/$file" -o "offline/$file"
+            grep -F "  offline/$file" SHA256SUMS | sha256sum -c -
+          done
+      - run: |
+          .venv/bin/python -m compileall -q src tests
+          .venv/bin/python -c 'import luna.ui, luna.core, luna.finder'
+          .venv/bin/python -m unittest discover -s tests -v
+          .venv/bin/python tests/desk_gui.py
+          .venv/bin/python tests/large_txt.py
