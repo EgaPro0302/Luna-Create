@@ -11,7 +11,7 @@ from .storage import database
 from .dialogs import Memory, Files, Settings
 from .config import DEFAULT_CONTEXT, CONTEXTS, MODEL, MAX_FILES
 from .documents import FORMATS
-from .memory import COMMAND, save
+from .memory import COMMAND, remember
 
 ICON = str(ASSETS/'luna.svg')
 def label(text,name='hint'):
@@ -536,13 +536,13 @@ class Window(QWidget):
         command = COMMAND.match(q)
         if command:
             try:
-                save(self.db,'Факты',command.group(1))
+                category = remember(self.db,command.group(1))
             except ValueError as exc:
                 self.notice.setText(str(exc))
                 return
             self.input.clear()
             self.save_draft()
-            self.notice.setText('Сохранено в разделе «Память».')
+            self.notice.setText(f'Память · {category} · сохранено')
             self.notice.setStyleSheet('color:#65C99A')
             return
         scope = (self.chat,self.settings.value('previous',True,type=bool))
@@ -610,7 +610,7 @@ class Window(QWidget):
             self.chip.setVisible(bool(self.paths() and self.engine.excerpts and not job.error))
             if stopped or job.error:
                 for path in self.paths():
-                    if self.states.get(path)=='Чтение…':
+                    if not self.states.get(path,'').startswith('Готово'):
                         self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
                 self.show_files()
         self.go.setText('Отправить  ↑')

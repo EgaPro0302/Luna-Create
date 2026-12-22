@@ -5,7 +5,7 @@ import math
 import re
 import sqlite3
 
-CATEGORIES = ('Обо мне', 'Предпочтения', 'Интересы', 'Проекты', 'Факты')
+CATEGORIES = ('Обо мне', 'Предпочтения', 'Интересы', 'Проекты', 'Задачи', 'Факты')
 COMMAND = re.compile(r'^запомни(?:\s+что)?[,:\s]+(.+)', re.I | re.S)
 STOP = set('что какой какая как меня мой мое моя мои мне это для где когда есть про тебе было уже наш назови помнишь напомни расскажи запомни пользователя или его нее'.split())
 
@@ -19,10 +19,50 @@ def terms(text):
             if w not in STOP and (len(w)>2 or w.isdigit())}
 
 
+def canonical(text):
+    return ' '.join(text.casefold().split()).rstrip('.')
+
+
+def slot(text):
+    # Only replace unambiguous single-value statements.
+    match = re.fullmatch(r'(меня зовут|моё имя|мое имя|мой любимый цвет|мой родной город)'
+                         r'[: —-]+([а-яёa-z-]+)[.]?',canonical(text))
+    if match:
+        name = match[1]
+        return 'имя' if name in ('меня зовут','моё имя','мое имя') else name
+
+
+def remember(db,text):
+    text = text.strip()
+    if not text or '?' in text or re.match(r'(может быть|возможно|наверное|кажется|если)\b',text,re.I):
+        raise ValueError('Укажи подтверждённый факт после «Запомни:».')
+    category = 'Факты'
+    for pattern,kind in (
+        ('(?:моя |текущая )?задача|мне нужно|мне надо','Задачи'),
+        ('(?:мой )?проект|работаю над','Проекты'),
+        ('(?:я )?предпочитаю|мо[йяеё] любим|(?:я )?люблю','Предпочтения'),
+        ('меня зовут|мо[её] имя|(?:я )?живу|мой родной город','Обо мне'),
+        ('(?:я )?интересуюсь|мо[её] хобби','Интересы')):
+        if re.match(pattern,text,re.I):
+            category = kind
+            break
+    field = slot(text)
+    matches = [key for key,_,body in facts(db) if field and slot(body)==field]
+    if len(matches)>1:
+        raise ValueError('Есть несколько записей. Уточни их в разделе «Память».')
+    save(db,category,text,matches[0] if matches else None)
+    return category
+
+
 def save(db, category, text, key=None):
     text = text.strip()
     if not text or len(text)>1200 or category not in CATEGORIES:
         raise ValueError('Введите от 1 до 1200 символов и выберите категорию.')
+    for existing,_,body in facts(db):
+        if existing!=key and canonical(body)==canonical(text):
+            if key is None:
+                return
+            raise ValueError('Такая запись уже есть.')
     try:
         with db:
             if key is None:
@@ -86,13 +126,17 @@ def personal(db,question):
     keys = terms(question)
     if re.search('зовут|имя|обращай',question,re.I):
         keys.update({'имя','зовут','назыв'})
+    if re.search('задач|дела на|надо сделать',question,re.I):
+        keys.add('задач')
+    if re.search('предпоч|люблю|нравится',question,re.I):
+        keys.update({'предп','люблю','любим'})
     tokens = [terms(cat+' '+body) for _,cat,body in rows]
     freq = Counter(w for words in tokens for w in words)
     scored = []
     for row,words in zip(rows,tokens):
         _,cat,body = row
         rank = sum(1+math.log((len(rows)+1)/(freq[w]+1)) for w in words & keys)
-        if rank or cat in ('Обо мне','Предпочтения') or re.search('обо мне|что ты помнишь',question,re.I):
+        if rank or (cat=='Предпочтения' and re.search('ответ|общени|обращай|говори',body,re.I)) or re.search('обо мне|что ты помнишь',question,re.I):
             scored.append((rank,f'{cat}: {body}'))
     return [text for _,text in sorted(scored,key=lambda x:-x[0])[:6]]
 
