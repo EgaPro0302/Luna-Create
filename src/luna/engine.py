@@ -14,6 +14,7 @@ class Engine:
         self.output = output if output in ANSWER_LIMITS else OUTPUT
         self.tool_root = self.approve = None
         self.last_files = {}
+        self.vision = None
         self.verified = None
         self.folder = folder
         self.limit = self.requested = limit
@@ -39,7 +40,12 @@ class Engine:
             return
         Path(self.sock).unlink(missing_ok=True)
         model = RUNTIME/'qwen.gguf'
-        if self.model==LARGER_MODEL:
+        from .vision import NAME, WEIGHTS
+        extra = []
+        if self.model==NAME:
+            model = WEIGHTS[0][0]
+            extra = ['--mmproj',str(WEIGHTS[1][0]),'--image-max-tokens','1536','-ngl','0']
+        elif self.model==LARGER_MODEL:
             import hashlib
             model = LARGER_FILE
             if not model.is_file() or model.stat().st_size!=LARGER_SIZE:
@@ -58,7 +64,7 @@ class Engine:
         elif not model.exists() or model.stat().st_size != 1117320736:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
-            '--host', self.sock, '--no-webui', '-t','6','-c',str(self.requested),'-np','1','-a',self.model],
+            '--offline', *extra, '--host', self.sock, '--no-webui', '-t','6','-c',str(self.requested),'-np','1','-a',self.model],
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         with self.client() as c:
             for _ in range(300):
@@ -94,6 +100,8 @@ class Engine:
         self.temp.cleanup()
 
     def interrupt(self):
+        if vision := self.vision:
+            vision.interrupt()
         process = self.process
         if process and process.poll() is None:
             self.interrupted = process
@@ -105,6 +113,9 @@ class Engine:
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         request = analyze(question,paths,history,mode)
+        if mode=='Экран':
+            from .vision import screen_answer
+            return screen_answer(self,question,emit,progress,cancelled)
         paths = request.paths
         self.intent = request.intent
         try:

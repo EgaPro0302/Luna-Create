@@ -258,8 +258,8 @@ class Window(QWidget):
         self.add = button('＋  Вложение',self.attach)
         tools.addWidget(self.add)
         self.sources = QComboBox()
-        self.sources.addItems(['Авто','Все файлы','Без файлов'])
-        self.sources.setToolTip('Какие вложения использовать в ответе')
+        self.sources.addItems(['Авто','Все файлы','Без файлов','Экран'])
+        self.sources.setToolTip('Экран — один снимок через KDE без вложений')
         tools.addWidget(self.sources)
         self.chip = button('Фрагменты',self.excerpts)
         self.chip.hide()
@@ -288,6 +288,13 @@ class Window(QWidget):
         dialog = QDialog(self,windowTitle='Инструменты')
         dialog.setMinimumWidth(480)
         layout = QVBoxLayout(dialog)
+        from .vision import NAME, WEIGHTS
+        layout.addWidget(label('Зрение рабочего стола','heading'))
+        installed = all(path.is_file() for path,_ in WEIGHTS)
+        layout.addWidget(label(NAME + ('  ·  CPU  ·  файлы на месте' if installed else '  ·  нужна установка')))
+        layout.addWidget(label('Для одного снимка выбери «Экран» рядом с кнопкой вложений.'
+                               if installed else 'Для установки выполни bash install-vision.sh в папке Luna.'))
+        layout.addSpacing(12)
         layout.addWidget(label('Доступ к файлам','heading'))
         layout.addWidget(label('Режим «Авто» без вложений. Каждое действие требует согласия.'))
         current = label(self.engine.tool_root or 'Доступ отключён')
@@ -301,7 +308,7 @@ class Window(QWidget):
             self.engine.tool_root = path
             self.engine.last_files.clear()
             self.access.setText('Инструменты' if path==self.desktop else
-                                'Папка · '+Path(path).name[:16] if path else 'Инструменты · выкл.')
+                                'Папка · '+Path(path).name[:16] if path else 'Автовыбор · выкл.')
             dialog.accept()
 
         def select_folder():
@@ -310,7 +317,7 @@ class Window(QWidget):
                 choose(path)
         layout.addWidget(button('Рабочий стол',lambda:choose(self.desktop)))
         layout.addWidget(button('Выбрать другую папку до выхода…',select_folder))
-        layout.addWidget(button('Отключить до выхода',lambda:choose(None)))
+        layout.addWidget(button('Отключить автовыбор до выхода',lambda:choose(None)))
         dialog.exec()
 
     def authorize(self, request):
@@ -887,6 +894,8 @@ class Window(QWidget):
         scope += (self.sources.currentText(), self.settings.value('route/'+self.folder.name,''),
                   self.settings.value('model',MODEL),self.settings.value('memory',True,type=bool),
                   self.settings.value('notes',True,type=bool))
+        if scope[2]=='Экран':
+            self.sources.setCurrentIndex(0)
         args = (history_for(self.db,self.chat),q,self.paths(),scope)
         from .core import analyze
         active = analyze(q,self.paths(),args[0],scope[2])

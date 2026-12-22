@@ -25,7 +25,7 @@ def analyze(question, paths, history, mode='Авто'):
     follow = re.match(r'(а (?:там|в н[её]м|дальше|что ещ[её]|почему)|продолж|подробнее|уточни|что дальше|поясни|разверни)', q)
     explicit = re.search(r'\b(файл|документ|вложени|текст|стр[.а]|таблиц|pdf|txt|docx|xlsx)',q)
     memory = re.search(r'что ты помнишь|как меня зовут|из памяти|мои предпочтения', q)
-    if mode=='Без файлов' or (mode=='Авто' and (
+    if mode in ('Без файлов','Экран') or (mode=='Авто' and (
             reset or 'без файлов' in q or 'без документов' in q or
             (not explicit and (memory or re.fullmatch(r'(привет|спасибо|как дела|кто ты)[ !?.]*',q))))):
         chosen = []

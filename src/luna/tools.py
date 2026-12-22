@@ -2,7 +2,7 @@
 import json
 from .file_tools import ACTIONS, execute
 
-TOOLS = {**ACTIONS, 'chat':'Ответ без инструментов'}
+TOOLS = {**ACTIONS, 'get_desktop_screenshot':'Снимок экрана', 'chat':'Ответ без инструментов'}
 SCHEMA = dict(type='object', properties={
     'tool':dict(type='string',enum=list(TOOLS)),
     'path':dict(type='string'), 'value':dict(type='string')},
@@ -11,12 +11,20 @@ SCHEMA = dict(type='object', properties={
 PROMPT = """Выбери одно действие по просьбе пользователя. Только JSON tool, path, value.
 Для обычной беседы, знаний, советов, программирования, памяти и задач выбирай chat.
 Папка по умолчанию — рабочий стол. path — относительное имя без Desktop/, для корня ".".
+get_desktop_screenshot увидеть экран, прочитать окно, объяснить видимую ошибку, посмотреть на рабочий стол.
 list_directory список файлов. search_files поиск по маске value. read_file чтение.
 create_directory создать папку. create_file создать файл, value содержит точный текст для записи.
 write_file заменить весь текст существующего файла. append_file дописать в конец.
 move_file перенести, value новый путь с именем. rename_file переименовать, value новое имя.
 Если нет значения, value пустая строка. Сохрани регистр, пробелы и пунктуацию текста.
 Примеры:
+Что сейчас открыто у меня на рабочем столе? → {"tool":"get_desktop_screenshot","path":"","value":""}
+Объясни, что я сейчас делаю → {"tool":"get_desktop_screenshot","path":"","value":""}
+Как сделать скриншот? → {"tool":"chat","path":"","value":""}
+Как сделать снимок экрана? → {"tool":"chat","path":"","value":""}
+Что написано в этом окне? → {"tool":"get_desktop_screenshot","path":"","value":""}
+Объясни мои действия на компьютере → {"tool":"get_desktop_screenshot","path":"","value":""}
+Посмотри на мой рабочий стол и расскажи, что видишь → {"tool":"get_desktop_screenshot","path":"","value":""}
 Привет → {"tool":"chat","path":"","value":""}
 Создай на рабочем столе test.txt и запиши туда Hi, Ann → {"tool":"create_file","path":"test.txt","value":"Hi, Ann"}
 Последний файл: a.txt. Запиши в него Привет → {"tool":"write_file","path":"a.txt","value":"Привет"}
@@ -37,7 +45,7 @@ def complete(client, model, messages, tokens, **options):
 
 def plan(client, model, question, last=''):
     messages = [dict(role='system',content=PROMPT),
-                dict(role='user',content=(f'Последний файл: {last}\n' if last else '')+question)]
+                dict(role='user',content=(f'Последний файл: {last}. Если просят записать в него, выбери write_file.\n' if last else '')+question)]
     data = json.loads(complete(client,model,messages,384,
         response_format=dict(type='json_schema',json_schema=dict(name='action',schema=SCHEMA))))
     if (not isinstance(data,dict) or set(data)!={'tool','path','value'} or
@@ -56,6 +64,9 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         return ''
     if cancelled():
         raise InterruptedError
+    if tool=='get_desktop_screenshot':
+        from .vision import screen_answer
+        return screen_answer(engine,question,emit,progress,cancelled)
     progress('', TOOLS[tool])
     try:
         result = execute(engine.tool_root,**call,approve=engine.approve,cancelled=cancelled)
