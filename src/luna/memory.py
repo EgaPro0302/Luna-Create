@@ -60,11 +60,14 @@ def save(db, category, text, key=None, origin='Ручная запись'):
     text = text.strip()
     if not text or len(text)>1200 or category not in CATEGORIES:
         raise ValueError('Введите от 1 до 1200 символов и выберите категорию.')
+    field = slot(text)
     for existing,_,body in facts(db):
         if existing!=key and canonical(body)==canonical(text):
             if key is None:
                 return
             raise ValueError('Такая запись уже есть.')
+        if existing!=key and field and slot(body)==field:
+            raise ValueError('Для этого поля уже есть значение. Выбери запись для изменения.')
     try:
         with db:
             if key is None:

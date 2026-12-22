@@ -84,6 +84,10 @@ with tempfile.TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
         shot(finder,'search.png')
         assert host.folder==root
         finder.close()
+        host.input.setPlainText('Создай задачу: проверить погоду')
+        host.send()
+        assert host.db.execute("SELECT count(*) FROM materials WHERE kind='Задача'").fetchone()[0]==1
+        assert not host.job
         print(app.platformName(),'autosave, tags, folder, versions, preview, links, draft and search OK')
     finally:
         host.close()

@@ -730,6 +730,23 @@ class Window(QWidget):
         q = self.input.toPlainText().strip()
         if self.job or not q:
             return
+        import re
+        material = re.fullmatch(r'(?:создай\s+)?(заметк[ау]|задач[ау])\s*:\s*(.+)',q,re.I|re.S)
+        if material:
+            kind = 'Задача' if material[1].casefold().startswith('задач') else 'Заметка'
+            body = material[2].strip()
+            title = body.splitlines()[0][:80]
+            with self.db:
+                key = self.db.execute("INSERT INTO materials VALUES(NULL,?,?,?,'',0)",
+                                      (kind,title,body)).lastrowid
+                row = [kind,title,body,'',0,'','',0]
+                self.db.execute('INSERT INTO revisions(material,snapshot) VALUES(?,?)',
+                                (key,json.dumps(row,ensure_ascii=False)))
+            self.input.clear()
+            self.save_draft()
+            self.notice.setText(f'{kind} сохранена в текущем проекте')
+            self.notice.setStyleSheet('color:#65C99A')
+            return
         command = COMMAND.match(q)
         if command:
             try:
@@ -747,7 +764,9 @@ class Window(QWidget):
                   self.settings.value('model',MODEL),self.settings.value('memory',True,type=bool),
                   self.settings.value('notes',True,type=bool))
         args = (history_for(self.db,self.chat),q,self.paths(),scope)
-        source = ', '.join(Path(p).name for p in self.paths())
+        from .core import analyze
+        active = analyze(q,self.paths(),args[0],scope[2])
+        source = ', '.join(Path(p).name for p in active.paths)
         with self.db:
             if not self.history and self.list.currentItem().data(Qt.UserRole+1)=='Новый диалог':
                 self.db.execute('UPDATE chats SET title=? WHERE id=?',(' '.join(q.split())[:48],self.chat))
@@ -762,6 +781,7 @@ class Window(QWidget):
     def start(self,args):
         self.notice.clear()
         self.project.setEnabled(False)
+        self.sources.setEnabled(False)
         self.export_btn.setEnabled(False)
         self.job = Job(self.engine,args)
         self.job.piece.connect(self.chunk)
@@ -787,6 +807,7 @@ class Window(QWidget):
     def done(self):
         job,self.job = self.job,None
         self.export_btn.setEnabled(not self.export_job)
+        self.sources.setEnabled(True)
         self.pulse.stop()
         self.draw_timer.stop()
         self.set_usage(getattr(self,'used',0))
@@ -795,6 +816,7 @@ class Window(QWidget):
             job.error = ''
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
         self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   Нет связи'))
+        self.state.setToolTip(self.engine.model)
         self.state.setStyleSheet('color:#65C99A' if ready else 'color:#F0788B')
         self.notice.setText(job.error or ('Ответ остановлен. Модель загрузится при следующем запросе.' if stopped else ''))
         if job.args is not None:

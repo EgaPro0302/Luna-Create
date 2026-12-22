@@ -60,3 +60,25 @@ class Planning(unittest.TestCase):
         args = self.root,analyze(q,[],[]),[],{},q,1,False
         self.assertEqual(len(context(*args)[1]),2)
         self.assertEqual(context(*args,False,False)[1],[])
+
+    def test_conflict(self):
+        from luna.memory import save
+        with closing(database(self.root)) as db:
+            remember(db,'Меня зовут Павел')
+            with self.assertRaises(ValueError):
+                save(db,'Обо мне','Меня зовут Жан')
+            self.assertEqual(len(facts(db)),1)
+
+    def test_bad_snapshot(self):
+        import sqlite3
+        from luna.backups import backup
+        with closing(database(self.root)) as db,db:
+            remember(db,'Меня зовут Егор')
+        copy=backup(self.root)
+        self.assertEqual(copy.stat().st_mode & 0o777,0o600)
+        with closing(sqlite3.connect(copy)) as db,db:
+            db.execute('DROP TABLE revisions')
+        with self.assertRaises(sqlite3.DatabaseError):
+            restore(self.root,copy)
+        with closing(database(self.root)) as db:
+            self.assertEqual(len(facts(db)),1)

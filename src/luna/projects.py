@@ -23,7 +23,14 @@ def create(root,name,description):
 def projects(root):
     yield root,'Личное','Основное пространство'
     for file in sorted((root/'projects').glob('*/project.json')):
-        name,desc = json.loads(file.read_text())
+        try:
+            name,desc = json.loads(file.read_text())
+            if not isinstance(name,str) or not isinstance(desc,str):
+                raise ValueError()
+        except (ValueError,TypeError,OSError):
+            import logging
+            logging.warning('Cannot read project metadata')
+            name,desc = 'Проект '+file.parent.name[:6],'Ошибка чтения описания'
         yield file.parent,name,desc
 
 

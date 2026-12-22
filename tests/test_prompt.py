@@ -104,3 +104,8 @@ class Prompt(unittest.TestCase):
         self.assertIn('KEYSECOND',payload)
         self.assertNotIn('KEYFIRST',payload)
         self.assertNotIn('MARKTXT789',payload)
+
+    def test_new_topic(self):
+        self.ask([],'OLDTOKEN')
+        self.assertNotIn('OLDTOKEN',self.ask([],'Новая тема. Поговорим о море'))
+        self.assertNotIn('OLDTOKEN',self.ask([],'Продолжи'))

@@ -21,6 +21,7 @@ def snapshot(db,path):
         with closing(sqlite3.connect(stage)) as dest:
             db.backup(dest)
             validate(dest)
+        stage.chmod(0o600)
         stage.replace(path)
 
 
@@ -42,6 +43,15 @@ def restore(folder,source):
             validate(db)
             db.execute('SELECT id,title,updated FROM chats LIMIT 0')
             db.execute('SELECT id,chat,role,body,source FROM messages LIMIT 0')
+            version = db.execute('PRAGMA user_version').fetchone()[0]
+            if version>=2:
+                db.execute('SELECT id,kind,title,body,due,done FROM materials LIMIT 0')
+                db.execute('SELECT message,meta FROM evidence LIMIT 0')
+                db.execute('SELECT path,collection,category,added FROM catalog LIMIT 0')
+            if version>=3:
+                db.execute('SELECT material,folder,tags,archived FROM organization LIMIT 0')
+                db.execute('SELECT material,snapshot,created FROM revisions LIMIT 0')
+                db.execute('SELECT fact,origin,body,category,created FROM fact_log LIMIT 0')
             snapshot(db,stage)
         with closing(database(Path(tmp))) as check:
             validate(check)
@@ -49,6 +59,7 @@ def restore(folder,source):
             backup(folder,'before-restore')
         if any(Path(str(path)+suffix).exists() for suffix in ('-wal','-shm','-journal')):
             raise ValueError('База занята или остался журнал SQLite')
+        stage.chmod(0o600)
         stage.replace(path)
 
 

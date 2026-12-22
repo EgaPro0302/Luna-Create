@@ -48,7 +48,10 @@ def analyze(question, paths, history, mode='Авто'):
 
 def route(request, policy, default):
     if policy!='Авто':
-        return default if not policy else policy
+        selected = policy or default
+        if selected not in available_models():
+            raise ValueError('Модель недоступна. Выбери установленную модель в настройках проекта.')
+        return selected
     heavy = request.intent in ('Сравнение','Несколько документов','Анализ')
     for p in request.paths:
         if Path(p).stat().st_size>500_000:
@@ -61,20 +64,26 @@ def route(request, policy, default):
 
 
 def context(folder, request, history, files, question, chat, previous, memory=True, notes=True):
-    history = [] if request.reset else scoped(history,files)
+    boundary = next((i for i in range(len(history)-1,-1,-1) if history[i][0]=='user'
+                     and re.match(r'(новая тема|сменим тему|начн[её]м заново|забудь контекст)\b',history[i][1],re.I)),None)
+    history = [] if request.reset else scoped(history[boundary or 0:],files)
     file = folder/'history.sqlite3'
     rows = []
     with closing(sqlite3.connect(file)) as db:
         if memory:
-            if files or request.reset:
+            if files or request.reset or boundary is not None:
                 rows = personal(db,question)
             else:
                 rows = recall(file,chat,question,previous)
+        if notes and request.intent=='Проект' and (folder/'project.json').is_file():
+            import json
+            name,desc = json.loads((folder/'project.json').read_text())
+            rows.append(f'Активный проект «{name}» · {desc[:500]}')
         if notes and (not files or re.search('заметк|задач|проект',question,re.I)):
             keys = terms(question)
             matches = []
             for key,kind,title,body,due in db.execute("""
-                    SELECT id,kind,title,body,due FROM materials
+                    SELECT id,kind,title,substr(body,1,3000),due FROM materials
                     WHERE done=0 AND id NOT IN (SELECT material FROM organization WHERE archived=1)
                     ORDER BY id DESC"""):
                 score = 3*len(keys & terms(title))+len(keys & terms(body[:3000]))
