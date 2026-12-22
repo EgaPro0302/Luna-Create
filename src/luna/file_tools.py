@@ -50,14 +50,19 @@ def regular(fd, name):
     return info
 
 
+def stamp(info):
+    # Reading may change atime. Only compare identity and content metadata.
+    return info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns,info.st_ctime_ns
+
+
 def snapshot(fd, name, info):
     if info.st_size > 20*1024**2:
         raise ValueError('Файл больше 20 МиБ. Используй вложение.')
     with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd),'rb') as f:
-        if os.fstat(f.fileno()) != info:
+        if stamp(os.fstat(f.fileno())) != stamp(info):
             raise ValueError('Файл изменился. Повтори запрос.')
         data = f.read(info.st_size+1)
-        if len(data)!=info.st_size or os.fstat(f.fileno())!=info:
+        if len(data)!=info.st_size or stamp(os.fstat(f.fileno()))!=stamp(info):
             raise ValueError('Файл изменился во время чтения.')
         return data
 
@@ -110,7 +115,7 @@ def publish(fd, name, data, previous):
         if previous is None:
             os.link(temp,name,src_dir_fd=fd,dst_dir_fd=fd,follow_symlinks=False)
         else:
-            if regular(fd,name)!=previous:
+            if stamp(regular(fd,name))!=stamp(previous):
                 raise ValueError('Файл изменился после запроса. Повтори операцию.')
             os.replace(temp,name,src_dir_fd=fd,dst_dir_fd=fd)
             return
@@ -172,7 +177,7 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False):
         elif moving:
             with directory(base,target[:-1]) as dest:
                 rename = ctypes.CDLL(None,use_errno=True).renameat2
-                if regular(fd,name)!=info:
+                if stamp(regular(fd,name))!=stamp(info):
                     raise ValueError('Файл изменился.')
                 if rename(fd,os.fsencode(name),dest,os.fsencode(target[-1]),1):  # RENAME_NOREPLACE
                     err = ctypes.get_errno()
