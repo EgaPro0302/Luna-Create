@@ -85,7 +85,8 @@ def ensure(db,path,stop,progress=lambda _:None):
     with db:
         db.execute('BEGIN IMMEDIATE')
         row = db.execute('SELECT id,stamp,n FROM books WHERE path=?',(str(path),)).fetchone()
-        if row and row[1]==version:
+        if row and row[1]==version and row[2] and db.execute(
+                'SELECT count(*) FROM passages WHERE book=?',(row[0],)).fetchone()[0]==row[2]:
             progress('Читаю индекс…')
             return row[0],row[2]
         if row:
@@ -139,6 +140,20 @@ def search(path,question,cache,stop,progress=lambda _:None):
             if row:
                 candidates[seq] = row
         query = question.casefold()
+        target = re.search(r'\bстрок[аеуи]\s*№?\s*(\d+)\b',query)
+        if target:
+            number = int(target[1])
+            rows = db.execute(base+' AND first<=? AND last>=? ORDER BY seq LIMIT 8',(key,number,number))
+            selected = []
+            for _,first,last,body in rows:
+                lines = body.splitlines()
+                if len(lines)==last-first+1:
+                    selected.append((f'строка {number}',lines[number-first]))
+                else:
+                    selected.append((f'строки {first}–{last}',body))
+            if not selected:
+                raise ValueError('Нет текста на указанной строке.')
+            return selected,n
         for pattern,seq in [('конце|конц[ау]|последн|финал',n-1),
                             ('середин',n//2),('начал|первой глав',0)]:
             if re.search(pattern,query):

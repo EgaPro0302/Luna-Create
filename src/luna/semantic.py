@@ -64,7 +64,8 @@ def order(db,path,rows,query,stop,progress):
     digest = hashlib.sha256(repr(bodies).encode()).hexdigest()
     db.execute('CREATE TABLE IF NOT EXISTS vectors(path TEXT PRIMARY KEY,stamp TEXT,data BLOB)')
     found = db.execute('SELECT data FROM vectors WHERE path=? AND stamp=?',(str(path),digest)).fetchone()
-    if found and len(found[0])==len(rows)*312*2:
+    if (found and isinstance(found[0],bytes) and len(found[0])==len(rows)*312*2
+            and np.isfinite(np.frombuffer(found[0],dtype=np.float16)).all()):
         matrix = np.frombuffer(found[0],dtype=np.float16).reshape(len(rows),312)
     else:
         progress('Смысловой индекс…')

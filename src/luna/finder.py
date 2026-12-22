@@ -41,14 +41,28 @@ def matches(folder, name, desc, query, stop):
                 ('materials','Материал','SELECT materials.id,kind,title,body,due'+metadata+' FROM materials'+join),
                 ('facts','Память','SELECT id,category,body FROM facts'),
                 ('catalog','Документ','SELECT path,path,collection,category FROM catalog'),
-                ('passages','Документ','SELECT path,path,body FROM passages JOIN books ON books.id=book'),
-                ('docs','Документ','SELECT path,path,chunks FROM docs')]
+                ('passages','Документ','SELECT path,stamp,path,body FROM passages JOIN books ON books.id=book'),
+                ('docs','Документ','SELECT path,stamp,path,chunks FROM docs')]
+            valid = {}
             for table,kind,sql in sources:
                 if table not in tables:
                     continue
                 for key,*fields in db.execute(sql):
                     if stop():
                         return
+                    if table in ('passages','docs'):
+                        version = fields.pop(0)
+                        if key not in valid:
+                            if table=='passages':
+                                from .text_index import stamp
+                            else:
+                                from .documents import stamp
+                            try:
+                                valid[key] = stamp(Path(key))==version
+                            except (OSError,ValueError):
+                                valid[key] = False
+                        if not valid[key]:
+                            continue
                     category = fields[0] if kind=='Материал' else kind
                     yield from hit(category,key,' '.join(str(f or '') for f in fields))
 

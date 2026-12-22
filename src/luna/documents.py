@@ -67,6 +67,28 @@ def parts(path, cancelled=lambda:False, progress=lambda _:None):
         for n,line in enumerate(text.splitlines(),1):
             yield f'строка {n}', line
 
+def segments(text):
+    """Prefer paragraph, sentence, row and word boundaries inside a single source unit."""
+    start = 0
+    while len(text)-start>560:
+        window = text[start:start+560]
+        for pattern in (r'\n\s*\n',r'\n',r'(?<=[.!?])\s+',r'\s+'):
+            ends = [m.end() for m in re.finditer(pattern,window) if m.end()>=280]
+            if ends:
+                end = start+ends[-1]
+                break
+        else:
+            end = start+560
+        yield text[start:end].strip()
+        start = end if text[end-1].isspace() else end-64
+    yield text[start:].strip()
+
+
+def stamp(path):
+    stat = path.stat()
+    return f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:5'
+
+
 def read_chunks(path, cancelled=lambda:False, progress=lambda _:None):
     size = 0
     chunks = []
@@ -76,10 +98,9 @@ def read_chunks(path, cancelled=lambda:False, progress=lambda _:None):
         size += len(text)
         if size > 8000000:
             raise ValueError("Слишком большой документ. Выберите меньший фрагмент.")
-        for i in range(0,len(text),420):
-            if i and i+60>=len(text):
-                break
-            block = text[i:i+480].strip()
+        for block in segments(text):
+            if cancelled():
+                raise InterruptedError
             if block:
                 if len(chunks)>=50000:
                     raise ValueError('В документе больше 50 000 фрагментов.')
@@ -94,14 +115,21 @@ def indexed(path, cache, cancelled, progress):
     if not cache:
         return read_chunks(path,cancelled,progress)
     stat = path.stat()
-    stamp = f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:4'
+    version = stamp(path)
     db = sqlite3.connect(cache)
     try:
         db.execute('CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,stamp TEXT, chunks TEXT)')
-        row = db.execute('SELECT chunks FROM docs WHERE path=? AND stamp=?',(str(path),stamp)).fetchone()
+        row = db.execute('SELECT chunks FROM docs WHERE path=? AND stamp=?',(str(path),version)).fetchone()
         if row:
             progress("Читаю индекс…")
-            return [tuple(pair) for pair in json.loads(row[0])]
+            try:
+                data = json.loads(row[0])
+                if isinstance(data,list) and data and all(isinstance(pair,list) and len(pair)==2
+                        and all(isinstance(x,str) and x for x in pair) for pair in data):
+                    return [tuple(pair) for pair in data]
+            except (TypeError,ValueError):
+                pass
+            progress('Перестраиваю повреждённый индекс…')
         chunks = read_chunks(path,cancelled,progress)
         if cancelled():
             raise InterruptedError
@@ -110,7 +138,7 @@ def indexed(path, cache, cancelled, progress):
             raise ValueError('Документ изменился при чтении. Повторите запрос.')
         with db:
             db.execute('INSERT OR REPLACE INTO docs VALUES(?,?,?)',
-                       (str(path),stamp,json.dumps(chunks,ensure_ascii=False)))
+                       (str(path),version,json.dumps(chunks,ensure_ascii=False)))
         return chunks
     finally:
         db.close()
