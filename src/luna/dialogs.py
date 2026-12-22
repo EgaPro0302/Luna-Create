@@ -51,6 +51,12 @@ class Memory(Panel):
         self.body = QPlainTextEdit(placeholderText='Например, я предпочитаю короткие ответы')
         self.body.setMaximumHeight(96)
         self.box.addWidget(self.body)
+        extra = QHBoxLayout()
+        self.box.addLayout(extra)
+        for title,fn in [('Источник и изменения',self.log),('Очистить категорию…',self.purge)]:
+            btn=QPushButton(title)
+            btn.clicked.connect(fn)
+            extra.addWidget(btn)
         self.action('Новая',self.clear)
         self.action('Удалить',self.remove)
         self.action('Закрыть',self.reject)
@@ -59,6 +65,28 @@ class Memory(Panel):
         self.rows.currentItemChanged.connect(self.choose)
         self.search.textChanged.connect(self.refresh)
         self.refresh()
+
+    def log(self):
+        if not self.key:
+            return
+        rows = self.db.execute('''SELECT created,origin,category,body FROM fact_log
+                                  WHERE fact=? ORDER BY id DESC''',(self.key,))
+        dialog = Panel(self,'История памяти · UTC')
+        view = QPlainTextEdit()
+        view.setReadOnly(True)
+        view.setPlainText('\n\n'.join('  ·  '.join(row) for row in rows) or 'Источник старой записи неизвестен')
+        dialog.box.addWidget(view)
+        dialog.exec()
+
+    def purge(self):
+        category = self.kind.currentText()
+        count = self.db.execute('SELECT count(*) FROM facts WHERE category=?',(category,)).fetchone()[0]
+        if count and QMessageBox.question(self,'Очистить память',
+                f'Удалить все записи категории «{category}» ({count}) и их историю?',
+                QMessageBox.Yes | QMessageBox.No,QMessageBox.No)==QMessageBox.Yes:
+            with self.db:
+                self.db.execute('DELETE FROM facts WHERE category=?',(category,))
+            self.refresh()
 
     def refresh(self):
         self.rows.clear()
@@ -177,6 +205,13 @@ class Settings(Panel):
         self.model.addItems(available_models())
         self.model.setCurrentText(s.value('model',MODEL))
         form.addRow('Локальная модель',self.model)
+        self.route = QComboBox()
+        self.route.addItem('По умолчанию','')
+        self.route.addItem('Авто · по задаче и памяти','Авто')
+        for model in available_models():
+            self.route.addItem(model,model)
+        self.route.setCurrentIndex(max(0,self.route.findData(s.value('route/'+parent.folder.name,''))))
+        form.addRow('В этом проекте',self.route)
         self.output = QComboBox()
         self.output.addItems([str(n) for n in ANSWER_LIMITS])
         self.output.setCurrentText(str(s.value('output',OUTPUT)))
@@ -189,7 +224,12 @@ class Settings(Panel):
         self.previous = QCheckBox('Искать по прошлым диалогам')
         self.previous.setChecked(s.value('previous',True,type=bool))
         self.box.addWidget(self.previous)
-        self.hint('Модель и лимиты меняются после перезапуска. Чем больше лимит ответа, тем меньше места для истории и документов.')
+        for key,title in [('memory','Использовать память и сводки'),('notes','Подбирать заметки и задачи проекта')]:
+            check = QCheckBox(title)
+            check.setChecked(s.value(key,True,type=bool))
+            setattr(self,key,check)
+            self.box.addWidget(check)
+        self.hint('Модель выбирается при запросе, лимиты меняются после перезапуска. Чем больше лимит ответа, тем меньше места для истории и документов.')
         self.hint('Отключение поиска не затрагивает сохранённые факты. Документы и история остаются на компьютере.')
         self.box.addStretch()
         self.action('Отмена',self.reject)

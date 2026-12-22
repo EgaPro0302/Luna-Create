@@ -4,8 +4,8 @@ import httpx
 from .config import RUNTIME, MODEL, DEFAULT_CONTEXT, OUTPUT
 from .config import LARGER_MODEL, LARGER_FILE, LARGER_SIZE, LARGER_SHA, ANSWER_LIMITS
 from .documents import documents
-from .memory import recall
-from .provenance import scoped,revision,focus
+from .core import analyze, route, context
+from .provenance import revision
 from .context import build
 
 class Engine:
@@ -100,8 +100,11 @@ class Engine:
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
         self.excerpts = ""
         self.evidence = None
-        chat,previous = scope
-        paths = focus(paths,question)
+        chat,previous,*settings = scope
+        mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
+        request = analyze(question,paths,history,mode)
+        paths = request.paths
+        self.intent = request.intent
         try:
             files = revision(paths)
         except OSError:
@@ -109,9 +112,17 @@ class Engine:
         groups = documents(paths,question,self.folder/'documents.sqlite3',cancelled,progress)
         if files is None or files!=revision(paths):
             raise ValueError('Вложения изменились при чтении. Повтори запрос.')
-        history = scoped(history,files)
+        from .core import missing_ids
+        missing = missing_ids(question,groups)
+        if missing:
+            emit("В выбранных фрагментах не нашла "+", ".join(missing)+". Уточни код или выбери другой файл.")
+            return ""
+        model = route(request,policy,default)
+        if self.model!=model:
+            self.stop()
+            self.model = model
         extracts = []
-        memories = recall(self.folder/'history.sqlite3',chat,question,previous)
+        history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
         if cancelled():
             raise InterruptedError()
         self.start(cancelled)

@@ -230,6 +230,10 @@ class Window(QWidget):
         tools = row(compose)
         self.add = button('＋  Вложение',self.attach)
         tools.addWidget(self.add)
+        self.sources = QComboBox()
+        self.sources.addItems(['Авто','Все файлы','Без файлов'])
+        self.sources.setToolTip('Какие вложения использовать в ответе')
+        tools.addWidget(self.sources)
         self.chip = button('Фрагменты',self.excerpts)
         self.chip.hide()
         tools.addWidget(self.chip)
@@ -340,6 +344,7 @@ class Window(QWidget):
             return
         key = item.data(Qt.UserRole)
         if self.chat!=key:
+            self.sources.setCurrentIndex(0)
             self.count = 60
             self.save_draft()
             self.path = [r[0] for r in self.db.execute('SELECT path FROM attachments WHERE chat=? ORDER BY rowid',(key,))]
@@ -675,6 +680,9 @@ class Window(QWidget):
             self.settings.setValue('output',int(dialog.output.currentText()))
             self.settings.setValue('context',int(dialog.context.currentText()))
             self.settings.setValue('previous',dialog.previous.isChecked())
+            self.settings.setValue('route/'+self.folder.name,dialog.route.currentData())
+            self.settings.setValue('memory',dialog.memory.isChecked())
+            self.settings.setValue('notes',dialog.notes.isChecked())
             self.settings.sync()
             self.view.setStyleSheet(f'font-size:{size}pt')
             self.draw()
@@ -686,6 +694,8 @@ class Window(QWidget):
         self.state.setText(text+' ·'*(1+self.frame))
 
     def set_usage(self,n):
+        if self.job and self.job.args:
+            self.usage.setToolTip(self.engine.intent+' · '+self.engine.model)
         self.used = n
         limit = self.engine.limit
         self.usage.setText(f'{n} / {limit}  ·  {n/limit:.0%}')
@@ -710,7 +720,7 @@ class Window(QWidget):
         command = COMMAND.match(q)
         if command:
             try:
-                category = remember(self.db,command.group(1))
+                category = remember(self.db,command.group(1),self.chat)
             except ValueError as exc:
                 self.notice.setText(str(exc))
                 return
@@ -720,6 +730,9 @@ class Window(QWidget):
             self.notice.setStyleSheet('color:#65C99A')
             return
         scope = (self.chat,self.settings.value('previous',True,type=bool) and not self.title.toolTip().startswith('Ветка · '))
+        scope += (self.sources.currentText(), self.settings.value('route/'+self.folder.name,''),
+                  self.settings.value('model',MODEL),self.settings.value('memory',True,type=bool),
+                  self.settings.value('notes',True,type=bool))
         args = (history_for(self.db,self.chat),q,self.paths(),scope)
         source = ', '.join(Path(p).name for p in self.paths())
         with self.db:
@@ -777,7 +790,9 @@ class Window(QWidget):
                 source = 'Источник · '+job.source if job.source else ''
                 if source and self.engine.evidence:
                     if not stopped and not job.error:
+                        from .core import verify
                         text = complete_codes(text,job.args[1],self.engine.evidence)
+                        text += verify(text,self.engine.evidence)
                 with self.db:
                     key = self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,?)",(self.chat,text,source)).lastrowid
                     if source and self.engine.evidence:

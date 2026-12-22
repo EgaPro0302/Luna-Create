@@ -5,7 +5,7 @@ import math
 import re
 import sqlite3
 
-CATEGORIES = ('Обо мне', 'Предпочтения', 'Интересы', 'Проекты', 'Задачи', 'Цели', 'События', 'Временные', 'Факты')
+CATEGORIES = ('Обо мне', 'Предпочтения', 'Интересы', 'Проекты', 'Задачи', 'Цели', 'События', 'Временные', 'Знания', 'Процессы', 'Факты')
 COMMAND = re.compile(r'^запомни(?:\s+что)?[,:\s]+(.+)', re.I | re.S)
 STOP = set('что какой какая как меня мой мое моя мои мне это для где когда есть про тебе было уже наш назови помнишь напомни расскажи запомни пользователя или его нее'.split())
 
@@ -32,13 +32,13 @@ def slot(text):
         return 'имя' if name in ('меня зовут','моё имя','мое имя') else name
 
 
-def remember(db,text):
+def remember(db,text,chat=None):
     text = text.strip()
     if not text or '?' in text or re.match(r'(может быть|возможно|наверное|кажется|если)\b',text,re.I):
         raise ValueError('Укажи подтверждённый факт после «Запомни:».')
     category = 'Факты'
     for pattern,kind in (
-        ('(?:моя )?цель','Цели'),('(?:важное )?событие','События'),('временно','Временные'),
+        ('знание|правило','Знания'),('процесс|алгоритм','Процессы'),('(?:моя )?цель','Цели'),('(?:важное )?событие','События'),('временно','Временные'),
         ('(?:моя |текущая )?задача|мне нужно|мне надо','Задачи'),
         ('(?:мой )?проект|работаю над','Проекты'),
         ('(?:я )?предпочитаю|мо[йяеё] любим|(?:я )?люблю','Предпочтения'),
@@ -51,11 +51,12 @@ def remember(db,text):
     matches = [key for key,_,body in facts(db) if field and slot(body)==field]
     if len(matches)>1:
         raise ValueError('Есть несколько записей. Уточни их в разделе «Память».')
-    save(db,category,text,matches[0] if matches else None)
+    save(db,category,text,matches[0] if matches else None,
+         'Команда «Запомни»'+(f' · диалог №{chat}' if chat else ''))
     return category
 
 
-def save(db, category, text, key=None):
+def save(db, category, text, key=None, origin='Ручная запись'):
     text = text.strip()
     if not text or len(text)>1200 or category not in CATEGORIES:
         raise ValueError('Введите от 1 до 1200 символов и выберите категорию.')
@@ -67,10 +68,18 @@ def save(db, category, text, key=None):
     try:
         with db:
             if key is None:
-                db.execute('INSERT OR IGNORE INTO facts(category,body) VALUES(?,?)',(category,text))
+                key = db.execute('INSERT OR IGNORE INTO facts(category,body) VALUES(?,?)',(category,text)).lastrowid
             else:
+                old = db.execute('SELECT category,body FROM facts WHERE id=?',(key,)).fetchone()
+                if not old or old==(category,text):
+                    return
+                if not db.execute('SELECT 1 FROM fact_log WHERE fact=?',(key,)).fetchone():
+                    db.execute('INSERT INTO fact_log(fact,category,body,origin) VALUES(?,?,?,?)',
+                               (key,*old,'До обновления'))
                 db.execute('UPDATE facts SET category=?,body=?,updated=CURRENT_TIMESTAMP WHERE id=?',
                            (category,text,key))
+            db.execute('INSERT INTO fact_log(fact,category,body,origin) VALUES(?,?,?,?)',
+                       (key,category,text,origin))
     except sqlite3.IntegrityError:
         raise ValueError('Такая запись уже есть.') from None
 
