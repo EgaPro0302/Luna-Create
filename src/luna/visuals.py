@@ -1,5 +1,5 @@
 """Small animated surfaces for the desktop shell."""
-from PySide6.QtCore import Qt, QTimer, QRectF, QPointF, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import QVariantAnimation, Qt, QTimer, QRectF, QPointF, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import QPainter, QRadialGradient, QColor, QPen
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QWidget, QGraphicsOpacityEffect, QPushButton, QVBoxLayout, QLabel
@@ -12,6 +12,11 @@ class Orbit(QWidget):
         self.setFixedSize(size,size)
         self.logo = QSvgRenderer(str(ASSETS/'luna.svg'),self)
         self.angle = 0
+        self.mode='idle'
+        self.reduced=False
+        self.velocity=1
+        self.flash=QTimer(self,singleShot=True,interval=650)
+        self.flash.timeout.connect(lambda:self.state('idle',self.reduced))
         self.clock = QTimer(self,interval=50)
         self.clock.timeout.connect(self.tick)
 
@@ -21,8 +26,19 @@ class Orbit(QWidget):
     def hideEvent(self,event):
         self.clock.stop()
 
+    def state(self,mode,reduced):
+        self.flash.stop()
+        self.mode=mode
+        self.reduced=reduced
+        if mode in ('complete','error'):
+            self.flash.start()
+        self.update()
+
     def tick(self):
-        self.angle = (self.angle+1)%360
+        if self.reduced:
+            return
+        self.velocity+=.12*((3 if self.mode=='thinking' else 2 if self.mode=='generating' else 1)-self.velocity)
+        self.angle = (self.angle+self.velocity)%360
         self.update()
 
     def paintEvent(self,event):
@@ -31,7 +47,12 @@ class Orbit(QWidget):
         p.translate(self.width()/2,self.height()/2)
         p.scale(self.width()/160,self.height()/160)
         glow = QRadialGradient(0,0,80)
-        glow.setColorAt(0,QColor(153,89,255,140))
+        from math import radians,cos,sin
+        wave=sin(radians(4*self.angle))
+        alpha=135+18*wave if self.mode=='idle' else 200+49*wave if self.mode=='generating' else 225
+        if self.mode=='complete':
+            alpha=140+110*sin(self.flash.remainingTime()/650*3.14159)
+        glow.setColorAt(0,QColor(253,87,135,200) if self.mode=='error' else QColor(153,89,255,int(alpha)))
         glow.setColorAt(1,QColor(130,58,250,0))
         p.setPen(Qt.NoPen)
         p.setBrush(glow)
@@ -84,15 +105,104 @@ def fade(widget):
     animation.start()
 
 
+class Starfield(Orbit):
+    """Composite into the parent backing store. No separate transparent GPU surface."""
+    def __init__(self):
+        super().__init__(156)
+        self.setFixedSize(520,184)
+        self.clock.setInterval(32)
+        self.seconds=0.
+        self.in_intro=False
+        self.hide_disk=False
+        self.strength=1.
+        self.last=None
+        self.setAutoFillBackground(False)
+        self.setAttribute(Qt.WA_OpaquePaintEvent,False)
+
+    def sync(self,seconds,strength,hide_disk):
+        self.in_intro=True
+        self.seconds=seconds
+        self.last=None
+        self.strength=strength
+        self.hide_disk=hide_disk
+        self.update()
+
+    def resume(self):
+        self.in_intro=False
+        self.hide_disk=False
+        self.strength=1.
+        self.last=None
+        self.update()
+
+    def tick(self):
+        from time import monotonic
+        if self.reduced or self.in_intro or self.window().isMinimized():
+            self.last=None
+            return
+        now=monotonic()
+        speed={'thinking':2.8,'generating':2}.get(self.mode,1.)
+        self.velocity+=.16*(speed-self.velocity)
+        if self.last is not None:
+            self.seconds+=min(.06,now-self.last)*self.velocity
+        self.last=now
+        self.update()
+
+    def paintEvent(self,event):
+        if not self.strength:
+            return
+        from math import cos,sin,pi
+        with QPainter(self) as p:
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setOpacity(self.strength)
+            p.translate(self.width()/2,self.height()/2)
+            p.setPen(Qt.NoPen)
+            t=self.seconds
+            for i in range(54):
+                alpha=round(96+72*cos(i*2.7+t*.45))
+                p.setBrush(QColor(210,193,255,alpha))
+                radius=1.35 if i%8==0 else .7
+                p.drawEllipse(QPointF((i*97+31)%512-260,(i*i*19+21*i)%164-82),radius,radius)
+            light=QRadialGradient(0,0,90)
+            pulse=sin(pi*self.flash.remainingTime()/650) if self.flash.isActive() else 0
+            alpha=140+18*sin(t*1.35)+55*pulse
+            if self.mode in ('thinking','generating'):
+                alpha+=45+26*sin(t*3)
+            light.setColorAt(0,QColor(255 if self.mode=='error' else 159,94,255,int(alpha)))
+            light.setColorAt(1,QColor(130,58,250,0))
+            p.setBrush(light)
+            p.drawEllipse(QPointF(),90,90)
+            p.save()
+            p.rotate(-14.15)
+            for i,rx in enumerate((132,172,214)):
+                ry=rx*.225
+                p.setPen(QPen(QColor(200,167,255,108-21*i),1))
+                p.setBrush(Qt.NoBrush)
+                p.drawEllipse(QPointF(),rx,ry)
+                a=(3.04,5.34,.66)[i]-t*(1.11,.88,.69)[i]
+                pos=QPointF(rx*cos(a),ry*sin(a))
+                p.setPen(Qt.NoPen)
+                star=QRadialGradient(pos,12)
+                star.setColorAt(0,QColor('#f6eeff'))
+                star.setColorAt(.32,QColor(184,151,255,105))
+                star.setColorAt(1,QColor(157,111,255,0))
+                p.setBrush(star)
+                p.drawEllipse(pos,12,12)
+                p.setBrush(QColor('#fffaff'))
+                p.drawEllipse(pos,2.4,2.4)
+            p.restore()
+            if not self.hide_disk:
+                self.logo.render(p,QRectF(-75.7,-75.7,151.4,151.4))
+
+
 def constellation():
-    """Only the central illustration uses Quick. Keep the widget path for minimal builds."""
+    """Use native widget painting by default, including on KDE Wayland."""
     import os
     from PySide6.QtCore import QUrl
-    if not os.getenv('LUNA_NO_QUICK'):
+    if os.getenv('LUNA_USE_QUICK')=='1' and not os.getenv('LUNA_NO_QUICK'):
         try:
             from PySide6.QtQuickWidgets import QQuickWidget
         except ImportError:
-            return Orbit(156)
+            return Starfield()
 
         class Sky(QQuickWidget):
             def showEvent(self,event):
@@ -106,9 +216,48 @@ def constellation():
         sky=Sky()
         sky.setFixedSize(520,184)
         sky.setClearColor(Qt.transparent)
-        sky.setAttribute(Qt.WA_AlwaysStackOnTop)
+        sky.setAttribute(Qt.WA_AlwaysStackOnTop,False)
         sky.setSource(QUrl.fromLocalFile(str(ASSETS/'Orbit.qml')))
         if sky.status()==QQuickWidget.Ready:
             return sky
         sky.deleteLater()
-    return Orbit(156)
+    return Starfield()
+
+
+class MotionButton(QPushButton):
+    """Hover light, independent of layout and existing button styles."""
+    def __init__(self,title):
+        super().__init__(title)
+        self.light=QVariantAnimation(self,duration=155)
+        self.light.setStartValue(0.)
+        self.light.setEndValue(1.)
+        self.light.valueChanged.connect(self.update_light)
+
+    def update_light(self,value):
+        self.update()
+
+    def move_light(self,value):
+        if getattr(self.window(),'effects',{}).get('reduce'):
+            return
+        self.light.stop()
+        self.light.setStartValue(self.light.currentValue() or 0.)
+        self.light.setEndValue(value)
+        self.light.start()
+
+    def enterEvent(self,event):
+        super().enterEvent(event)
+        self.move_light(1.)
+
+    def leaveEvent(self,event):
+        super().leaveEvent(event)
+        self.move_light(0.)
+
+    def paintEvent(self,event):
+        super().paintEvent(event)
+        value=self.light.currentValue()
+        if value and self.isEnabled():
+            with QPainter(self) as painter:
+                painter.setRenderHint(QPainter.Antialiasing)
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(QColor(192,148,255,int(value*(40 if self.isDown() else 22))))
+                painter.drawRoundedRect(self.rect(),9,9)

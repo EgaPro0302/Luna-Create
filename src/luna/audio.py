@@ -1,0 +1,95 @@
+"""Small stereo cues through Fedora's PulseAudio-compatible server, including PipeWire."""
+from array import array
+from time import monotonic
+from math import sin,pi,exp
+import shutil
+import wave
+from PySide6.QtCore import QObject,QProcess,QTimer,Qt
+from .router import ASSETS
+
+RATE = 48000
+
+
+def samples(name):
+    if name in ('rise','glide'):
+        with wave.open(str(ASSETS/'audio'/(name+'.wav'))) as file:
+            if file.getparams()[:3] != (2,2,RATE):
+                raise ValueError('Unsupported cue')
+            return file.readframes(file.getnframes())
+    pitch = {'send':523,'done':784,'file':659}[name]
+    data = array('h')
+    for n in range(7680):
+        t = n/RATE
+        v = int(3900*sin(pi*t/.16)**2*exp(-18*t)*sin(2*pi*pitch*t))
+        data.extend((v,v))
+    return data.tobytes()
+
+
+class Voice(QProcess):
+    def __init__(self,parent,player,pcm,volume):
+        super().__init__(parent)
+        self.pcm = pcm
+        self.pos = 0
+        self.timer = QTimer(self,interval=20,timerType=Qt.PreciseTimer)
+        self.timer.timeout.connect(self.feed)
+        self.started.connect(self.begin)
+        self.finished.connect(self.deleteLater)
+        self.errorOccurred.connect(self.deleteLater)
+        self.start(player,['--raw','--format=s16le','--rate=48000','--channels=2',
+                           '--latency-msec=45','--volume='+str(round(volume*655.36))])
+
+    def begin(self):
+        self.start_time=monotonic()
+        self.timer.start()
+        self.feed()
+
+    def feed(self):
+        if self.bytesToWrite()>15360:
+            return
+        # Keep a small queue, compensate for late GUI timer delivery.
+        target = (int((monotonic()-self.start_time)*50)+3)*3840
+        if target<=self.pos:
+            return
+        block = self.pcm[self.pos:min(target,self.pos+15360)]
+        if not block:
+            self.timer.stop()
+            self.closeWriteChannel()
+            return
+        self.write(block)
+        self.pos += len(block)
+
+    def soften(self):
+        if not self.timer.isActive():
+            if self.state()==QProcess.Starting:
+                self.kill()
+            return
+        self.timer.stop()
+        tail = array('h',self.pcm[self.pos:self.pos+11520])
+        for i,v in enumerate(tail):
+            tail[i] = round(v*(1-i/len(tail)))
+        self.write(tail.tobytes())
+        self.closeWriteChannel()
+
+
+class Sound(QObject):
+    def __init__(self,parent):
+        super().__init__(parent)
+        self.player = shutil.which('paplay')
+
+    def play(self,name,volume):
+        if self.player and volume>0:
+            try:
+                Voice(self,self.player,samples(name),min(100,volume))
+            except (OSError,ValueError,wave.Error,EOFError):
+                return
+
+    def stop(self):
+        for voice in self.findChildren(Voice):
+            voice.soften()
+
+    def shutdown(self):
+        for voice in self.findChildren(Voice):
+            voice.timer.stop()
+            if voice.state()!=QProcess.NotRunning:
+                voice.kill()
+                voice.waitForFinished(200)

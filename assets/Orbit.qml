@@ -6,12 +6,25 @@ Item {
     height: 184
     property bool playing: false
     property real phase: 0
+    property string mode: "idle"
+    property bool reduced: false
+    property bool inIntro: false
+    property bool hideDisk: false
+    property real clockSeconds: 0
+    property real velocity: mode === "thinking" ? 2.8 : mode === "generating" ? 2 : 1
+    Behavior on velocity { NumberAnimation { duration: 230 } }
+    Timer {
+        running: sky.mode === "complete" || sky.mode === "error"
+        interval: 600
+        onTriggered: sky.mode = "idle"
+    }
 
-    NumberAnimation on phase {
-        from: 0; to: 6.28318530718
-        duration: 14000
-        loops: Animation.Infinite
-        running: sky.playing
+    FrameAnimation {
+        running: sky.playing && !sky.reduced && !sky.inIntro
+        onTriggered: {
+            sky.clockSeconds += Math.min(frameTime, .05)*sky.velocity
+            sky.phase = sky.clockSeconds*.448799 % (2*Math.PI)
+        }
     }
     Repeater {
         model: 54
@@ -34,7 +47,9 @@ Item {
             width: 142 + index * 13
             height: width
             radius: width / 2
-            color: "#0aba70ff"
+            color: sky.mode === "error" ? "#22fc6087" : sky.mode === "complete" ? "#28c99cff" : sky.mode === "idle" ? "#0eba70ff" : "#1bb989ff"
+            Behavior on color { ColorAnimation { duration: 190 } }
+            opacity: .76+.23*Math.sin(sky.phase*3-index*(sky.mode === "generating" ? 1 : .15))
         }
     }
     Canvas {
@@ -55,6 +70,7 @@ Item {
         }
     }
     Image {
+        visible: !sky.hideDisk
         anchors.centerIn: parent
         width: 151; height: width
         sourceSize: Qt.size(320,320)
@@ -68,7 +84,7 @@ Item {
             required property int index
             anchors.fill: parent
             rotation: -14.324
-            property real t: sky.phase*(3-index)+index*4.6
+            property real t: [3.04,5.34,.66][index] - sky.clockSeconds*[1.11,.88,.69][index]
             z: Math.sin(t)>0 ? 1 : -1
             Rectangle {
                 x: parent.width/2 + Math.cos(parent.t)*(134+parent.index*42)-width/2

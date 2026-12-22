@@ -40,6 +40,8 @@ if ! grep '  offline/wheels/' SHA256SUMS | sha256sum --quiet -c - 2>/dev/null; t
 fi
 .venv/bin/python -m pip install --no-index --find-links=offline/wheels -r requirements.txt
 .venv/bin/python -m pip check
+.venv/bin/python src/luna/chimes.py
+if ! command -v paplay >/dev/null; then echo "Звук отключён. В Fedora для звука нужен пакет pulseaudio-utils."; fi
 mkdir "$stage/runtime"
 tar -xzf offline/llama.tar.gz -C "$stage/runtime" --strip-components=1
 "$stage/runtime/llama-server" --version

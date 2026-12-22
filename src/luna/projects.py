@@ -53,6 +53,9 @@ def switch(window,folder):
     window.refresh_project()
     last = window.settings.value('chat/'+folder.name,0,type=int)
     window.reload(last if target.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
+    if not window.effects['reduce']:
+        from .visuals import fade
+        fade(window.project)
 
 
 class Preview(QTextBrowser):

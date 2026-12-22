@@ -193,7 +193,44 @@ class Files(Panel):
 class Settings(Panel):
     def __init__(self,parent):
         super().__init__(parent,'Настройки')
-        self.resize(540,370)
+        from PySide6.QtWidgets import QTabWidget,QWidget
+        self.resize(620,590)
+        self.preview=False
+        tabs=QTabWidget()
+        self.box.addWidget(tabs)
+        general=QWidget()
+        tabs.addTab(general,'Общие')
+        container=self.box
+        self.box=QVBoxLayout(general)
+        motion=QWidget()
+        tabs.addTab(motion,'Анимации и звуки')
+        layout=QFormLayout(motion)
+        layout.setSpacing(14)
+        self.inputs={}
+        for key,title in [('launch','Анимация запуска'),('launchAudio','Звук запуска'),
+                          ('launchVolume','Громкость запуска'),('uiAudio','Звуки интерфейса'),
+                          ('uiVolume','Громкость интерфейса'),('reduce','Уменьшение движения'),
+                          ('quality','Качество эффектов')]:
+            value=parent.effects[key]
+            if key=='quality':
+                field=QComboBox()
+                field.addItems(['Автоматическое','Низкое','Среднее','Высокое','Максимальное'])
+                field.setCurrentIndex(value)
+            elif key.endswith('Volume'):
+                field=QSpinBox()
+                field.setRange(0,100)
+                field.setSuffix(' %')
+                field.setValue(value)
+            else:
+                field=QCheckBox()
+                field.setChecked(value)
+            self.inputs[key]=field
+            layout.addRow(title,field)
+        preview=QPushButton('Предпросмотр заставки')
+        preview.setEnabled(not parent.job)
+        preview.clicked.connect(self.show_intro)
+        layout.addRow(preview)
+        layout.addRow(QLabel('Предпросмотр закроет окно без сохранения изменений.',objectName='hint'))
         s = parent.settings
         form = QFormLayout()
         form.setSpacing(16)
@@ -232,6 +269,16 @@ class Settings(Panel):
         self.hint('Модель выбирается при запросе, лимиты меняются после перезапуска. Чем больше лимит ответа, тем меньше места для истории и документов.')
         self.hint('Отключение поиска не затрагивает сохранённые факты. Документы и история остаются на компьютере.')
         self.box.addStretch()
+        self.box=container
         self.action('Отмена',self.reject)
         self.action('Сохранить',self.accept,True)
         self.box.addLayout(self.actions)
+
+    def show_intro(self):
+        self.preview=True
+        self.reject()
+
+    def values(self):
+        return {key:field.currentIndex() if key=='quality' else field.value()
+                if key.endswith('Volume') else field.isChecked()
+                for key,field in self.inputs.items()}

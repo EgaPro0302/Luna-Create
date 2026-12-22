@@ -10,3 +10,5 @@ Luna.desktop
 .env
 screenshots/
 .install.*/
+
+assets/audio/*.wav

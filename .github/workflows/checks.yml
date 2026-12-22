@@ -23,6 +23,7 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install -r requirements.txt
           .venv/bin/python -m pip check
+          .venv/bin/python src/luna/chimes.py
       - name: Fetch pinned search encoder only
         run: |
           mkdir -p offline
@@ -35,4 +36,6 @@ jobs:
           .venv/bin/python -c 'import luna.ui, luna.core, luna.finder'
           .venv/bin/python -m unittest discover -s tests -v
           .venv/bin/python tests/desk_gui.py
+          .venv/bin/python tests/bubbles.py
+          .venv/bin/python tests/intro_gui.py
           .venv/bin/python tests/large_txt.py

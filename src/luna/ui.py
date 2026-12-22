@@ -5,12 +5,14 @@ import os, sys, html, logging
 from pathlib import Path
 from PySide6.QtWidgets import *
 from PySide6.QtCore import QSize, Qt, QThread, Signal, QTimer, QStandardPaths, QSettings
-from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor, QTextCharFormat
-from .visuals import Orbit, Shortcut, fade, constellation
+from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor
+from .visuals import Orbit, Shortcut, fade, constellation, MotionButton
 from .export import ExportJob
 from .library import Library
 from .projects import Board
 from .transcript import Transcript
+from .startup import Intro, preferences
+from .audio import Sound
 from .engine import Engine
 from .instance import Instance
 from .router import ASSETS
@@ -29,7 +31,7 @@ def label(text,name='hint'):
     return w
 
 def button(text,slot,name=''):
-    w = QPushButton(text)
+    w = MotionButton(text)
     w.setCursor(Qt.PointingHandCursor)
     w.setObjectName(name)
     w.clicked.connect(slot)
@@ -80,6 +82,9 @@ class Window(QWidget):
         self.setMinimumSize(900,620)
         self.root = folder
         self.settings = QSettings(str(folder/'window.ini'),QSettings.IniFormat)
+        self.sound=Sound(self)
+        self.intro=None
+        self.effects=preferences(self.settings)
         from .projects import projects
         saved = self.settings.value('project','')
         folder = next((p for p,_,_ in projects(self.root) if p.name==saved),folder)
@@ -111,7 +116,7 @@ class Window(QWidget):
         nav.setContentsMargins(14,15,14,12)
         nav.setSpacing(6)
         brand = row(nav)
-        logo = Orbit(52)
+        self.brand_logo = logo = Orbit(52)
         brand.addWidget(logo)
         titles = QVBoxLayout()
         titles.setSpacing(0)
@@ -202,7 +207,7 @@ class Window(QWidget):
         self.view.anchorClicked.connect(self.link)
         self.view.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.stack.addWidget(self.view)
-        self.stack.currentChanged.connect(lambda _:fade(self.stack))
+        self.stack.currentChanged.connect(lambda _:None if self.effects['reduce'] or self.intro else fade(self.stack))
         self.notice = label('')
         self.notice.setWordWrap(True)
         self.notice.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -250,7 +255,28 @@ class Window(QWidget):
         last = self.settings.value('chat/'+folder.name,self.settings.value('chat',0,type=int) if folder==self.root else 0,type=int)
         self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
         self.input.setFocus()
+        self.entrance=[(foot.itemAt(0).widget(),5.99),(self.copy,5.99),(self.export_btn,5.6),(side,5.31),(self.title,5.4),(self.state,5.44),(self.usage,5.48),
+                       (self.meter,5.52),(hero.itemAt(2).widget(),5.79),(hero.itemAt(3).widget(),5.87),
+                       (panel,5.87),(self.view,5.53)]
+        self.entrance.extend((choices.itemAt(i).widget(),5.76+i*.095) for i in range(1,4))
         self.start(None)
+
+    def launch(self,options=None):
+        if not self.intro and (options is not None or self.effects['launch']):
+            self.intro=Intro(self,options)
+
+    def cue(self,name):
+        if self.effects['uiAudio']:
+            self.sound.play(name,self.effects['uiVolume'])
+
+    def activity(self,mode):
+        for widget in (self.brand_logo,self.moon):
+            if isinstance(widget,Orbit):
+                widget.state(mode,self.effects['reduce'])
+            else:
+                root=widget.rootObject()
+                root.setProperty('reduced',self.effects['reduce'])
+                root.setProperty('mode',mode)
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
@@ -585,6 +611,10 @@ class Window(QWidget):
         dialog.deleteLater()
 
     def set_files(self,paths):
+        if set(map(str,paths))-set(self.paths()):
+            self.cue('file')
+            if not self.effects['reduce']:
+                fade(self.tray)
         self.path = list(dict.fromkeys(map(str,paths)))
         self.states = {}
         with self.db:
@@ -691,7 +721,16 @@ class Window(QWidget):
 
     def options(self):
         dialog = Settings(self)
-        if dialog.exec():
+        if not self.effects['reduce']:
+            fade(dialog)
+        accepted=dialog.exec()
+        if dialog.preview:
+            self.launch(dialog.values())
+        elif accepted:
+            self.effects=dialog.values()
+            for key,value in self.effects.items():
+                self.settings.setValue('effects/'+key,value)
+            self.activity('idle')
             size = dialog.size.value()
             self.settings.setValue('size',size)
             self.settings.setValue('model',dialog.model.currentText())
@@ -733,7 +772,7 @@ class Window(QWidget):
 
     def send(self):
         q = self.input.toPlainText().strip()
-        if self.job or not q:
+        if self.job or self.intro or not q:
             return
         import re
         material = re.fullmatch(r'(?:создай\s+)?(заметк[ау]|задач[ау])\s*:\s*(.+)',q,re.I|re.S)
@@ -778,6 +817,8 @@ class Window(QWidget):
             self.db.execute("UPDATE chats SET updated=datetime('now','localtime') WHERE id=?",(self.chat,))
             self.db.execute("INSERT INTO messages VALUES(NULL,?,'user',?,?)",(self.chat,q,source))
         self.input.clear()
+        if not self.effects['reduce'] and self.history:
+            fade(self.view)
         self.count = 60
         self.save_draft()
         self.reload(self.chat)
@@ -788,6 +829,9 @@ class Window(QWidget):
         self.project.setEnabled(False)
         self.sources.setEnabled(False)
         self.export_btn.setEnabled(False)
+        self.activity('thinking')
+        if args:
+            self.cue('send')
         self.job = Job(self.engine,args)
         self.job.piece.connect(self.chunk)
         self.job.usage.connect(self.set_usage)
@@ -805,6 +849,8 @@ class Window(QWidget):
         self.job.start()
 
     def chunk(self,text):
+        if not self.partial:
+            self.activity('generating')
         self.partial += text
         if not self.draw_timer.isActive():
             self.draw_timer.start()
@@ -822,9 +868,14 @@ class Window(QWidget):
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
         self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   Нет связи'))
         self.state.setToolTip(self.engine.model)
+        if (job.error or stopped) and not self.intro and not self.effects['reduce']:
+            fade(self.notice)
         self.state.setStyleSheet('color:#65C99A' if ready else 'color:#F0788B')
         self.notice.setText(job.error or ('Ответ остановлен. Модель загрузится при следующем запросе.' if stopped else ''))
+        self.activity('error' if job.error else 'complete' if job.args and not stopped else 'idle')
         if job.args is not None:
+            if self.partial and not stopped and not job.error:
+                self.cue('done')
             if self.partial:
                 text = self.partial + ('\n\n[Ответ прерван]' if stopped or job.error else '')
                 source = 'Источник · '+job.source if job.source else ''
@@ -842,7 +893,7 @@ class Window(QWidget):
                 self.notice.setText('Модель вернула пустой ответ.')
             self.partial = ''
             self.draw()
-            if not stopped and not job.error and self.history and self.history[-1][0]=='assistant':
+            if not self.effects['reduce'] and not stopped and not job.error and self.history and self.history[-1][0]=='assistant':
                 fade(self.view)
             if job.error and not self.input.toPlainText():
                 self.input.setPlainText(job.args[1])
@@ -855,12 +906,16 @@ class Window(QWidget):
         self.go.setText('Отправить  ↑')
         for w in (self.project,self.list,self.new,self.files,self.library,self.add,self.tray,self.chip,self.go):
             w.setEnabled(True)
-        self.input.setFocus()
+        if not self.intro:
+            self.input.setFocus()
         job.deleteLater()
         if self.closing:
             self.close()
 
     def closeEvent(self,event):
+        if self.intro:
+            self.intro.finish(True)
+        self.sound.shutdown()
         if self.export_job and not self.job:
             self.closing = True
             self.hide()
@@ -906,6 +961,7 @@ def main():
     try:
         window = Window(folder)
         instance.bind(window)
+        window.launch()
         window.show()
         result = app.exec()
     finally:
