@@ -5,6 +5,7 @@ from .config import RUNTIME, MODEL, DEFAULT_CONTEXT, OUTPUT
 from .config import LARGER_MODEL, LARGER_FILE, LARGER_SIZE, LARGER_SHA, ANSWER_LIMITS
 from .documents import documents
 from .memory import recall
+from .provenance import scoped,revision
 from .context import build
 
 class Engine:
@@ -98,15 +99,25 @@ class Engine:
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
         self.excerpts = ""
+        self.evidence = None
         chat,previous = scope
+        try:
+            files = revision(paths)
+        except OSError:
+            files = None
         groups = documents(paths,question,self.folder/'documents.sqlite3',cancelled,progress)
+        if files is None or files!=revision(paths):
+            raise ValueError('Вложения изменились при чтении. Повтори запрос.')
+        history = scoped(history,files)
+        extracts = []
         memories = recall(self.folder/'history.sqlite3',chat,question,previous)
         if cancelled():
             raise InterruptedError()
         self.start(cancelled)
         with self.client() as c:
-            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,self.output)
+            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,self.output,extracts)
             if groups:
+                self.evidence = dict(files=files,paths=list(map(str,paths)),extracts=extracts)
                 self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()
             status(used)
             payload = dict(model=self.model,messages=messages,stream=True,seed=42,max_tokens=self.output,temperature=.15 if groups else .25)

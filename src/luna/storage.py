@@ -11,7 +11,7 @@ def database(folder):
     db = sqlite3.connect(file, timeout=8)
     db.execute('PRAGMA foreign_keys=ON')
     version = db.execute('PRAGMA user_version').fetchone()[0]
-    if version > 1:
+    if version > 2:
         db.close()
         raise RuntimeError('База создана более новой версией Luna.')
     if existing and version == 0:
@@ -24,6 +24,15 @@ def database(folder):
                     raise RuntimeError('Ошибка проверки резервной копии истории.')
             finally:
                 dest.close()
+    if existing and version==1:
+        from .backups import snapshot
+        snapshot(db,folder/'backups'/'before-0.2.sqlite3')
+    if existing and version==2:
+        from datetime import date
+        from .backups import snapshot
+        target = folder/'backups'/f'{date.today()}.sqlite3'
+        if not target.exists():
+            snapshot(db,target)
     db.executescript("""
     BEGIN;
     CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, title TEXT, updated TEXT);
@@ -39,11 +48,17 @@ def database(folder):
         path TEXT NOT NULL, PRIMARY KEY(chat,path));
     CREATE TABLE IF NOT EXISTS drafts(chat INTEGER PRIMARY KEY REFERENCES chats ON DELETE CASCADE,
         text TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS evidence(message INTEGER PRIMARY KEY REFERENCES messages ON DELETE CASCADE,meta TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS pins(chat INTEGER PRIMARY KEY REFERENCES chats ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS materials(id INTEGER PRIMARY KEY,kind TEXT,title TEXT,body TEXT,due TEXT,done INTEGER);
+    CREATE TABLE IF NOT EXISTS catalog(path TEXT PRIMARY KEY,collection TEXT,category TEXT,added TEXT DEFAULT CURRENT_TIMESTAMP);
     COMMIT;
     """)
     if version == 0:
         with db:
             db.execute("""INSERT OR IGNORE INTO facts(category,body)
                 SELECT 'Обо мне',value FROM preferences WHERE key='notes' AND trim(value)!=''""")
-            db.execute('PRAGMA user_version=1')
+    if version<2:
+        with db:
+            db.execute('PRAGMA user_version=2')
     return db

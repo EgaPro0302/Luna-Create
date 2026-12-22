@@ -49,7 +49,7 @@ def addressed(note):
     return f'{category}: {pronoun} {body}'
 
 
-def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT):
+def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,evidence=None):
     system = (ASSETS/'system.txt').read_text()
     if not groups:
         question = conversational(normalize_numbers(question))
@@ -84,6 +84,8 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT)
         if render()[1]>budget:
             blocks.pop()
             return False
+        if evidence is not None:
+            evidence.append([i,label,text])
         labels[i].append(label)
         return True
 

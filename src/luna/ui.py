@@ -1,3 +1,6 @@
+import json
+from .provenance import history_for, complete_codes
+from .config import FLASH, VERSION
 import os, sys, html, logging
 from pathlib import Path
 from PySide6.QtWidgets import *
@@ -73,7 +76,7 @@ class Job(QThread):
 class Window(QWidget):
     def __init__(self,folder):
         super().__init__()
-        self.setWindowTitle('Luna 0.1.4')
+        self.setWindowTitle(f'Luna {VERSION}')
         self.setWindowIcon(QIcon(ICON))
         self.resize(1180,780)
         self.setMinimumSize(900,620)
@@ -595,7 +598,7 @@ class Window(QWidget):
             self.notice.setStyleSheet('color:#65C99A')
             return
         scope = (self.chat,self.settings.value('previous',True,type=bool))
-        args = (self.history[-40:],q,self.paths(),scope)
+        args = (history_for(self.db,self.chat),q,self.paths(),scope)
         source = ', '.join(Path(p).name for p in self.paths())
         with self.db:
             if not self.history and self.list.currentItem().data(Qt.UserRole+1)=='Новый диалог':
@@ -642,15 +645,20 @@ class Window(QWidget):
         if stopped:
             job.error = ''
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
-        self.state.setText(('●   Qwen2.5 · 1.5B' if self.engine.model==MODEL else '●   Qwen2.5 · 3B') if ready else ('○   Пауза' if stopped else '○   Нет связи'))
+        self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   Нет связи'))
         self.state.setStyleSheet('color:#65C99A' if ready else 'color:#F0788B')
         self.notice.setText(job.error or ('Ответ остановлен. Модель загрузится при следующем запросе.' if stopped else ''))
         if job.args is not None:
             if self.partial:
                 text = self.partial + ('\n\n[Ответ прерван]' if stopped or job.error else '')
                 source = 'Источник · '+job.source if job.source else ''
+                if source and self.engine.evidence:
+                    if not stopped and not job.error:
+                        text = complete_codes(text,job.args[1],self.engine.evidence)
                 with self.db:
-                    self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,?)",(self.chat,text,source))
+                    key = self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,?)",(self.chat,text,source)).lastrowid
+                    if source and self.engine.evidence:
+                        self.db.execute('INSERT INTO evidence VALUES(?,?)',(key,json.dumps(self.engine.evidence,ensure_ascii=False)))
                 self.history.append(('assistant',text,source))
             elif not stopped and not job.error:
                 self.notice.setText('Модель вернула пустой ответ.')

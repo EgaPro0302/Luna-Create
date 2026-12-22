@@ -5,7 +5,7 @@ import math
 import re
 import sqlite3
 
-CATEGORIES = ('Обо мне', 'Предпочтения', 'Интересы', 'Проекты', 'Задачи', 'Факты')
+CATEGORIES = ('Обо мне', 'Предпочтения', 'Интересы', 'Проекты', 'Задачи', 'Цели', 'События', 'Временные', 'Факты')
 COMMAND = re.compile(r'^запомни(?:\s+что)?[,:\s]+(.+)', re.I | re.S)
 STOP = set('что какой какая как меня мой мое моя мои мне это для где когда есть про тебе было уже наш назови помнишь напомни расскажи запомни пользователя или его нее'.split())
 
@@ -113,7 +113,7 @@ def digest(batch):
 def summarize(db, chat):
     cursor = db.execute('SELECT COALESCE(max(last_id),0) FROM digests WHERE chat=?',(chat,)).fetchone()[0]
     rows = db.execute("""SELECT id,body,source FROM messages
-        WHERE chat=? AND role='user' AND id>? ORDER BY id""",(chat,cursor)).fetchall()
+        WHERE chat=? AND role='user' AND coalesce(source,'')='' AND id>? ORDER BY id""",(chat,cursor)).fetchall()
     with db:
         for start in range(0,len(rows)-5,6):
             batch = rows[start:start+6]
@@ -145,7 +145,7 @@ def recall(file, chat, question, previous=True):
     db = sqlite3.connect(file)
     try:
         for (key,) in db.execute('''SELECT chat FROM messages
-                WHERE role='user' AND (chat=? OR ?) GROUP BY chat
+                WHERE role='user' AND coalesce(source,'')='' AND (chat=? OR ?) GROUP BY chat
                 HAVING max(id)>coalesce((SELECT max(d.last_id) FROM digests d WHERE d.chat=messages.chat),0)
                 AND count(*)>=6''',(chat,previous)).fetchall():
             summarize(db,key)
@@ -161,7 +161,7 @@ def recall(file, chat, question, previous=True):
         # Retrieve user quotes only. Exclude commands so edited facts cannot resurface.
         candidates = {}
         for key,text in db.execute(f"""SELECT chat,body FROM messages WHERE {scope}
-                AND role='user' ORDER BY id DESC LIMIT 3000""",args):
+                AND role='user' AND coalesce(source,'')='' ORDER BY id DESC LIMIT 3000""",args):
             if key==chat or text.casefold()==question.casefold() or COMMAND.match(text) or '?' in text:
                 continue
             rank = score(text)
@@ -172,6 +172,8 @@ def recall(file, chat, question, previous=True):
         summaries = []
         for key,body in db.execute(f'SELECT chat,body FROM digests WHERE {scope} ORDER BY last_id DESC LIMIT 200',args):
             data = json.loads(body)
+            if data.get('файлы'):
+                continue
             sections = data.get('разделы',{'Контекст':data.get('выдержки',[])})
             entries = [(score(t),label+': '+t) for label in ('Решение','Условие','Задача','Контекст','Вопрос')
                        for t in sections.get(label,[])]
