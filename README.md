@@ -66,8 +66,13 @@ QT_QPA_PLATFORM=offscreen .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python tests/model.py
 .venv/bin/python tests/daily.py
 .venv/bin/python tests/lifecycle.py
+.venv/bin/python tests/large_txt.py
+.venv/bin/python tests/records.py
+.venv/bin/python tests/interruptions.py
 ```
 
 Проверки GUI открывают окна с временной историей и сохраняют снимки в screenshots. tests/gui.py временно создаёт тестовый TXT на рабочем столе. tests/lifecycle.py проверяет повторный запуск и остановку уже начавшегося ответа. tests/daily.py временно убирает тестовую книгу, поэтому ожидается предупреждение ValueError и проверяется сообщение об отсутствии файла. Тексты ответов модели могут отличаться.
+
+Дополнительная проверка 0.1.3 использует два реестра по 100 000 строк. large_txt.py проверяет выборку из индекса и границы чтения. records.py запускает Qwen, проверяет обновление файла Windows-1251 с неизменными размером и временем, затем дважды останавливает генерацию. interruptions.py отменяет индексацию 64 МиБ и завершает только тестовый процесс модели. В этом сценарии ожидается сообщение об обрыве, после которого следующий ответ должен успешно завершиться.
 
 [Архитектура и ограничения](docs/architecture.md) · [Изменения](CHANGELOG.md)

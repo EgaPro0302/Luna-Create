@@ -70,3 +70,42 @@ class StabilityTests(unittest.TestCase):
              patch('luna.engine.build',return_value=([],100,'')),self.assertRaisesRegex(RuntimeError,'прервала'):
             engine.answer([],'вопрос',[],(1,False),received.append,lambda _:None,lambda:False)
         self.assertEqual(received,['partial'])
+
+    def test_similar_identifiers(self):
+        rows = [f'Заказ ПАРТИЯ{i:05d}, количество {5000-i}.' for i in range(2400)]
+        self.path.write_text('\n'.join(rows),encoding='utf-8-sig')
+        for i in (27,1288,2335):
+            query = f'Количество для партия{i:05d}?'
+            found,_ = ranked(self.path,query,self.cache)
+            self.assertIn(rows[i],found[0][1])
+
+    def test_alphanumeric_memory(self):
+        from luna.memory import save,recall
+        from luna.storage import database
+        db = database(self.root)
+        try:
+            save(db,'Факты','Артикул ГИТАРА991, материал клён')
+            save(db,'Факты','Артикул ГИТАРА992, материал ясень')
+            facts = recall(self.root/'history.sqlite3',1,'ГИТАРА991')
+            self.assertEqual(len(facts),1)
+            self.assertIn('клён',facts[0])
+        finally:
+            db.close()
+
+    def test_numeric_input_keeps_unrelated_text(self):
+        from luna.context import normalize_numbers
+        self.assertEqual(normalize_numbers('Сколько будет девять минус шесть?'), 'Сколько будет 9 - 6?')
+        for q in ['Название «Три плюс два»','Сколько будет стоить билет плюс багаж?',
+                  'сто один плюс два','Сколько будет один плюс два миллиона?']:
+            self.assertEqual(normalize_numbers(q),q)
+
+    def test_exact_repeat_is_not_personal_memory(self):
+        from luna.memory import recall
+        from luna.storage import database
+        db = database(self.root)
+        request = 'Напиши историю о путешествии'
+        with db:
+            db.execute("INSERT INTO chats VALUES(1,'тест','')")
+            db.execute("INSERT INTO messages(chat,role,body) VALUES(1,'user',?)",(request,))
+        db.close()
+        self.assertEqual(recall(self.root/'history.sqlite3',2,request),[])

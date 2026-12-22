@@ -14,7 +14,8 @@ STOP.update('файл файле файла документ документа 
 
 
 def terms(text):
-    return {w if w.isdigit() else w[:5] for w in re.findall(r'\w+', text.lower().replace('ё','е'))
+    # Preserve the distinguishing suffix in order codes, names and model numbers.
+    return {w if any(ch.isdigit() for ch in w) else w[:5] for w in re.findall(r'\w+', text.lower().replace('ё','е'))
             if w not in STOP and (len(w)>2 or w.isdigit())}
 
 
@@ -117,7 +118,7 @@ def recall(file, chat, question, previous=True):
         candidates = {}
         for key,text in db.execute(f"""SELECT chat,body FROM messages WHERE {scope}
                 AND role='user' ORDER BY id DESC LIMIT 3000""",args):
-            if key==chat or COMMAND.match(text) or '?' in text:
+            if key==chat or text.casefold()==question.casefold() or COMMAND.match(text) or '?' in text:
                 continue
             rank = score(text)
             if rank:

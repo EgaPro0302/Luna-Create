@@ -71,7 +71,7 @@ def stamp(path):
     s = path.stat()
     if not path.is_file() or s.st_size>MAX_BYTES:
         raise ValueError('Выберите обычный TXT размером до 64 МиБ.')
-    return f'{s.st_dev}:{s.st_ino}:{s.st_size}:{s.st_mtime_ns}:{s.st_ctime_ns}:3'
+    return f'{s.st_dev}:{s.st_ino}:{s.st_size}:{s.st_mtime_ns}:{s.st_ctime_ns}:4'
 
 
 def ensure(db,path,stop):
@@ -106,6 +106,25 @@ def ensure(db,path,stop):
     return key,n
 
 
+def identifiers(words):
+    return {word for word in words if any(c.isdigit() for c in word)
+            and any(c.isalpha() for c in word)}
+
+
+def record_lines(row, codes):
+    """Narrow a block only when every physical line is an independent coded record."""
+    _,first,last,body = row
+    if not codes or first==last:
+        return []
+    lines = body.splitlines()
+    if len(lines)!=last-first+1:
+        return []
+    keys = [identifiers(terms(line)) for line in lines]
+    if not all(keys):
+        return []
+    return [(f'строка {first+i}',line) for i,line in enumerate(lines) if codes & keys[i]]
+
+
 def search(path,question,cache,stop):
     with closing(sqlite3.connect(cache or ':memory:',timeout=12)) as db:
         key,n = ensure(db,path,stop)
@@ -123,10 +142,24 @@ def search(path,question,cache,stop):
                 take(seq)
         overview = bool(OVERVIEW.search(question)) or classify(question)=='summary'
         words = sorted(terms(question),key=lambda w:(-len(w),w))[:32]
+        codes = identifiers(words)
         if words:
             clause = ' OR '.join('"'+w+'"' for w in words)
             hits = db.execute(base+' AND passages MATCH ? ORDER BY rank LIMIT 24',(key,clause))
             found = list(hits)
+            # Common words can fill the BM25 shortlist. Look up identifiers
+            # directly so they cannot be displaced by unrelated short passages.
+            if codes and not overview:
+                exact = {}
+                for code in sorted(codes):
+                    matches = db.execute(base+' AND passages MATCH ? ORDER BY rank LIMIT 5',
+                                         (key,'"'+code+'"'))
+                    for row in matches:
+                        if code in terms(row[3]):
+                            exact[row[0]] = row
+                if exact:
+                    candidates.clear()
+                    found = list(exact.values())
             # Prefer passages answering several parts, then cover distinct search terms.
             remaining = set(words)
             while found and len(candidates)<5:
@@ -139,7 +172,7 @@ def search(path,question,cache,stop):
                 found.remove(best)
             # If the question term ends the passage, include the continuation.
             for seq,_,_,body in list(candidates.values()):
-                if seq+1<n and terms(body[-65:]) & set(words):
+                if seq+1<n and not record_lines(candidates[seq],codes) and terms(body[-65:]) & set(words):
                     take(seq+1)
             if overview and candidates and not OVERVIEW.search(question):
                 overview = False
@@ -153,6 +186,10 @@ def search(path,question,cache,stop):
                         take(pool[round(i*(len(pool)-1)/max(1,min(count,len(pool))-1))])
         selected = []
         for seq,first,last,body in candidates.values():
+            records = record_lines(candidates[seq],codes) if n>1 and not overview else []
+            if records:
+                selected.extend(records)
+                continue
             label = f'строка {first}' if first==last else f'строки {first}–{last}'
             selected.append((label,body))
         return selected,n

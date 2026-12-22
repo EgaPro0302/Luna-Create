@@ -590,7 +590,7 @@ class Window(QWidget):
         stopped = job.cancelled
         if stopped:
             job.error = ''
-        ready = self.engine.process and self.engine.process.poll() is None
+        ready = not stopped and self.engine.process and self.engine.process.poll() is None
         self.state.setText('●   Qwen2.5 · 1.5B' if ready else ('○   Пауза' if stopped else '○   Нет связи'))
         self.state.setStyleSheet('color:#65C99A' if ready else 'color:#F0788B')
         self.notice.setText(job.error or ('Ответ остановлен. Модель загрузится при следующем запросе.' if stopped else ''))

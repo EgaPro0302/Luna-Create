@@ -14,6 +14,7 @@ class Engine:
         self.temp = tempfile.TemporaryDirectory(prefix='luna-')
         self.sock = self.temp.name+'/luna.sock'
         self.process = None
+        self.interrupted = None
 
     def client(self):
         return httpx.Client(transport=httpx.HTTPTransport(uds=self.sock),
@@ -22,6 +23,11 @@ class Engine:
     def start(self,cancelled=lambda:False):
         if cancelled():
             raise InterruptedError
+        # SIGKILL is asynchronous. A request immediately following an index
+        # cancellation must not reuse the dying server or its Unix socket.
+        if self.interrupted is not None:
+            self.interrupted.wait(timeout=5)
+            self.interrupted = None
         if self.process and self.process.poll() is None:
             return
         Path(self.sock).unlink(missing_ok=True)
@@ -65,8 +71,10 @@ class Engine:
         self.temp.cleanup()
 
     def interrupt(self):
-        if self.process and self.process.poll() is None:
-            self.process.kill()
+        process = self.process
+        if process and process.poll() is None:
+            self.interrupted = process
+            process.kill()
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
         self.excerpts = ""
