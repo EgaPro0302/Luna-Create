@@ -29,7 +29,7 @@ class Vision(unittest.TestCase):
             self.assertEqual(photo['type'],'image_url')
             self.assertEqual(query['text'],'Что открыто?')
             decoded = QImage.fromData(base64.b64decode(photo['image_url']['url'].split(',')[1]))
-            self.assertEqual(decoded.width(),1600)
+            self.assertEqual(decoded.width(),1024)
             self.assertEqual(decoded.pixelColor(0,0).name(),'#aa7733')
             return httpx.Response(200,json={'choices':[{'finish_reason':'stop','message':{'content':'Ответ'}}]})
 
@@ -39,7 +39,7 @@ class Vision(unittest.TestCase):
                 describe(client,'','Что открыто?')
 
     def test_denied(self):
-        host = Mock()
+        host = Mock(vision=None,access=None)
         host.approve.return_value = False
         with patch('luna.vision.verify'), patch('luna.vision.capture') as capture:
             with self.assertRaisesRegex(ValueError,'отменён'):
@@ -47,7 +47,7 @@ class Vision(unittest.TestCase):
             capture.assert_not_called()
 
     def test_missing_weights(self):
-        host = Mock()
+        host = Mock(vision=None,access=None)
         with patch('luna.vision.WEIGHTS',[(Path('missing.gguf'),'')]),patch('luna.vision.capture') as capture:
             with self.assertRaises(ValueError):
                 inspect_screen(host,'Экран',Mock(),lambda:False)
@@ -61,6 +61,6 @@ class Vision(unittest.TestCase):
             client = server.client.return_value.__enter__.return_value
             client.get.return_value.raise_for_status.return_value.json.return_value = {}
             with self.assertRaisesRegex(ValueError,'не подтвердил'):
-                inspect_screen(Mock(),'Окно',Mock(),lambda:False)
+                inspect_screen(Mock(vision=None,access=None),'Окно',Mock(),lambda:False)
             describe_image.assert_not_called()
             server.close.assert_called_once()

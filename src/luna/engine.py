@@ -14,7 +14,8 @@ class Engine:
         self.output = output if output in ANSWER_LIMITS else OUTPUT
         self.tool_root = self.approve = None
         self.last_files = {}
-        self.vision = None
+        self.vision = self.access = None
+        self.threads = 6
         self.verified = None
         self.folder = folder
         self.limit = self.requested = limit
@@ -26,7 +27,7 @@ class Engine:
 
     def client(self):
         return httpx.Client(transport=httpx.HTTPTransport(uds=self.sock),
-                            base_url='http://localhost',timeout=httpx.Timeout(600,connect=3),trust_env=False)
+                            base_url='http://localhost',timeout=httpx.Timeout(150,connect=3),trust_env=False)
 
     def start(self,cancelled=lambda:False):
         if cancelled():
@@ -37,14 +38,20 @@ class Engine:
             self.interrupted.wait(timeout=5)
             self.interrupted = None
         if self.process and self.process.poll() is None:
-            return
+            try:
+                with self.client() as client:
+                    if client.get('/health',timeout=3).is_success:
+                        return
+            except httpx.HTTPError:
+                pass
+            self.stop()
         Path(self.sock).unlink(missing_ok=True)
         model = RUNTIME/'qwen.gguf'
         from .vision import NAME, WEIGHTS
         extra = []
         if self.model==NAME:
             model = WEIGHTS[0][0]
-            extra = ['--mmproj',str(WEIGHTS[1][0]),'--image-max-tokens','1536','-ngl','0']
+            extra = ['--mmproj',str(WEIGHTS[1][0]),'--image-max-tokens','768']
         elif self.model==LARGER_MODEL:
             import hashlib
             model = LARGER_FILE
@@ -64,10 +71,11 @@ class Engine:
         elif not model.exists() or model.stat().st_size != 1117320736:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
-            '--offline', *extra, '--host', self.sock, '--no-webui', '-t','6','-c',str(self.requested),'-np','1','-a',self.model],
+            '--offline', *extra, '--host', self.sock, '--no-webui', '-t',str(self.threads),'-c',str(self.requested),'-np','1','-a',self.model],
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         with self.client() as c:
-            for _ in range(300):
+            deadline = time.monotonic()+60
+            while time.monotonic()<deadline:
                 if cancelled():
                     self.stop()
                     raise InterruptedError
@@ -75,7 +83,7 @@ class Engine:
                     raise RuntimeError('Не удалось запустить llama-server.')
                 try:
                     if c.get('/health',timeout=1).is_success:
-                        self.limit = c.get('/props').raise_for_status().json()['default_generation_settings']['n_ctx']
+                        self.limit = c.get('/props',timeout=3).raise_for_status().json()['default_generation_settings']['n_ctx']
                         if self.limit != self.requested:
                             self.stop()
                             raise RuntimeError(f'Запрошено {self.requested} токенов, сервер выделил {self.limit}.')
@@ -96,6 +104,9 @@ class Engine:
                 self.process.wait()
 
     def close(self):
+        if self.vision:
+            self.vision.close()
+            self.vision = None
         self.stop()
         self.temp.cleanup()
 
@@ -106,6 +117,7 @@ class Engine:
         if process and process.poll() is None:
             self.interrupted = process
             process.kill()
+            process.wait(timeout=3)
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
         self.excerpts = ""
@@ -141,12 +153,19 @@ class Engine:
             raise InterruptedError()
         self.start(cancelled)
         with self.client() as c:
-            if self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
+            from .structure import shape,generate
+            spec = shape(question) if not paths and not any(ext in question.lower() for ext in ('.txt','.md','файл','экран')) else None
+            if not spec and self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
                 from .tools import perform
                 if source := perform(self,c,question,chat,emit,progress,cancelled):
                     return source
             history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
-            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,self.output,extracts)
+            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,1800 if spec else self.output,extracts)
+            if spec:
+                status(used)
+                progress('', 'Проверка структуры')
+                emit(generate(c,self.model,messages,spec))
+                return ''
             if groups:
                 self.evidence = dict(files=files,paths=list(map(str,paths)),extracts=extracts)
                 self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()

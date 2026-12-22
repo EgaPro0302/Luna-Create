@@ -79,6 +79,11 @@ class Job(QThread):
         except InterruptedError:
             self.cancelled = True
         except Exception as exc:
+            import httpx
+            if isinstance(exc,httpx.HTTPError):
+                self.engine.stop()
+                self.error = 'Сбой локальной модели. Проверь журнал действий перед повтором.'
+                return
             if self.cancelled:
                 return
             logging.warning('Request failed: %s',type(exc).__name__)
@@ -165,8 +170,12 @@ class Window(QWidget):
         self.list.currentItemChanged.connect(self.select)
         nav.addWidget(self.list,1)
         self.desktop = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
-        self.engine.tool_root = self.desktop
-        self.access = button('☰    Инструменты',self.permissions,'nav')
+        from .access import Access
+        self.engine.access = Access(self.root)
+        prefs = self.engine.access.settings()
+        self.engine.tool_root = prefs.value('folder',self.desktop) or None
+        self.engine.threads = max(1,min(16,prefs.value('threads',6,type=int)))
+        self.access = button('☰    Инструменты' if self.engine.tool_root else 'Автовыбор · выкл.',self.permissions,'nav')
         nav.addWidget(self.access)
         self.files = button('▤    Файлы',self.attach,'nav')
         nav.addWidget(self.files)
@@ -286,39 +295,95 @@ class Window(QWidget):
         if self.job:
             return
         dialog = QDialog(self,windowTitle='Инструменты')
-        dialog.setMinimumWidth(480)
-        layout = QVBoxLayout(dialog)
         from .vision import NAME, WEIGHTS
-        layout.addWidget(label('Зрение рабочего стола','heading'))
-        installed = all(path.is_file() for path,_ in WEIGHTS)
-        layout.addWidget(label(NAME + ('  ·  CPU  ·  файлы на месте' if installed else '  ·  нужна установка')))
-        layout.addWidget(label('Для одного снимка выбери «Экран» рядом с кнопкой вложений.'
-                               if installed else 'Для установки выполни bash install-vision.sh в папке Luna.'))
-        layout.addSpacing(12)
-        layout.addWidget(label('Доступ к файлам','heading'))
-        layout.addWidget(label('Режим «Авто» без вложений. Каждое действие требует согласия.'))
-        current = label(self.engine.tool_root or 'Доступ отключён')
+        from .file_tools import validate_root
+        access = self.engine.access
+        prefs = access.settings()
+        dialog.setMinimumWidth(560)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(label('Разрешения и инструменты','heading'))
+        tabs = QTabWidget()
+        layout.addWidget(tabs)
+        files = QWidget()
+        tabs.addTab(files,'Файлы')
+        box = QVBoxLayout(files)
+        root = self.engine.tool_root
+        current = label(root or 'Автовыбор выключен')
         current.setWordWrap(True)
-        layout.addWidget(current)
+        box.addWidget(current)
+        ordinary = QCheckBox('1  ·  Запомнить доступ к этой папке и её подпапкам')
+        ordinary.setChecked(access.allows(root,'read_file'))
+        ordinary.setEnabled(bool(root))
+        box.addWidget(ordinary)
+        for text in ('Чтение, поиск, создание, замена текста и перенос без запросов.',
+                     '2  ·  Корзина — только после подтверждения.',
+                     '3  ·  Системные команды, root и удаление навсегда запрещены.'):
+            box.addWidget(label(text))
 
         def choose(path):
-            if path and (Path(path) in (Path.home(),Path('/')) or Path(path).resolve()!=Path(path)):
-                QMessageBox.warning(dialog,'Доступ','Выбери отдельную папку без ссылок.')
-                return
-            self.engine.tool_root = path
-            self.engine.last_files.clear()
-            self.access.setText('☰    Инструменты' if path==self.desktop else
-                                'Папка · '+Path(path).name[:16] if path else 'Автовыбор · выкл.')
-            dialog.accept()
+            nonlocal root
+            root = path
+            current.setText(path or 'Автовыбор выключен')
+            ordinary.setEnabled(bool(path))
+            ordinary.setChecked(access.allows(path,'read_file'))
 
-        def select_folder():
-            path = QFileDialog.getExistingDirectory(dialog,'Разрешить одну папку',self.desktop)
+        def select():
+            path = QFileDialog.getExistingDirectory(dialog,'Выбрать папку',self.desktop)
             if path:
                 choose(path)
-        layout.addWidget(button('Рабочий стол',lambda:choose(self.desktop)))
-        layout.addWidget(button('Выбрать другую папку до выхода…',select_folder))
-        layout.addWidget(button('Отключить автовыбор до выхода',lambda:choose(None)))
+
+        box.addWidget(button('Рабочий стол',lambda:choose(self.desktop)))
+        box.addWidget(button('Выбрать папку…',select))
+        box.addWidget(button('Отключить автовыбор и отозвать доступ к файлам',lambda:choose(None)))
+        screen = QWidget()
+        tabs.addTab(screen,'Экран')
+        view = QVBoxLayout(screen)
+        active = self.engine.vision
+        state = 'запущена' if active and active.process and active.process.poll() is None else (
+            'готова к загрузке' if all(p.is_file() for p,_ in WEIGHTS) else 'нужна установка')
+        view.addWidget(label(NAME+' · '+state))
+        remember = QCheckBox('Запомнить доступ к экрану для запросов зрения')
+        remember.setChecked(prefs.value('screen',False,type=bool))
+        view.addWidget(remember)
+        view.addWidget(label('Один кадр за запрос. KDE может повторно запросить выбор окна.'))
+        view.addWidget(label('KDE выдал разрешение на повторный выбор источника.' if prefs.value('restore','')
+                             else 'Сохранённого разрешения KDE нет.'))
+        threads = QSpinBox()
+        threads.setRange(1,16)
+        threads.setValue(self.engine.threads)
+        threads.setPrefix('Потоки CPU при следующей загрузке моделей  ·  ')
+        view.addWidget(threads)
+        view.addStretch()
+        journal = QPlainTextEdit(readOnly=True)
+        journal.setPlainText('\n'.join(reversed(prefs.value('journal',[],type=list))) or 'Действий пока нет')
+        tabs.addTab(journal,'Журнал')
+
+        def save():
+            try:
+                if root:
+                    validate_root(root)
+                if ordinary.isChecked() and root:
+                    access.grant(root)
+                else:
+                    access.revoke()
+            except (OSError,ValueError):
+                QMessageBox.warning(dialog,'Доступ','Выбери доступную личную папку без ссылок.')
+                return
+            prefs.setValue('folder',root or '')
+            prefs.setValue('threads',threads.value())
+            prefs.setValue('screen',remember.isChecked())
+            if not remember.isChecked():
+                prefs.remove('restore')
+            prefs.sync()
+            self.engine.tool_root = root
+            self.engine.threads = threads.value()
+            self.engine.last_files.clear()
+            self.access.setText('☰    Инструменты' if root else 'Автовыбор · выкл.')
+            dialog.accept()
+
+        layout.addWidget(button('Сохранить',save,'primary'))
         dialog.exec()
+        dialog.deleteLater()
 
     def authorize(self, request):
         try:

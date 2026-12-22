@@ -20,9 +20,15 @@ try:
         assert box.grab().save(str(path))
         box.close()
         with patch('luna.vision.capture',lambda _:encode(path)):
-            text = inspect_screen(engine,'Какой код ошибки и почему возникла ошибка?',
+            import time
+            for run in range(2):
+                start = time.monotonic()
+                text = inspect_screen(engine,'Какой код ошибки и почему возникла ошибка?',
                                   lambda *_:None,lambda:False)
-            print(text)
-            assert '507' in text and any(word in text.lower() for word in ('мест','диск','пространств'))
+                print(run,engine.vision.process.pid,round(time.monotonic()-start,2),text,flush=True)
+                if run:
+                    assert pid==engine.vision.process.pid
+                pid = engine.vision.process.pid
+                assert '507' in text and any(word in text.lower() for word in ('мест','диск','пространств'))
 finally:
     engine.close()

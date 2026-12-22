@@ -34,31 +34,50 @@ def verify(cancelled):
             raise ValueError('Неверная контрольная сумма модели зрения. Снимок не сделан.')
 
 
-def capture(cancelled):
-    with subprocess.Popen(['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py'))],
-                          stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as proc:
-        while proc.poll() is None:
-            if cancelled():
+def capture(cancelled, access=None):
+    import time
+    settings = access.settings() if access else None
+    remember = settings and settings.value('screen',False,type=bool)
+    args = ['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py'))]
+    if remember:
+        args.append('--remember')
+    token = settings.value('restore','') if remember else ''
+    deadline = time.monotonic()+115
+    with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as proc:
+        data = (token+'\n').encode()
+        try:
+            while True:
+                if cancelled():
+                    raise InterruptedError
+                if time.monotonic()>deadline:
+                    raise ValueError('Время ожидания KDE истекло.')
+                try:
+                    output,_ = proc.communicate(data,timeout=.15)
+                    break
+                except subprocess.TimeoutExpired:
+                    data = None
+        finally:
+            if proc.poll() is None:
                 proc.kill()
-                raise InterruptedError
-            try:
-                proc.wait(.12)
-            except subprocess.TimeoutExpired:
-                continue
-        if proc.returncode==2:
-            raise ValueError('Снимок отклонён в KDE. Модель не получила изображение.')
+                proc.communicate()
         if proc.returncode:
-            raise ValueError('Нет снимка. Проверь XDG Desktop Portal KDE и python3-gobject.')
-        path = Path(proc.stdout.read().decode().rstrip('\n'))
-        return encode(path)
+            if settings:
+                settings.remove('restore')
+            if proc.returncode==2:
+                raise ValueError('Показ экрана отклонён в KDE.')
+            raise ValueError('Нет кадра. Проверь ScreenCast KDE, PipeWire и GStreamer.')
+        restored,_,png = output.partition(b'\n')
+        if remember:
+            settings.setValue('restore',restored.decode())
+        return encode(png)
 
 
 def encode(path):
-    image = QImage(str(path))
+    image = QImage.fromData(path) if isinstance(path,bytes) else QImage(str(path))
     if image.isNull():
         raise ValueError('Не удалось прочитать снимок. Изображение не передано.')
-    if image.width()>1600 or image.height()>1200:
-        image = image.scaled(1600,1200,Qt.KeepAspectRatio,Qt.SmoothTransformation)
+    if image.width()>1024 or image.height()>768:
+        image = image.scaled(1024,768,Qt.KeepAspectRatio,Qt.SmoothTransformation)
     buffer = QBuffer()
     buffer.open(QIODevice.WriteOnly)
     if not image.save(buffer,'PNG'):
@@ -80,31 +99,44 @@ def screen_answer(engine, question, emit, progress, cancelled):
     if not engine.approve:
         raise ValueError('Требуется разрешение на снимок.')
     engine.intent = 'Снимок экрана'
-    emit(inspect_screen(engine,question,progress,cancelled))
+    status = 'Не завершено'
+    try:
+        emit(inspect_screen(engine,question,progress,cancelled))
+        status = 'Выполнено'
+    finally:
+        if engine.access:
+            engine.access.record('Анализ экрана',NAME,status)
     return 'Снимок экрана · '+NAME
 
 
 def inspect_screen(engine, question, progress, cancelled):
     from .engine import Engine
     progress('', 'Проверка модели зрения')
-    verify(cancelled)
-    if not engine.approve('Снимок экрана','Один снимок через KDE → '+NAME,
-                          'Снимок останется на компьютере. KDE может сохранить файл в папке изображений.'):
+    vision = getattr(engine,'vision',None)
+    access = getattr(engine,'access',None)
+    if not vision or not vision.process or vision.process.poll() is not None:
+        verify(cancelled)
+    trusted = access and access.settings().value('screen',False,type=bool)
+    if not trusted and not engine.approve('Снимок экрана','Один кадр через KDE → '+NAME,
+                                          'После получения кадра показ экрана завершится.'):
         raise ValueError('Захват отменён. Изображение не передано.')
     if cancelled():
         raise InterruptedError
-    progress('', 'Получение снимка')
-    image = capture(cancelled)
+    progress('', 'Получение кадра KDE')
+    image = capture(cancelled,access) if access else capture(cancelled)
     progress('', 'Анализ изображения')
-    vision = engine.vision = Engine(limit=4096,model=NAME)
+    if vision is None:
+        vision = engine.vision = Engine(limit=4096,model=NAME)
+    vision.threads = getattr(engine,'threads',6)
     try:
         vision.start(cancelled)
         with vision.client() as client:
-            if not client.get('/props').raise_for_status().json().get('modalities',{}).get('vision'):
+            if not client.get('/props',timeout=5).raise_for_status().json().get('modalities',{}).get('vision'):
                 raise ValueError('Сервер не подтвердил поддержку изображений. Снимок не передан.')
             return describe(client,image,question)
-    except httpx.HTTPError as exc:
-        raise ValueError('Модель зрения не смогла обработать снимок.') from exc
-    finally:
+    except Exception as exc:
         vision.close()
         engine.vision = None
+        if isinstance(exc,httpx.HTTPError):
+            raise ValueError('Модель зрения не смогла обработать кадр.') from exc
+        raise

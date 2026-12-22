@@ -16,6 +16,7 @@ ACTIONS = {
     'read_file': 'Чтение файла', 'create_directory': 'Создание папки',
     'create_file': 'Создание файла', 'write_file': 'Замена содержимого',
     'append_file': 'Добавление текста', 'move_file': 'Перемещение файла',
+    'search_content': 'Поиск по содержимому', 'trash_file': 'Перемещение в корзину',
     'rename_file': 'Переименование файла',
 }
 TEXT = {'.txt', '.md', '.json', '.log', '.csv'}
@@ -67,12 +68,26 @@ def snapshot(fd, name, info):
         return data
 
 
-def browse(fd, pattern, cancelled):
+def validate_root(root):
+    root = Path(root)
+    if not root.is_absolute() or root.resolve()!=root:
+        raise ValueError('Выбери папку без ссылок.')
+    for base in (Path.home(),Path('/tmp'),Path('/run/media')/os.environ.get('USER','')):
+        if root!=base and root.is_relative_to(base):
+            components(str(root.relative_to(base)))
+            if root.stat().st_uid==os.getuid() and root.is_dir():
+                return root
+    raise ValueError('Выбери свою папку внутри домашнего каталога или на съёмном носителе.')
+
+
+def browse(fd, pattern, cancelled, needle=''):
     rows = []
     budget = 5000
+    remaining = 32*1024**2
+    skipped = False
 
     def walk(parent, prefix, depth):
-        nonlocal budget
+        nonlocal budget, remaining, skipped
         with os.scandir(parent) as entries:
             for item in entries:
                 if cancelled():
@@ -97,8 +112,25 @@ def browse(fd, pattern, cancelled):
                         except PermissionError:
                             continue
                 elif item.is_file(follow_symlinks=False) and fnmatch.fnmatchcase(name.casefold(),pattern.casefold() or '*'):
+                    if needle:
+                        if Path(name).suffix.lower() not in TEXT:
+                            continue
+                        try:
+                            info = regular(parent,name)
+                            if info.st_size>min(remaining,2*1024**2):
+                                skipped = True
+                                continue
+                            remaining -= info.st_size
+                            data = snapshot(parent,name,info)
+                            if needle.casefold() not in data.decode('utf-8-sig').casefold():
+                                continue
+                        except (OSError,ValueError):
+                            skipped = True
+                            continue
                     rows.append(prefix+name)
     walk(fd,'',0)
+    if skipped:
+        rows.append("… часть файлов пропущена")
     if len(rows)>=100 or budget<=0:
         rows.append('… достигнут лимит поиска')
     return '\n'.join(sorted(rows)) or 'Нет результатов'
@@ -126,24 +158,22 @@ def publish(fd, name, data, previous):
             pass
 
 
-def execute(root, tool, path, value, approve, cancelled=lambda:False):
+def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None):
     if tool not in ACTIONS or not isinstance(path,str) or not isinstance(value,str) or len(value)>8192:
         raise ValueError('Некорректные параметры инструмента.')
-    root = Path(root)
-    if not root.is_absolute() or root in (Path('/'),Path.home()) or root.resolve()!=root:
-        raise ValueError('Выбери отдельную папку без символических ссылок.')
-    listing = tool in ('list_directory','search_files')
+    root = validate_root(root)
+    listing = tool in ('list_directory','search_files','search_content')
     items = [] if listing and path in ('.','') else components(path)
-    if listing and ('/' in value or len(value)>128 or tool=='search_files' and not value):
+    if listing and (tool=='search_files' and '/' in value or len(value)>128 or tool!='list_directory' and not value):
         raise ValueError('Укажи маску имени, например *.txt.')
     with directory_root(root) as base, directory(base,items if listing else items[:-1]) as fd:
         name = items[-1] if items else '.'
         suffix = Path(name).suffix.lower()
         info = None
-        if tool in ('read_file','write_file','append_file','move_file','rename_file'):
+        if tool in ('read_file','write_file','append_file','move_file','rename_file','trash_file'):
             info = regular(fd,name)
         if not listing and tool!='create_directory':
-            if suffix not in (FORMATS if tool in ('read_file','move_file','rename_file') else TEXT):
+            if suffix not in (FORMATS if tool in ('read_file','move_file','rename_file','trash_file') else TEXT):
                 raise ValueError('Неподдерживаемый тип документа. Для записи выбери TXT, MD, CSV, LOG или JSON.')
         moving = tool in ('move_file','rename_file')
         if moving:
@@ -165,9 +195,26 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False):
             if not os.path.samestat(os.fstat(fd),os.fstat(check)):
                 raise ValueError('Папка изменилась. Повтори запрос.')
         if listing:
+            if tool=='search_content':
+                return browse(fd,'*',cancelled,value)
             return browse(fd,value if tool=='search_files' else '',cancelled)
+        if tool=='trash_file':
+            from PySide6.QtCore import QFile
+            if stamp(regular(fd,name))!=stamp(info):
+                raise ValueError('Файл изменился.')
+            ok = QFile.moveToTrash(str(root/path))
+            if not ok or os.path.lexists(root/path):
+                raise ValueError('Не удалось переместить файл в корзину. Прямое удаление запрещено.')
+            return 'В корзине · '+path
+        if expected is not None and snapshot(fd,name,info)!=expected:
+            raise ValueError('Документ изменился после чтения. Запись отменена.')
         if tool=='read_file':
             data = snapshot(fd,name,info)
+            if suffix in TEXT:
+                try:
+                    return data.decode('utf-8')
+                except UnicodeDecodeError:
+                    pass
             with tempfile.TemporaryDirectory() as tmp:
                 copy = Path(tmp)/('document'+suffix)
                 copy.write_bytes(data)
@@ -179,6 +226,8 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False):
                 return result.rstrip('\n') or '[Пусто]'
         if tool=='create_directory':
             os.mkdir(name,0o700,dir_fd=fd)
+            with directory(fd,[name]):
+                os.fsync(fd)
         elif moving:
             with directory(base,target[:-1]) as dest:
                 rename = ctypes.CDLL(None,use_errno=True).renameat2
@@ -187,6 +236,8 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False):
                 if rename(fd,os.fsencode(name),dest,os.fsencode(target[-1]),1):  # RENAME_NOREPLACE
                     err = ctypes.get_errno()
                     raise OSError(err,os.strerror(err))
+                if not os.path.samestat(info,regular(dest,target[-1])) or os.path.lexists(root/path):
+                    raise ValueError('Не удалось подтвердить перенос.')
             return f'{path} → {value}'
         else:
             data = value.encode()
@@ -194,7 +245,12 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False):
                 original = snapshot(fd,name,info)
                 original.decode('utf-8')
                 data = original+data
+            if len(data)>20*1024**2:
+                raise ValueError('Превышен размер файла.')
             publish(fd,name,data,info)
+            os.fsync(fd)
+            if snapshot(fd,name,regular(fd,name))!=data:
+                raise ValueError('Проверка записи не прошла. Проверь содержимое файла.')
         return f'{ACTIONS[tool]} · {path} · готово'
 
 
