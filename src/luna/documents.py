@@ -4,35 +4,50 @@ from .router import classify
 
 FORMATS = '.md .txt .log .json .csv .pdf .docx .xlsx'.split()
 
-def parts(path):
+def parts(path, cancelled=lambda:False, progress=lambda _:None):
     ext = path.suffix.lower()
-    if ext not in FORMATS or not path.is_file() or path.stat().st_size > 20*1024**2:
-        raise ValueError("Выберите поддерживаемый документ до 20 МБ.")
+    if ext not in FORMATS or not path.is_file() or path.stat().st_size > (100 if ext==".pdf" else 20)*1024**2:
+        raise ValueError("Допустимый размер PDF — 100 МиБ, остальных документов — 20 МиБ.")
     if ext in ('.docx','.xlsx'):
         with zipfile.ZipFile(path) as archive:
             if sum(i.file_size for i in archive.infolist()) > 80*1024**2:
                 raise ValueError("Слишком большой объём распакованных данных.")
     if ext == '.pdf':
-        from pypdf import PdfReader
-        for n,page in enumerate(PdfReader(path).pages,1):
-            yield f'стр. {n}',page.extract_text()
+        from .pdf_reader import pages
+        yield from pages(path,cancelled,progress)
     elif ext == '.docx':
         from docx import Document
-        doc = Document(path)
-        for i,p in enumerate(doc.paragraphs,1):
-            yield f'абз. {i}', p.text
-        for i,table in enumerate(doc.tables,1):
-            for j,row in enumerate(table.rows,1):
-                yield f'табл. {i}, ряд {j}', ' | '.join(c.text for c in row.cells)
+        from docx.text.paragraph import Paragraph
+        paragraph = table = 0
+        for item in Document(path).iter_inner_content():
+            if isinstance(item,Paragraph):
+                paragraph += 1
+                yield f'абз. {paragraph}', item.text
+            else:
+                table += 1
+                for j,row in enumerate(item.rows,1):
+                    yield f'табл. {table}, ряд {j}', ' | '.join(c.text for c in row.cells)
     elif ext == '.xlsx':
+        from contextlib import ExitStack, closing
         from openpyxl import load_workbook
-        book = load_workbook(path,read_only=True,data_only=True)
-        try:
-            for sheet in book:
-                for i,row in enumerate(sheet.values,1):
-                    yield f'{sheet.title}, ряд {i}', ' | '.join(str(c) if c is not None else '' for c in row)
-        finally:
-            book.close()
+        with ExitStack() as stack:
+            values, formulas = (stack.enter_context(closing(load_workbook(
+                path,read_only=True,data_only=flag))) for flag in (True,False))
+            for sheet in values:
+                progress('Лист · '+sheet.title[:24])
+                for i,(row,raw) in enumerate(zip(sheet.rows,formulas[sheet.title].rows),1):
+                    if cancelled():
+                        raise InterruptedError
+                    cells = []
+                    for cell,original in zip(row,raw):
+                        if cell.value is not None:
+                            cells.append(str(cell.value))
+                        elif original.data_type=='f':
+                            cells.append(f'[{original.coordinate}: формула без результата]')
+                        else:
+                            cells.append('')
+                    if any(cells):
+                        yield f'{sheet.title}, ряд {i}', ' | '.join(cells)
     else:
         raw = path.read_bytes()
         try:
@@ -46,16 +61,18 @@ def parts(path):
         for n,line in enumerate(text.splitlines(),1):
             yield f'строка {n}', line
 
-def read_chunks(path, cancelled=lambda:False):
+def read_chunks(path, cancelled=lambda:False, progress=lambda _:None):
     size = 0
     chunks = []
-    for label,text in parts(path):
+    for label,text in parts(path,cancelled,progress):
         if cancelled():
             raise InterruptedError()
         size += len(text)
-        if size > 2000000 or len(chunks)>50000:
+        if size > 8000000 or len(chunks)>50000:
             raise ValueError("Слишком большой документ. Выберите меньший фрагмент.")
-        for i in range(0,len(text),480):
+        for i in range(0,len(text),420):
+            if i and i+60>=len(text):
+                break
             block = text[i:i+480].strip()
             if block:
                 chunks.append((label,block))
@@ -64,20 +81,23 @@ def read_chunks(path, cancelled=lambda:False):
     return chunks
 
 
-def indexed(path, cache, cancelled):
+def indexed(path, cache, cancelled, progress):
     import sqlite3
     if not cache:
-        return read_chunks(path,cancelled)
+        return read_chunks(path,cancelled,progress)
     stat = path.stat()
-    stamp = f'{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:1'
+    stamp = f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:2'
     db = sqlite3.connect(cache)
     try:
         db.execute('CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,stamp TEXT, chunks TEXT)')
         row = db.execute('SELECT chunks FROM docs WHERE path=? AND stamp=?',(str(path),stamp)).fetchone()
         if row:
             return [tuple(pair) for pair in json.loads(row[0])]
-        chunks = read_chunks(path,cancelled)
-        if path.stat().st_mtime_ns != stat.st_mtime_ns:
+        chunks = read_chunks(path,cancelled,progress)
+        if cancelled():
+            raise InterruptedError
+        now = path.stat()
+        if now.st_ctime_ns != stat.st_ctime_ns or now.st_ino != stat.st_ino:
             raise ValueError('Документ изменился при чтении. Повторите запрос.')
         with db:
             db.execute('INSERT OR REPLACE INTO docs VALUES(?,?,?)',
@@ -87,20 +107,26 @@ def indexed(path, cache, cancelled):
         db.close()
 
 
-def ranked(path, question, cache=None, cancelled=lambda:False):
+def ranked(path, question, cache=None, cancelled=lambda:False, progress=lambda _:None):
     from .memory import terms
     path = Path(path).resolve(strict=True)
     if path.suffix.lower()==".txt":
         from .text_index import search
         return search(path,question,cache,cancelled)
     words = terms(question)
-    chunks = indexed(path,cache,cancelled)
+    chunks = indexed(path,cache,cancelled,progress)
     mode = classify(question)
     if mode=='summary':
         count = min(8,len(chunks))
         selected = [chunks[round(i*(len(chunks)-1)/max(1,count-1))] for i in range(count)]
     else:
-        selected = sorted(chunks,key=lambda x:-len(words & terms(x[1])))[:(4 if mode=='lookup' else 6)]
+        from heapq import nlargest
+        def score(pair):
+            if cancelled():
+                raise InterruptedError
+            label,text = pair
+            return 2*len(words & terms(text)) + len(words & terms(label))
+        selected = nlargest(4 if mode=='lookup' else 6,chunks,key=score)
     return selected,len(chunks)
 
 
@@ -119,7 +145,7 @@ def documents(paths, question, cache, cancelled, progress=lambda *_:None):
             raise InterruptedError
         progress(str(path),'Чтение…')
         try:
-            rows,total = ranked(path,question,cache,cancelled)
+            rows,total = ranked(path,question,cache,cancelled,lambda state:progress(str(path),state))
         except InterruptedError:
             raise
         except Exception as exc:
