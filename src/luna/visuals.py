@@ -82,3 +82,33 @@ def fade(widget):
     animation.setEasingCurve(QEasingCurve.OutCubic)
     animation.finished.connect(lambda:widget.setGraphicsEffect(None))
     animation.start()
+
+
+def constellation():
+    """Only the central illustration uses Quick. Keep the widget path for minimal builds."""
+    import os
+    from PySide6.QtCore import QUrl
+    if not os.getenv('LUNA_NO_QUICK'):
+        try:
+            from PySide6.QtQuickWidgets import QQuickWidget
+        except ImportError:
+            return Orbit(156)
+
+        class Sky(QQuickWidget):
+            def showEvent(self,event):
+                super().showEvent(event)
+                self.rootObject().setProperty('playing',True)
+
+            def hideEvent(self,event):
+                self.rootObject().setProperty('playing',False)
+                super().hideEvent(event)
+
+        sky=Sky()
+        sky.setFixedSize(520,184)
+        sky.setClearColor(Qt.transparent)
+        sky.setAttribute(Qt.WA_AlwaysStackOnTop)
+        sky.setSource(QUrl.fromLocalFile(str(ASSETS/'Orbit.qml')))
+        if sky.status()==QQuickWidget.Ready:
+            return sky
+        sky.deleteLater()
+    return Orbit(156)

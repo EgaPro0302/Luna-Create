@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtWidgets import *
 from PySide6.QtCore import QSize, Qt, QThread, Signal, QTimer, QStandardPaths, QSettings
 from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor, QTextCharFormat
-from .visuals import Orbit, Shortcut, fade
+from .visuals import Orbit, Shortcut, fade, constellation
 from .export import ExportJob
 from .library import Library
 from .projects import Board
@@ -183,7 +183,7 @@ class Window(QWidget):
         hero = QVBoxLayout(welcome)
         hero.setSpacing(8)
         hero.addStretch()
-        moon = Orbit(156)
+        moon = constellation()
         hero.addWidget(moon,0,Qt.AlignCenter)
         hero.addWidget(label('Чем займёмся?','hero'),0,Qt.AlignCenter)
         hero.addWidget(label('Диалоги, документы и память хранятся на этом компьютере.'),0,Qt.AlignCenter)
@@ -192,7 +192,7 @@ class Window(QWidget):
         choices.addStretch()
         choices.addWidget(Shortcut('Документы','Открыть библиотеку',self.browse))
         choices.addWidget(Shortcut('Заметки и задачи','К проектам',self.board))
-        choices.addWidget(Shortcut('Новый план','Наметить шаги',self.plan))
+        choices.addWidget(Shortcut('Поиск по проектам','Открыть  ·  Ctrl+K',self.find_all))
         choices.addStretch()
         hero.addStretch()
         self.stack.addWidget(welcome)

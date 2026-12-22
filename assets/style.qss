@@ -69,3 +69,11 @@ QFrame#composer {border:1px solid #6a5085;border-radius:22px;background:qlinearg
 QLabel#hero {font-weight:600;font-size:34px}
 QPushButton#only {padding:3px 8px;font-size:12px;color:#dcbbff}
 QPushButton#only:hover {background:#453352}
+QTabWidget::pane {border:1px solid #49385e;border-radius:10px;background:#1a1624}
+QTabBar::tab {padding:8px 17px;color:#a89bbd;background:transparent}
+QTabBar::tab:selected {color:#eddfff;border-bottom:2px solid #ae82ff}
+QDialog QTextBrowser {background:#201c2b;padding:15px;border:none;color:#eee9fc}
+QCheckBox::indicator {width:15px;height:15px;border:1px solid #79648f;border-radius:5px}
+QCheckBox::indicator:checked {background:#bd98ff;border:3px solid #493666;width:11px;height:11px}
+QPushButton#shortcut {border:1px solid #544064;background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #362749,stop:1 #221e31)}
+QPushButton#shortcut:hover {border-color:#b08ded;background:#392a51}
