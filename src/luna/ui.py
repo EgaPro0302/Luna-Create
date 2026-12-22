@@ -191,7 +191,7 @@ class Window(QWidget):
         self.view = Transcript()
         self.view.setStyleSheet(f"font-size:{self.settings.value('size',12)}pt")
         self.view.setOpenLinks(False)
-        self.view.anchorClicked.connect(lambda u: QDesktopServices.openUrl(u) if u.scheme() in ('https','http') else None)
+        self.view.anchorClicked.connect(self.link)
         self.view.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.stack.addWidget(self.view)
         self.stack.currentChanged.connect(lambda _:fade(self.stack))
@@ -391,7 +391,12 @@ class Window(QWidget):
         self.export_btn.setVisible(bool(self.history))
         self.copy.setVisible(any(r=='assistant' for r,_,_ in self.history))
         output = []
-        for role,text,source in self.history[-self.count:]:
+        self.links = {}
+        evidence = dict(self.db.execute("""SELECT message,meta FROM evidence JOIN messages ON messages.id=message
+            WHERE chat=? ORDER BY message DESC LIMIT ?""",(self.chat,self.count)))
+        ids = [r[0] for r in self.db.execute('SELECT id FROM messages WHERE chat=? ORDER BY id DESC LIMIT ?',
+               (self.chat,self.count))][::-1]
+        for mid,(role,text,source) in zip(ids,self.history[-self.count:]):
             user = role=='user'
             name = 'Ты' if user else 'Luna'
             color = '#beb7ce' if user else '#c099ff'
@@ -404,7 +409,16 @@ class Window(QWidget):
                 doc = QTextDocument()
                 doc.setMarkdown(text,QTextDocument.MarkdownNoHTML)
                 output.append(doc.toHtml().split('<body',1)[1].split('>',1)[1].split('</body>')[0])
-            if source:
+            if mid in evidence:
+                meta = json.loads(evidence[mid])
+                for i,label,body in meta['extracts']:
+                    path = meta['paths'][i]
+                    key = len(self.links)
+                    self.links[key] = (path,label,body,meta['files'])
+                    title = html.escape(Path(path).name+' · '+label)
+                    output.append(f'<p><a style="color:#ccaaff" href="source:{key}">{title}</a> '
+                                  f'<span style="color:#a49bb4">{html.escape(body[:95])}</span></p>')
+            elif source:
                 output.append('<p style="color:#B6AFC4;font-size:13px">'+html.escape(source).replace('\n','<br>')+'</p>')
             output.append('</td></tr></table><p style="font-size:4px"></p>')
         bar = self.view.verticalScrollBar()
@@ -422,6 +436,35 @@ class Window(QWidget):
             self.stream_cursor.insertText(self.partial)
         bar = self.view.verticalScrollBar()
         bar.setValue(bar.maximum() if follow else position)
+
+    def link(self,url):
+        if url.scheme() in ('https','http'):
+            QDesktopServices.openUrl(url)
+        if url.scheme()!='source' or not url.path().isdigit():
+            return
+        data = self.links.get(int(url.path()))
+        if not data:
+            return
+        path,label,body,files = data
+        from .provenance import revision
+        try:
+            current = revision([path])
+            matches = all(files.get(k)==v for k,v in current.items())
+        except OSError:
+            matches = False
+        if matches and Path(path).suffix.lower()=='.pdf':
+            from .viewer import Viewer
+            dialog = Viewer(self,path,int(label.split()[1]),body)
+            dialog.exec()
+            dialog.deleteLater()
+        else:
+            title = label if matches else label+' · оригинал изменён или недоступен'
+            box = QMessageBox(self)
+            box.setWindowTitle(title)
+            box.setTextFormat(Qt.PlainText)
+            box.setText(body)
+            box.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            box.exec()
 
     def export_chat(self):
         if self.export_job or self.job or not self.history:

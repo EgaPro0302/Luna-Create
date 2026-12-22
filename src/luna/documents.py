@@ -125,6 +125,11 @@ def ranked(path, question, cache=None, cancelled=lambda:False, progress=lambda _
     words = terms(question)
     chunks = indexed(path,cache,cancelled,progress)
     total = len(chunks)
+    missed = [label for label,body in chunks if body.startswith('[OCR не распознал страницу.')]
+    if missed:
+        chunks = [pair for pair in chunks if pair[0] not in set(missed)]
+        if not chunks:
+            raise ValueError('OCR не распознал текст. Проверь качество скана.')
     mode = classify(question)
     target = re.search(r'\b(стр(?:аниц[аеуы]?)?\.?|ряд[еу]?|строк[аеуы]?)\s*№?\s*(\d+)\b',question,re.I)
     if target:
@@ -147,8 +152,20 @@ def ranked(path, question, cache=None, cancelled=lambda:False, progress=lambda _
             label,text = pair
             return 2*len(words & terms(text)) + len(words & terms(label))
         selected = nlargest(4 if mode=='lookup' else 6,chunks,key=score)
-        if selected and score(selected[0]):
-            selected = [pair for pair in selected if score(pair)]
+        matches = [pair for pair in selected if score(pair)]
+        if cache and len(chunks)>1 and (len(chunks)<=256 or not matches) and not target and not any(c.isdigit() for c in question):
+            import sqlite3
+            from contextlib import closing
+            from .semantic import order,LIMIT
+            pool = chunks if len(chunks)<=LIMIT else matches+chunks[::(len(chunks)+LIMIT-1)//LIMIT][:LIMIT-len(matches)]
+            with closing(sqlite3.connect(cache)) as db:
+                ids = order(db,path,pool,question,cancelled,progress)
+            selected = list(dict.fromkeys(matches+[pool[i] for i in ids[:2 if matches else 4]]))
+        elif matches:
+            selected = matches
+    if missed:
+        label,text = selected[0]
+        selected[0] = (label+' · OCR без текста на '+', '.join(missed[:4])+f' (всего {len(missed)})',text)
     return selected,total
 
 

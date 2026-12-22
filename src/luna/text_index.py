@@ -179,6 +179,16 @@ def search(path,question,cache,stop,progress=lambda _:None):
                     take(seq+1)
             if overview and candidates and not OVERVIEW.search(question):
                 overview = False
+        if not overview and not codes and n>1 and cache and (n<=256 or not candidates):
+            from .semantic import order,LIMIT
+            if n<=LIMIT:
+                pool = list(db.execute(base+' ORDER BY seq',(key,)))
+            else:
+                pool = list(db.execute(base+' AND seq%?=0 ORDER BY seq LIMIT ?',(key,(n+LIMIT-1)//LIMIT,LIMIT)))
+                pool = list(candidates.values())+pool[:LIMIT-len(candidates)]
+            for idx in order(db,path,pool,question,stop,progress)[:1 if candidates else 3]:
+                row = pool[idx]
+                candidates.setdefault(row[0],row)
         if overview or not candidates:
             take(0)
             take(n-1)

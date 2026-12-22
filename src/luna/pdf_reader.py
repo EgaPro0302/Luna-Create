@@ -68,7 +68,7 @@ def pages(path, cancelled, progress):
                     text = recognize(path,i,cancelled)
                     label += ' (OCR)'
                     if not text.strip():
-                        progress(f'Нет текста · {i} / {count}')
+                        text = '[OCR не распознал страницу. Проверь оригинал.]'
                 yield label,text
     except (InterruptedError,ValueError):
         raise

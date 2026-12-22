@@ -50,3 +50,15 @@ class Reliability(unittest.TestCase):
             for _ in range(7):
                 db.execute("INSERT INTO messages VALUES(NULL,1,'user','MARKER','file.txt')")
         self.assertEqual(recall(self.path,2,'MARKER'),[])
+
+    def test_hybrid(self):
+        from luna.documents import ranked
+        cache = self.root/'docs.db'
+        for suffix in ('md','txt'):
+            path=self.root/('данные.'+suffix)
+            path.write_text('Ремонт склада.\n'*60+'Поезд прибывает на станцию в 05:14\n'+'Продажи товаров.\n'*70)
+            for _ in range(2):
+                result,n=ranked(path,'Во сколько человек окажется на вокзале?',cache)
+                self.assertIn('05:14',result[0][1])
+        with closing(sqlite3.connect(cache)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM vectors').fetchone()[0],2)

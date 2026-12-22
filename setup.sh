@@ -25,16 +25,18 @@ fetch() {
 }
 fetch offline/llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13583/llama-b13583-bin-ubuntu-x64.tar.gz
 fetch offline/qwen.gguf https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+fetch offline/model_optimized.onnx https://huggingface.co/Vuy/rubert-tiny2-onnx/resolve/b30bfc9ab0662a1996b61c89c97e04dd90904d9d/model_optimized.onnx
+fetch offline/vocab.txt https://huggingface.co/Vuy/rubert-tiny2-onnx/resolve/b30bfc9ab0662a1996b61c89c97e04dd90904d9d/vocab.txt
 python3 -m venv .venv
 stage=$(mktemp -d .install.XXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
-if ! tail -n +3 SHA256SUMS | sha256sum --quiet -c - 2>/dev/null; then
+if ! grep '  offline/wheels/' SHA256SUMS | sha256sum --quiet -c - 2>/dev/null; then
     .venv/bin/python -m pip download --only-binary=:all: -d "$stage" -r requirements.txt
     while read -r hash file; do
         wheel="$stage/${file##*/}"
         echo "$hash  $wheel" | sha256sum --quiet -c -
         mv "$wheel" "$file"
-    done < <(tail -n +3 SHA256SUMS)
+    done < <(grep '  offline/wheels/' SHA256SUMS)
 fi
 .venv/bin/python -m pip install --no-index --find-links=offline/wheels -r requirements.txt
 .venv/bin/python -m pip check

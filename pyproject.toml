@@ -2,4 +2,4 @@
 name = "luna-local"
 version = "0.1.4"
 requires-python = "==3.14.*"
-dependencies = ["PySide6-Essentials", "httpx", "pypdf", "python-docx", "openpyxl"]
+dependencies = ["PySide6-Essentials", "httpx", "pypdf", "python-docx", "openpyxl", "onnxruntime", "numpy"]

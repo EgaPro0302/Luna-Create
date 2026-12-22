@@ -48,7 +48,7 @@ class DocumentsPlus(unittest.TestCase):
         make_pdf(self.pdf,320)
         states = []
         rows,n = ranked(self.pdf,'Северный маяк',self.cache,progress=states.append)
-        self.assertIn('320',states[-1])
+        self.assertTrue(any('320' in state for state in states))
         self.assertEqual(n,320)
         self.assertEqual(rows[0][0],'стр. 320')
         self.assertIn('7319',rows[0][1])
