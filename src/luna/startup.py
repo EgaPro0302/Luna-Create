@@ -4,7 +4,7 @@ from random import Random
 from time import monotonic
 from PySide6.QtCore import Qt,QTimer,QPointF,QRectF,QEvent,QPoint
 from PySide6.QtGui import (QPainter,QPen,QColor,QRadialGradient,QLinearGradient,
-                           QFont,QPainterPath,QPolygonF,QPixmap)
+                           QFont,QPainterPath,QPixmap)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QWidget,QApplication,QGraphicsOpacityEffect
 from .router import ASSETS
@@ -178,7 +178,7 @@ class Intro(QWidget):
         self.host.input.setFocus()
         self.deleteLater()
 
-    def orbit(self,p,t,r):
+    def orbit(self,p,t,r,front):
         born=ease(.21,1.31,t)
         if not born:
             return
@@ -193,21 +193,42 @@ class Intro(QWidget):
             st,ct=sin(theta),cos(theta)
             length=2*pi*min(1,(t-.21)*.72)
             n=52+self.quality*24
-            pts=[]
+            # Draw only the segments on this side of the lunar disk.
+            line=QPainterPath()
+            trail=[]
+            previous=None
             for j in range(n+1):
                 a=h+length*j/n
                 d=radius/(1-.15*sin(a)*energy)
                 u,v=d*cos(a),d*sin(a)*k
-                pts.append(QPointF(u*ct-v*st,u*st+v*ct))
+                point=QPointF(u*ct-v*st,u*st+v*ct)
+                if not j:
+                    pos=point
+                    previous=point
+                    continue
+                if (sin(a-length/(2*n))>=0)==front:
+                    if previous is not None:
+                        line.moveTo(previous)
+                    if j<=n//6:
+                        trail.append((j,line.currentPosition(),point))
+                    line.lineTo(point)
+                    previous=None
+                else:
+                    previous=point
             p.setBrush(Qt.NoBrush)
-            p.setPen(QPen(QColor(190,166,255,92),1.5))
-            p.drawPolyline(QPolygonF(pts))
-            for j in range(n//6,0,-1):
+            if front:
+                p.setPen(QPen(QColor(91,45,157,66),max(3,r*.033)))
+                p.drawPath(line)
+            color=QColor(231,217,255,185-28*i) if front else QColor(191,159,255,100-19*i)
+            p.setPen(QPen(color,max(1.5,r*.013) if front else 1.5))
+            p.drawPath(line)
+            for j,start,end in trail:
                 color=QColor(col)
                 color.setAlphaF((1-j/(n//6))*(.36+.6*energy))
                 p.setPen(QPen(color,1.5+energy*1.6))
-                p.drawLine(pts[j],pts[j-1])
-            pos=pts[0]
+                p.drawLine(start,end)
+            if (sin(h)>=0)!=front:
+                continue
             s=(1+.3*sin(h))*(1+energy*.65)
             glow(p,pos.x(),pos.y(),52*s,52*s,col,.68)
             glow(p,pos.x(),pos.y(),18*s,18*s,'#ffffff',1)
@@ -309,7 +330,7 @@ class Intro(QWidget):
             p.setPen(Qt.NoPen)
             p.drawEllipse(QPointF(),39*flash,39*flash)
         motion=self.elapsed if not self.reduced else min(t,2.9)
-        self.orbit(p,motion,r)
+        self.orbit(p,motion,r,False)
         if .24<t<3.36 and not self.reduced:
             p.setPen(Qt.NoPen)
             for l,j,v,a in self.stars[:self.quality*98]:
@@ -326,6 +347,9 @@ class Intro(QWidget):
             p.restore()
         else:
             self.sphere(p,motion,r)
+        if not self.reduced and target==self.moon and t>6.15:
+            p.setOpacity(1)
+        self.orbit(p,motion,r,True)
         if 2.52<t<5.16:
             for title,start,size,dy in [('Luna',2.52,86,152),('ваш ИИ-помощник',2.7,35,214)]:
                 show=ease(start,start+.65,t)

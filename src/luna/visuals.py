@@ -171,27 +171,38 @@ class Starfield(Orbit):
             light.setColorAt(1,QColor(130,58,250,0))
             p.setBrush(light)
             p.drawEllipse(QPointF(),90,90)
-            p.save()
-            p.rotate(-14.15)
-            for i,rx in enumerate((132,172,214)):
-                ry=rx*.225
-                p.setPen(QPen(QColor(200,167,255,108-21*i),1))
-                p.setBrush(Qt.NoBrush)
-                p.drawEllipse(QPointF(),rx,ry)
-                a=(3.04,5.34,.66)[i]-t*(1.11,.88,.69)[i]
-                pos=QPointF(rx*cos(a),ry*sin(a))
-                p.setPen(Qt.NoPen)
-                star=QRadialGradient(pos,12)
-                star.setColorAt(0,QColor('#f6eeff'))
-                star.setColorAt(.32,QColor(184,151,255,105))
-                star.setColorAt(1,QColor(157,111,255,0))
-                p.setBrush(star)
-                p.drawEllipse(pos,12,12)
-                p.setBrush(QColor('#fffaff'))
-                p.drawEllipse(pos,2.4,2.4)
-            p.restore()
-            if not self.hide_disk:
-                self.logo.render(p,QRectF(-75.7,-75.7,151.4,151.4))
+            # Positive screen Y is the near half of each inclined orbit.
+            for front in (False,True):
+                if front:
+                    if self.hide_disk:
+                        break
+                    self.logo.render(p,QRectF(-75.7,-75.7,151.4,151.4))
+                p.save()
+                p.rotate(-14.15)
+                for i,rx in enumerate((132,172,214)):
+                    ry=rx*.225
+                    rect=QRectF(-rx,-ry,2*rx,2*ry)
+                    p.setBrush(Qt.NoBrush)
+                    if front:
+                        p.setPen(QPen(QColor(91,45,157,66),2.6))
+                        p.drawArc(rect,180*16,180*16)
+                    color=QColor(231,217,255,185-28*i) if front else QColor(191,159,255,100-19*i)
+                    p.setPen(QPen(color,1.2 if front else 1))
+                    p.drawArc(rect,180*16 if front else 0,180*16)
+                    a=(3.04,5.34,.66)[i]-t*(1.11,.88,.69)[i]
+                    if (sin(a)>=0)!=front:
+                        continue
+                    pos=QPointF(rx*cos(a),ry*sin(a))
+                    p.setPen(Qt.NoPen)
+                    star=QRadialGradient(pos,12)
+                    star.setColorAt(0,QColor('#f6eeff'))
+                    star.setColorAt(.32,QColor(184,151,255,105))
+                    star.setColorAt(1,QColor(157,111,255,0))
+                    p.setBrush(star)
+                    p.drawEllipse(pos,12,12)
+                    p.setBrush(QColor('#fffaff'))
+                    p.drawEllipse(pos,2.4,2.4)
+                p.restore()
 
 
 def constellation():
