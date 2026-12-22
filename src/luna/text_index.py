@@ -74,7 +74,7 @@ def stamp(path):
     return f'{s.st_dev}:{s.st_ino}:{s.st_size}:{s.st_mtime_ns}:{s.st_ctime_ns}:4'
 
 
-def ensure(db,path,stop):
+def ensure(db,path,stop,progress=lambda _:None):
     db.executescript("""
     CREATE TABLE IF NOT EXISTS books(id INTEGER PRIMARY KEY,path TEXT UNIQUE,stamp TEXT,n INTEGER);
     CREATE VIRTUAL TABLE IF NOT EXISTS passages USING fts5(
@@ -86,6 +86,7 @@ def ensure(db,path,stop):
         db.execute('BEGIN IMMEDIATE')
         row = db.execute('SELECT id,stamp,n FROM books WHERE path=?',(str(path),)).fetchone()
         if row and row[1]==version:
+            progress('Читаю индекс…')
             return row[0],row[2]
         if row:
             key = row[0]
@@ -98,6 +99,8 @@ def ensure(db,path,stop):
             db.execute('INSERT INTO passages VALUES(?,?,?,?,?,?,?)',
                        (key,n,first,last,int(bool(HEADING.match(body))),body,words))
             n += 1
+            if n%1000==0:
+                progress(f'Индекс · {last} строчек')
         if not n:
             raise ValueError('В файле нет читаемого текста.')
         if stamp(path)!=version:
@@ -125,9 +128,9 @@ def record_lines(row, codes):
     return [(f'строка {first+i}',line) for i,line in enumerate(lines) if codes & keys[i]]
 
 
-def search(path,question,cache,stop):
+def search(path,question,cache,stop,progress=lambda _:None):
     with closing(sqlite3.connect(cache or ':memory:',timeout=12)) as db:
-        key,n = ensure(db,path,stop)
+        key,n = ensure(db,path,stop,progress)
         db.set_progress_handler(lambda:int(stop()),2000)
         base = 'SELECT seq,first,last,body FROM passages WHERE book=?'
         candidates = {}

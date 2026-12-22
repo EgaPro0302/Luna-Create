@@ -102,3 +102,11 @@ class DocumentsPlus(unittest.TestCase):
         result = list(parts(path))
         self.assertEqual(len(result),2)
         self.assertEqual(result[-1],('Март, ряд 7',' | [B7: формула без результата]'))
+
+    def test_explicit_page(self):
+        make_pdf(self.pdf,23)
+        rows,n = ranked(self.pdf,'Что написано на странице 12?',self.cache)
+        self.assertEqual(n,23)
+        self.assertEqual([r[0] for r in rows],['стр. 12'])
+        with self.assertRaisesRegex(ValueError,'номеру'):
+            ranked(self.pdf,'стр. 25',self.cache)

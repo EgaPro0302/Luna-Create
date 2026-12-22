@@ -25,8 +25,14 @@ def parts(path, cancelled=lambda:False, progress=lambda _:None):
                 yield f'абз. {paragraph}', item.text
             else:
                 table += 1
+                heading = ''
                 for j,row in enumerate(item.rows,1):
-                    yield f'табл. {table}, ряд {j}', ' | '.join(c.text for c in row.cells)
+                    line = ' | '.join(c.text for c in row.cells)
+                    if j==1:
+                        heading = line
+                    elif len(heading)<=140 and heading.strip(' |'):
+                        line = 'Первая строка: '+heading+'\n'+line
+                    yield f'табл. {table}, ряд {j}', line
     elif ext == '.xlsx':
         from contextlib import ExitStack, closing
         from openpyxl import load_workbook
@@ -68,13 +74,15 @@ def read_chunks(path, cancelled=lambda:False, progress=lambda _:None):
         if cancelled():
             raise InterruptedError()
         size += len(text)
-        if size > 8000000 or len(chunks)>50000:
+        if size > 8000000:
             raise ValueError("Слишком большой документ. Выберите меньший фрагмент.")
         for i in range(0,len(text),420):
             if i and i+60>=len(text):
                 break
             block = text[i:i+480].strip()
             if block:
+                if len(chunks)>=50000:
+                    raise ValueError('В документе больше 50 000 фрагментов.')
                 chunks.append((label,block))
     if not chunks:
         raise ValueError("Нет читаемого текста. Для скана требуется OCR.")
@@ -86,12 +94,13 @@ def indexed(path, cache, cancelled, progress):
     if not cache:
         return read_chunks(path,cancelled,progress)
     stat = path.stat()
-    stamp = f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:2'
+    stamp = f'{stat.st_dev}:{stat.st_ino}:{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}:3'
     db = sqlite3.connect(cache)
     try:
         db.execute('CREATE TABLE IF NOT EXISTS docs(path TEXT PRIMARY KEY,stamp TEXT, chunks TEXT)')
         row = db.execute('SELECT chunks FROM docs WHERE path=? AND stamp=?',(str(path),stamp)).fetchone()
         if row:
+            progress("Читаю индекс…")
             return [tuple(pair) for pair in json.loads(row[0])]
         chunks = read_chunks(path,cancelled,progress)
         if cancelled():
@@ -112,10 +121,21 @@ def ranked(path, question, cache=None, cancelled=lambda:False, progress=lambda _
     path = Path(path).resolve(strict=True)
     if path.suffix.lower()==".txt":
         from .text_index import search
-        return search(path,question,cache,cancelled)
+        return search(path,question,cache,cancelled,progress)
     words = terms(question)
     chunks = indexed(path,cache,cancelled,progress)
+    total = len(chunks)
     mode = classify(question)
+    target = re.search(r'\b(стр(?:аниц[аеуы]?)?\.?|ряд[еу]?|строк[аеуы]?)\s*№?\s*(\d+)\b',question,re.I)
+    if target:
+        kind,number = target.groups()
+        unit = 'ряд' if kind.lower().startswith('ряд') else 'строка' if kind.lower().startswith('строк') else 'стр.'
+        exact = re.compile(r'(?<!\w)'+re.escape(unit)+' '+number+r'\b')
+        matches = [pair for pair in chunks if exact.search(pair[0])]
+        if matches:
+            chunks = matches
+        else:
+            raise ValueError('В документе нет читаемого текста по указанному номеру.')
     if mode=='summary':
         count = min(8,len(chunks))
         selected = [chunks[round(i*(len(chunks)-1)/max(1,count-1))] for i in range(count)]
@@ -127,7 +147,9 @@ def ranked(path, question, cache=None, cancelled=lambda:False, progress=lambda _
             label,text = pair
             return 2*len(words & terms(text)) + len(words & terms(label))
         selected = nlargest(4 if mode=='lookup' else 6,chunks,key=score)
-    return selected,len(chunks)
+        if selected and score(selected[0]):
+            selected = [pair for pair in selected if score(pair)]
+    return selected,total
 
 
 def extract(path,question):
