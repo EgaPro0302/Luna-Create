@@ -155,10 +155,15 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False):
                 value = '/'.join(target)
             if Path(value).suffix.lower()!=suffix:
                 raise ValueError('Сохрани исходное расширение документа.')
-        if not approve(ACTIONS[tool],str(root/path),value):
+        preview = str(root/value) if moving else value
+        if not approve(ACTIONS[tool],str(root/path),preview):
             raise ValueError('Доступ отклонён. Действие отменено.')
         if cancelled():
             raise InterruptedError
+        # The user may have renamed a parent while the permission dialog was open.
+        with directory_root(root) as current, directory(current,items if listing else items[:-1]) as check:
+            if not os.path.samestat(os.fstat(fd),os.fstat(check)):
+                raise ValueError('Папка изменилась. Повтори запрос.')
         if listing:
             return browse(fd,value if tool=='search_files' else '',cancelled)
         if tool=='read_file':

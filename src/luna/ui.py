@@ -166,7 +166,7 @@ class Window(QWidget):
         nav.addWidget(self.list,1)
         self.desktop = QStandardPaths.writableLocation(QStandardPaths.DesktopLocation)
         self.engine.tool_root = self.desktop
-        self.access = button('Инструменты',self.permissions,'nav')
+        self.access = button('☰    Инструменты',self.permissions,'nav')
         nav.addWidget(self.access)
         self.files = button('▤    Файлы',self.attach,'nav')
         nav.addWidget(self.files)
@@ -307,7 +307,7 @@ class Window(QWidget):
                 return
             self.engine.tool_root = path
             self.engine.last_files.clear()
-            self.access.setText('Инструменты' if path==self.desktop else
+            self.access.setText('☰    Инструменты' if path==self.desktop else
                                 'Папка · '+Path(path).name[:16] if path else 'Автовыбор · выкл.')
             dialog.accept()
 
@@ -328,6 +328,10 @@ class Window(QWidget):
             dialog.resize(540,280)
             layout = QVBoxLayout(dialog)
             layout.addWidget(label(request['action'],'heading'))
+            from .file_tools import ACTIONS
+            overwrite = request['action']==ACTIONS['write_file']
+            if overwrite:
+                layout.addWidget(label('Прежнее содержимое файла будет полностью заменено.'))
             detail = QPlainTextEdit(readOnly=True)
             detail.setPlainText(request['path']+'\n\n'+request['value'])
             layout.addWidget(detail)
@@ -337,7 +341,7 @@ class Window(QWidget):
             cancel = button('Отмена',dialog.reject)
             cancel.setDefault(True)
             buttons.addWidget(cancel)
-            allow = button('Разрешить',dialog.accept,'primary')
+            allow = button('Заменить' if overwrite else 'Разрешить',dialog.accept,'primary')
             allow.setAutoDefault(False)
             buttons.addWidget(allow)
             request['allowed'] = bool(dialog.exec())
@@ -922,6 +926,7 @@ class Window(QWidget):
         if args:
             self.cue('send')
         self.phase = 'Luna отвечает'
+        self.usage.clear()
         self.access.setEnabled(False)
         self.job = Job(self.engine,args)
         self.job.permission.connect(self.authorize)
@@ -960,6 +965,10 @@ class Window(QWidget):
             job.error = ''
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
         self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   Нет связи'))
+        if job.source and not self.engine.evidence and not stopped:
+            self.usage.setText('Выполнено')
+            self.usage.setToolTip(job.source)
+            self.meter.setValue(0)
         self.state.setToolTip(self.engine.model)
         if (job.error or stopped) and not self.intro and not self.effects['reduce']:
             fade(self.notice)

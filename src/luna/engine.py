@@ -65,7 +65,7 @@ class Engine:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
             '--offline', *extra, '--host', self.sock, '--no-webui', '-t','6','-c',str(self.requested),'-np','1','-a',self.model],
-            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         with self.client() as c:
             for _ in range(300):
                 if cancelled():
@@ -113,6 +113,8 @@ class Engine:
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         request = analyze(question,paths,history,mode)
+        if request.reset:
+            self.last_files.pop((self.folder,chat,self.tool_root),None)
         if mode=='Экран':
             from .vision import screen_answer
             return screen_answer(self,question,emit,progress,cancelled)
@@ -135,7 +137,6 @@ class Engine:
             self.stop()
             self.model = model
         extracts = []
-        history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
         if cancelled():
             raise InterruptedError()
         self.start(cancelled)
@@ -144,6 +145,7 @@ class Engine:
                 from .tools import perform
                 if source := perform(self,c,question,chat,emit,progress,cancelled):
                     return source
+            history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,self.output,extracts)
             if groups:
                 self.evidence = dict(files=files,paths=list(map(str,paths)),extracts=extracts)

@@ -70,3 +70,25 @@ class FileTools(unittest.TestCase):
         for response in ['{}','[]','{"tool":"shell","path":"a","value":""}','invalid']:
             with patch('luna.tools.complete',return_value=response), self.assertRaises(ValueError):
                 plan(None,'test','hi')
+
+    def test_change_during_confirmation(self):
+        self.call('create_directory','Projects')
+        self.call('create_file','Projects/test.txt','initial')
+
+        def replace_directory(*_):
+            (self.root/'Projects').rename(self.root/'old')
+            (self.root/'Projects').mkdir()
+            return True
+
+        self.approve.side_effect = replace_directory
+        with self.assertRaisesRegex(ValueError,'Папка изменилась'):
+            self.call('write_file','Projects/test.txt','edit')
+        self.assertEqual((self.root/'old/test.txt').read_text(),'initial')
+        self.assertFalse((self.root/'Projects/test.txt').exists())
+
+    def test_hardlink(self):
+        self.call('create_file','a.txt','unchanged')
+        (self.root/'b.txt').hardlink_to(self.root/'a.txt')
+        with self.assertRaises(ValueError):
+            self.call('write_file','b.txt','new')
+        self.assertEqual((self.root/'a.txt').read_text(),'unchanged')

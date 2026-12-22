@@ -54,7 +54,11 @@ with tempfile.TemporaryDirectory() as tmp:
             wait()
             print(window.history[-1],flush=True)
             assert path.read_text()==(expected or 'Hello, Egor')
-            assert expected or 'Hello, Egor' in window.history[-1][1]
+            answer = window.history[-1][1]
+            assert expected or 'Hello, Egor' in answer
+            if expected:
+                assert name in answer and 'не могу' not in answer
+                assert ('Файл создан' if expected=='Hello, Egor' else 'Содержимое заменено') in answer
         assert len(seen)==3
     finally:
         print(seen)
