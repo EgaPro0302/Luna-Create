@@ -10,6 +10,7 @@ from .visuals import Orbit, Shortcut, fade, constellation
 from .export import ExportJob
 from .library import Library
 from .projects import Board
+from .transcript import Transcript
 from .engine import Engine
 from .instance import Instance
 from .router import ASSETS
@@ -46,10 +47,6 @@ class Input(QPlainTextEdit):
             self.submit.emit()
         else:
             super().keyPressEvent(event)
-
-class Transcript(QTextBrowser):
-    def loadResource(self,*args):
-        return None
 
 class Job(QThread):
     piece = Signal(str)
@@ -425,7 +422,7 @@ class Window(QWidget):
         self.stack.setCurrentIndex(int(bool(self.history)))
         self.export_btn.setVisible(bool(self.history))
         self.copy.setVisible(any(r=='assistant' for r,_,_ in self.history))
-        output = []
+        messages = []
         self.links = {}
         self.actions = {}
         evidence = dict(self.db.execute("""SELECT message,meta FROM evidence JOIN messages ON messages.id=message
@@ -435,14 +432,13 @@ class Window(QWidget):
         for mid,(role,text,source) in zip(ids,self.history[-self.count:]):
             user = role=='user'
             name = 'Ты' if user else 'Luna'
-            color = '#beb7ce' if user else '#c099ff'
-            bg = '#302440' if user else '#211f2a'
-            output.append(f'<table width="100%" bgcolor="{bg}" cellspacing="0" cellpadding="13"><tr><td>'
-                          f'<span style="color:{color};font-weight:bold">{name}</span>')
+            color = '#c9bedf' if user else '#e2c6ff'
+            output = [f'<span style="color:{color};font-weight:600">{name}</span>']
             if user:
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
             else:
                 doc = QTextDocument()
+                doc.setDefaultFont(self.view.font())
                 doc.setMarkdown(text,QTextDocument.MarkdownNoHTML)
                 output.append(doc.toHtml().split('<body',1)[1].split('>',1)[1].split('</body>')[0])
             if user:
@@ -466,20 +462,18 @@ class Window(QWidget):
                                   f'<span style="color:#a49bb4">{html.escape(body[:95])}</span></p>')
             elif source:
                 output.append('<p style="color:#B6AFC4;font-size:13px">'+html.escape(source).replace('\n','<br>')+'</p>')
-            output.append('</td></tr></table><p style="font-size:4px"></p>')
+            longest = max((self.view.fontMetrics().horizontalAdvance(line[:180]) for line in text.splitlines()),default=0)
+            ideal = 10000 if source or not user and ('|' in text or '```' in text) else max(255 if user else 160,longest+75)
+            messages.append((user,''.join(output),ideal))
         bar = self.view.verticalScrollBar()
         follow = bar.maximum()-bar.value()<30 or not self.partial
         position = bar.value()
-        self.view.setHtml(''.join(output))
         if self.partial:
-            self.stream_key = key
+            messages.append((False,'<b style="color:#e2c6ff">Luna</b><!--stream-->',10000))
+        self.stream_cursor = self.view.render(messages,self.partial)
+        if self.partial:
+            self.stream_key = (self.chat,len(self.history),self.count,self.view.font().pointSize())
             self.rendered = self.partial
-            self.stream_cursor = QTextCursor(self.view.document())
-            self.stream_cursor.movePosition(QTextCursor.End)
-            self.stream_cursor.insertHtml('<p style="color:#c099ff"><b>Luna</b></p>')
-            self.stream_cursor.insertBlock()
-            self.stream_cursor.setCharFormat(QTextCharFormat())
-            self.stream_cursor.insertText(self.partial)
         bar = self.view.verticalScrollBar()
         bar.setValue(bar.maximum() if follow else position)
 
