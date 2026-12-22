@@ -39,3 +39,17 @@ QListWidget#tray::item {padding:0; margin:0}
 QListWidget#tray QWidget {background:transparent}
 QPushButton#remove {padding:1px 9px; font-size:19px; color:#d5b9ff}
 QPushButton#remove:hover {color:#ff93a6}
+QFrame#workspace {background:qradialgradient(cx:.53,cy:.32,radius:.73,fx:.53,fy:.32,stop:0 #261d39,stop:.63 #14121d,stop:1 #100f16)}
+QStackedWidget, QStackedWidget > QWidget {background:transparent}
+QFrame#sidebar {background:#191720;border-right:1px solid #302c3c}
+QFrame#sidebar QListWidget {background:transparent}
+QFrame#composer {background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #282335,stop:1 #201d29);border:1px solid #514363;border-radius:20px}
+QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #935bef,stop:1 #6431be);border:1px solid #a173eb;border-radius:11px}
+QPushButton#primary:hover {background:#9051ee}
+QPushButton:pressed, QPushButton#primary:pressed {background:#4d2789}
+QPushButton#shortcut {background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #302941,stop:1 #201c2b);border-radius:15px;border:1px solid #453955;padding:0}
+QPushButton#shortcut:hover {border-color:#b689fc;background:#362949}
+QLabel#actionTitle {font-weight:600;color:#efe3ff}
+QLabel#hero {font-size:33px;font-weight:700}
+QLineEdit:focus,QPlainTextEdit:focus {border-color:#9567d6}
+QToolTip {color:#f6eeff;background:#31263f;border:1px solid #674b87;padding:5px}

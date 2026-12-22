@@ -3,7 +3,9 @@ from pathlib import Path
 from PySide6.QtWidgets import *
 from PySide6.QtCore import QSize, Qt, QThread, Signal, QTimer, QStandardPaths, QSettings
 from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor, QTextCharFormat
-from PySide6.QtSvgWidgets import QSvgWidget
+from .visuals import Orbit, Shortcut, fade
+from .export import ExportJob
+from .library import Library
 from .engine import Engine
 from .instance import Instance
 from .router import ASSETS
@@ -100,8 +102,7 @@ class Window(QWidget):
         nav.setContentsMargins(16,26,16,20)
         nav.setSpacing(10)
         brand = row(nav)
-        logo = QSvgWidget(ICON)
-        logo.setFixedSize(44,44)
+        logo = Orbit(52)
         brand.addWidget(logo)
         titles = QVBoxLayout()
         titles.setSpacing(0)
@@ -130,11 +131,14 @@ class Window(QWidget):
         nav.addWidget(self.list,1)
         self.files = button('▤    Файлы',self.attach,'nav')
         nav.addWidget(self.files)
+        self.library = button('▥    Библиотека',self.browse,'nav')
+        nav.addWidget(self.library)
         nav.addWidget(button('◇    Память',self.memory,'nav'))
         nav.addWidget(button('◉    Модель',self.model,'nav'))
         nav.addWidget(button('⚙    Настройки',self.options,'nav'))
-        main = QVBoxLayout()
-        root.addLayout(main,1)
+        workspace = QFrame(objectName='workspace')
+        main = QVBoxLayout(workspace)
+        root.addWidget(workspace,1)
         main.setContentsMargins(26,24,32,14)
         header = row(main)
         self.title = label('Новый диалог','heading')
@@ -147,6 +151,10 @@ class Window(QWidget):
         self.usage.setMinimumWidth(144)
         self.usage.setToolTip('Доля контекста, занятая последним запросом')
         header.addWidget(self.usage)
+        self.export_job = None
+        self.export_btn = button('Экспорт',self.export_chat)
+        self.export_btn.setToolTip('Сохранить весь диалог в Markdown или PDF')
+        header.addWidget(self.export_btn)
         self.meter = QProgressBar()
         self.meter.setFixedHeight(4)
         self.meter.setTextVisible(False)
@@ -158,16 +166,15 @@ class Window(QWidget):
         hero = QVBoxLayout(welcome)
         hero.setSpacing(12)
         hero.addStretch()
-        moon = QSvgWidget(ICON)
-        moon.setFixedSize(88,88)
+        moon = Orbit(144)
         hero.addWidget(moon,0,Qt.AlignCenter)
-        hero.addWidget(label('Чем помочь?','hero'),0,Qt.AlignCenter)
+        hero.addWidget(label('С чего начнём?','hero'),0,Qt.AlignCenter)
         hero.addWidget(label('Диалоги и документы остаются на этом компьютере.'),0,Qt.AlignCenter)
         hero.addSpacing(12)
         choices = row(hero)
         choices.addStretch()
-        choices.addWidget(button('Разобрать документ',self.analyze))
-        choices.addWidget(button('Составить план',self.plan))
+        choices.addWidget(Shortcut('Разобрать документ','Текст, сканы и таблицы',self.analyze))
+        choices.addWidget(Shortcut('Составить план','От цели к шагам',self.plan))
         choices.addStretch()
         hero.addStretch()
         self.stack.addWidget(welcome)
@@ -180,6 +187,7 @@ class Window(QWidget):
         self.view.anchorClicked.connect(lambda u: QDesktopServices.openUrl(u) if u.scheme() in ('https','http') else None)
         self.view.setWordWrapMode(QTextOption.WrapAtWordBoundaryOrAnywhere)
         self.stack.addWidget(self.view)
+        self.stack.currentChanged.connect(lambda _:fade(self.stack))
         self.notice = label('')
         self.notice.setWordWrap(True)
         self.notice.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -197,7 +205,7 @@ class Window(QWidget):
         compose.addWidget(self.tray)
         self.states = {}
         self.input = Input(objectName='input')
-        self.input.setPlaceholderText('Напишите Луне или перетащите документ…')
+        self.input.setPlaceholderText('Спроси Luna или перетащи документ…')
         self.setAcceptDrops(True)
         for target in (self.input,self.tray,self.view):
             target.setAcceptDrops(False)
@@ -373,11 +381,12 @@ class Window(QWidget):
         self.stream_key = None
         self.older.setVisible(len(self.history)>self.count)
         self.stack.setCurrentIndex(int(bool(self.history)))
+        self.export_btn.setVisible(bool(self.history))
         self.copy.setVisible(any(r=='assistant' for r,_,_ in self.history))
         output = []
         for role,text,source in self.history[-self.count:]:
             user = role=='user'
-            name = 'Вы' if user else 'Luna'
+            name = 'Ты' if user else 'Luna'
             color = '#beb7ce' if user else '#c099ff'
             bg = '#302440' if user else '#211f2a'
             output.append(f'<table width="100%" bgcolor="{bg}" cellspacing="0" cellpadding="13"><tr><td>'
@@ -406,6 +415,33 @@ class Window(QWidget):
             self.stream_cursor.insertText(self.partial)
         bar = self.view.verticalScrollBar()
         bar.setValue(bar.maximum() if follow else position)
+
+    def export_chat(self):
+        if self.export_job or self.job or not self.history:
+            return
+        path,kind = QFileDialog.getSaveFileName(self,'Экспорт диалога','Luna',
+            'Markdown (*.md);;PDF (*.pdf)',options=QFileDialog.DontConfirmOverwrite)
+        if not path:
+            return
+        ext = '.pdf' if 'pdf' in kind.lower() else '.md'
+        if not path.lower().endswith(ext):
+            path += ext
+        if Path(path).exists() and QMessageBox.question(self,'Экспорт',
+                f'Заменить файл {path}?',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
+            return
+        self.export_btn.setEnabled(False)
+        self.export_job = ExportJob(self,path,self.title.toolTip(),self.history)
+        self.export_job.finished.connect(self.export_done)
+        self.export_job.start()
+
+    def export_done(self):
+        job,self.export_job = self.export_job,None
+        self.export_btn.setEnabled(not self.job)
+        self.notice.setStyleSheet('color:#f5a6b6' if job.error else 'color:#65C99A')
+        self.notice.setText(job.error or 'Диалог сохранён · '+Path(job.args[0]).name)
+        job.deleteLater()
+        if self.closing:
+            self.close()
 
     def copy_last(self):
         for role,text,_ in reversed(self.history):
@@ -485,6 +521,13 @@ class Window(QWidget):
         self.input.setPlainText('Помоги составить план на неделю. Сначала уточни мои цели.')
         self.input.setFocus()
 
+    def browse(self):
+        dialog = Library(self)
+        if dialog.exec() and dialog.selected:
+            self.set_files(self.paths()+[dialog.selected])
+            self.input.setFocus()
+        dialog.deleteLater()
+
     def memory(self):
         dialog = Memory(self)
         dialog.exec()
@@ -561,6 +604,7 @@ class Window(QWidget):
 
     def start(self,args):
         self.notice.clear()
+        self.export_btn.setEnabled(False)
         self.job = Job(self.engine,args)
         self.job.piece.connect(self.chunk)
         self.job.usage.connect(self.set_usage)
@@ -573,7 +617,7 @@ class Window(QWidget):
         if args is not None:
             self.go.setText('Остановить')
             self.state.setText('◌   Luna отвечает…')
-            for w in (self.list,self.new,self.files,self.add,self.tray,self.chip):
+            for w in (self.list,self.new,self.files,self.library,self.add,self.tray,self.chip):
                 w.setEnabled(False)
         self.job.start()
 
@@ -584,6 +628,7 @@ class Window(QWidget):
 
     def done(self):
         job,self.job = self.job,None
+        self.export_btn.setEnabled(not self.export_job)
         self.pulse.stop()
         self.draw_timer.stop()
         self.set_usage(getattr(self,'used',0))
@@ -614,7 +659,7 @@ class Window(QWidget):
                         self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
                 self.show_files()
         self.go.setText('Отправить  ↑')
-        for w in (self.list,self.new,self.files,self.add,self.tray,self.chip,self.go):
+        for w in (self.list,self.new,self.files,self.library,self.add,self.tray,self.chip,self.go):
             w.setEnabled(True)
         self.input.setFocus()
         job.deleteLater()
@@ -622,6 +667,11 @@ class Window(QWidget):
             self.close()
 
     def closeEvent(self,event):
+        if self.export_job and not self.job:
+            self.closing = True
+            self.hide()
+            event.ignore()
+            return
         if self.job:
             self.closing = True
             self.job.cancelled = True
