@@ -9,6 +9,7 @@ from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, Q
 from .visuals import Orbit, Shortcut, fade
 from .export import ExportJob
 from .library import Library
+from .projects import Board
 from .engine import Engine
 from .instance import Instance
 from .router import ASSETS
@@ -80,8 +81,12 @@ class Window(QWidget):
         self.setWindowIcon(QIcon(ICON))
         self.resize(1180,780)
         self.setMinimumSize(900,620)
-        self.db = database(folder)
+        self.root = folder
         self.settings = QSettings(str(folder/'window.ini'),QSettings.IniFormat)
+        from .projects import projects
+        saved = self.settings.value('project','')
+        folder = next((p for p,_,_ in projects(self.root) if p.name==saved),folder)
+        self.db = database(folder)
         if geo:=self.settings.value('geometry'):
             self.restoreGeometry(geo)
         self.folder = folder
@@ -107,7 +112,7 @@ class Window(QWidget):
         root.addWidget(side)
         nav = QVBoxLayout(side)
         nav.setContentsMargins(16,26,16,20)
-        nav.setSpacing(10)
+        nav.setSpacing(6)
         brand = row(nav)
         logo = Orbit(52)
         brand.addWidget(logo)
@@ -116,10 +121,12 @@ class Window(QWidget):
         brand.addLayout(titles,1)
         titles.addWidget(label('Luna','brand'))
         titles.addWidget(label('Локальный ассистент'))
-        nav.addSpacing(15)
+        self.project = button('',self.board,'project')
+        self.refresh_project()
+        nav.addWidget(self.project)
         self.new = button('＋   Новый диалог',self.create,'primary')
         nav.addWidget(self.new)
-        nav.addSpacing(16)
+        nav.addSpacing(3)
         nav.addWidget(label('   ДИАЛОГИ','tag'))
         self.find = QLineEdit(placeholderText='Найти в диалогах…')
         self.find.setClearButtonEnabled(True)
@@ -233,7 +240,7 @@ class Window(QWidget):
         foot.addStretch()
         self.copy = button('Копировать ответ',self.copy_last,'nav')
         foot.addWidget(self.copy)
-        last = self.settings.value('chat',0,type=int)
+        last = self.settings.value('chat/'+folder.name,self.settings.value('chat',0,type=int) if folder==self.root else 0,type=int)
         self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
         self.input.setFocus()
         self.start(None)
@@ -291,12 +298,14 @@ class Window(QWidget):
     def reload(self,active=None):
         self.list.blockSignals(True)
         self.list.clear()
-        for key,title,date in self.db.execute('SELECT * FROM chats ORDER BY updated DESC,id DESC'):
+        for key,title,date in self.db.execute('SELECT * FROM chats ORDER BY id IN (SELECT chat FROM pins) DESC,updated DESC,id DESC'):
             item = QListWidgetItem(self.list.fontMetrics().elidedText(title,Qt.ElideRight,196))
             item.setData(Qt.UserRole,key)
             item.setData(Qt.UserRole+1,title)
             item.setToolTip(title+' · '+date)
             self.list.addItem(item)
+            if self.db.execute('SELECT 1 FROM pins WHERE chat=?',(key,)).fetchone():
+                item.setText('◆ '+item.text())
             item.setText(item.text()+"\n"+date[:16])
             if key==active:
                 self.list.setCurrentItem(item)
@@ -351,10 +360,16 @@ class Window(QWidget):
             return
         self.list.setCurrentItem(item)
         menu = QMenu(self)
+        pinned = self.db.execute('SELECT 1 FROM pins WHERE chat=?',(self.chat,)).fetchone()
+        pin = menu.addAction('Открепить' if pinned else 'Закрепить')
         rename = menu.addAction('Переименовать')
         delete = menu.addAction('Удалить диалог')
         action = menu.exec(self.list.mapToGlobal(point))
-        if action==rename:
+        if action==pin:
+            with self.db:
+                self.db.execute('DELETE FROM pins WHERE chat=?' if pinned else 'INSERT INTO pins VALUES(?)',(self.chat,))
+            self.reload(self.chat)
+        elif action==rename:
             title,ok = QInputDialog.getText(self,'Диалог','Название',text=item.data(Qt.UserRole+1))
             if ok and title.strip():
                 with self.db:
@@ -392,6 +407,7 @@ class Window(QWidget):
         self.copy.setVisible(any(r=='assistant' for r,_,_ in self.history))
         output = []
         self.links = {}
+        self.actions = {}
         evidence = dict(self.db.execute("""SELECT message,meta FROM evidence JOIN messages ON messages.id=message
             WHERE chat=? ORDER BY message DESC LIMIT ?""",(self.chat,self.count)))
         ids = [r[0] for r in self.db.execute('SELECT id FROM messages WHERE chat=? ORDER BY id DESC LIMIT ?',
@@ -409,6 +425,16 @@ class Window(QWidget):
                 doc = QTextDocument()
                 doc.setMarkdown(text,QTextDocument.MarkdownNoHTML)
                 output.append(doc.toHtml().split('<body',1)[1].split('>',1)[1].split('</body>')[0])
+            if user:
+                self.actions[mid] = text
+                output.append(f'<p><a style="color:#bb9ade" href="edit:{mid}">Изменить</a> · '
+                              f'<a style="color:#bb9ade" href="retry:{mid}">Повторить</a></p>')
+            else:
+                import re
+                for block in re.findall(r"```[^\n]*\n(.*?)```",text,re.S):
+                    key = len(self.links)
+                    self.links[key] = block
+                    output.append(f'<p><a style="color:#bb9ade" href="snippet:{key}">Копировать код</a></p>')
             if mid in evidence:
                 meta = json.loads(evidence[mid])
                 for i,label,body in meta['extracts']:
@@ -440,10 +466,20 @@ class Window(QWidget):
     def link(self,url):
         if url.scheme() in ('https','http'):
             QDesktopServices.openUrl(url)
+        if url.scheme() in ('edit','retry') and url.path().isdigit() and not self.job:
+            key = int(url.path())
+            if key in self.actions:
+                self.branch(key,url.scheme()=='retry')
+            return
+        if url.scheme()=='snippet' and url.path().isdigit():
+            block = self.links.get(int(url.path()))
+            if isinstance(block,str):
+                QApplication.clipboard().setText(block)
+            return
         if url.scheme()!='source' or not url.path().isdigit():
             return
         data = self.links.get(int(url.path()))
-        if not data:
+        if not isinstance(data,tuple):
             return
         path,label,body,files = data
         from .provenance import revision
@@ -465,6 +501,27 @@ class Window(QWidget):
             box.setText(body)
             box.setTextInteractionFlags(Qt.TextSelectableByMouse)
             box.exec()
+
+    def branch(self,key,retry):
+        question = self.actions[key]
+        if not retry:
+            question,ok = QInputDialog.getMultiLineText(self,'Новая ветка','Изменить запрос. Исходный диалог сохранится.',question)
+            if not ok or not question.strip():
+                return
+        old = self.chat
+        with self.db:
+            new = self.db.execute("INSERT INTO chats VALUES(NULL,?,datetime('now','localtime'))",
+                ('Ветка · '+question[:38],)).lastrowid
+            for role,body,src,meta in self.db.execute("""SELECT role,body,source,meta FROM messages
+                    LEFT JOIN evidence ON message=id WHERE chat=? AND id<? ORDER BY id""",(old,key)).fetchall():
+                mid = self.db.execute('INSERT INTO messages VALUES(NULL,?,?,?,?)',(new,role,body,src)).lastrowid
+                if meta:
+                    self.db.execute('INSERT INTO evidence VALUES(?,?)',(mid,meta))
+            self.db.execute('INSERT INTO attachments SELECT ?,path FROM attachments WHERE chat=?',(new,old))
+        self.find.clear()
+        self.reload(new)
+        self.input.setPlainText(question)
+        self.send()
 
     def export_chat(self):
         if self.export_job or self.job or not self.history:
@@ -518,6 +575,7 @@ class Window(QWidget):
         self.states = {}
         with self.db:
             self.db.execute('DELETE FROM attachments WHERE chat=?',(self.chat,))
+            self.db.executemany("INSERT OR IGNORE INTO catalog(path,collection,category) VALUES(?,'','')",[(p,) for p in self.path])
             self.db.executemany('INSERT INTO attachments VALUES(?,?)',[(self.chat,p) for p in self.path])
         self.chip.hide()
         self.show_files()
@@ -570,6 +628,19 @@ class Window(QWidget):
     def plan(self):
         self.input.setPlainText('Помоги составить план на неделю. Сначала уточни мои цели.')
         self.input.setFocus()
+
+    def refresh_project(self):
+        from .projects import projects
+        for path,name,desc in projects(self.root):
+            if path==self.folder:
+                self.project.setText('◈   '+name[:18]+'   ⌄')
+                self.project.setToolTip('Проекты, заметки и задачи · '+desc)
+
+    def board(self):
+        if not self.job and not self.export_job:
+            dialog = Board(self)
+            dialog.exec()
+            dialog.deleteLater()
 
     def browse(self):
         dialog = Library(self)
@@ -640,7 +711,7 @@ class Window(QWidget):
             self.notice.setText(f'Память · {category} · сохранено')
             self.notice.setStyleSheet('color:#65C99A')
             return
-        scope = (self.chat,self.settings.value('previous',True,type=bool))
+        scope = (self.chat,self.settings.value('previous',True,type=bool) and not self.title.toolTip().startswith('Ветка · '))
         args = (history_for(self.db,self.chat),q,self.paths(),scope)
         source = ', '.join(Path(p).name for p in self.paths())
         with self.db:
@@ -656,6 +727,7 @@ class Window(QWidget):
 
     def start(self,args):
         self.notice.clear()
+        self.project.setEnabled(False)
         self.export_btn.setEnabled(False)
         self.job = Job(self.engine,args)
         self.job.piece.connect(self.chunk)
@@ -669,7 +741,7 @@ class Window(QWidget):
         if args is not None:
             self.go.setText('Остановить')
             self.state.setText('◌   Luna отвечает…')
-            for w in (self.list,self.new,self.files,self.library,self.add,self.tray,self.chip):
+            for w in (self.project,self.list,self.new,self.files,self.library,self.add,self.tray,self.chip):
                 w.setEnabled(False)
         self.job.start()
 
@@ -716,7 +788,7 @@ class Window(QWidget):
                         self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
                 self.show_files()
         self.go.setText('Отправить  ↑')
-        for w in (self.list,self.new,self.files,self.library,self.add,self.tray,self.chip,self.go):
+        for w in (self.project,self.list,self.new,self.files,self.library,self.add,self.tray,self.chip,self.go):
             w.setEnabled(True)
         self.input.setFocus()
         job.deleteLater()
@@ -740,7 +812,9 @@ class Window(QWidget):
             return
         self.save_draft()
         self.draw_timer.stop()
-        self.settings.setValue('chat',self.chat)
+        self.settings.setValue('chat/'+self.folder.name,self.chat)
+        if self.folder==self.root:
+            self.settings.setValue('chat',self.chat)
         self.settings.setValue('geometry',self.saveGeometry())
         self.engine.close()
         self.settings.sync()
