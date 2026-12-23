@@ -221,7 +221,9 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         engine.last_files[key] = path
         engine.receipts[key] = engine.receipt
         engine.selections.pop(key,None)
-        emit('Сохранено и проверено · '+path)
+        label = {'create_file':'Файл создан','append_file':'Текст добавлен',
+                 'write_file':'Содержимое заменено'}[tool]
+        emit(label+' · '+path)
         return 'Локальные файлы'
     if read:
         call = dict(tool='read_file',path=read[1],value='')

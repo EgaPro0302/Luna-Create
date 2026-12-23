@@ -216,7 +216,7 @@ class Engine:
                         outcome = ('Открытие отменено.' if cancelled()
                                    else open_document(self,self.receipt))
                     except (ValueError,OSError):
-                        outcome = 'Открытие не подтверждено. Проверь доступ и приложение.'
+                        outcome = 'Сохранено и проверено. Открытие не подтверждено. Проверь доступ и приложение.'
                     emit('\n'+outcome)
                 else:
                     emit('\nНет подтверждённой записи для открытия.')
