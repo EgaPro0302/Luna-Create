@@ -148,17 +148,19 @@ def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=Fals
             access.record(ACTIONS[tool],path,status)
 
 
-def correct(engine,client,path,progress,cancelled):
+def correct(engine,client,path,progress,cancelled,revision=None):
     from difflib import SequenceMatcher
     if not path or not path.lower().endswith(('.txt','.md')):
         raise ValueError('Уточни имя документа TXT или MD.')
     if '/' not in path:
         matches = run_file(engine,'search_files','.',path,cancelled,progress).splitlines()
+        if (len(matches)>1 and all(Path(m).name.casefold()==path.casefold() for m in matches)):
+            return matches
         if len(matches)!=1 or matches[0].split('/')[-1].casefold()!=path.casefold():
             raise ValueError('Нет однозначного совпадения. Укажи путь к документу.')
         path = matches[0]
     observed = []
-    original = run_file(engine,'read_file',path,'',cancelled,progress,observed=observed.append)
+    original = run_file(engine,'read_file',path,'',cancelled,progress,observed=observed.append,revision=revision)
     if not original.strip() or len(original)>1800:
         raise ValueError('Для исправления нужен непустой документ до 1800 символов.')
     progress('', 'Проверка текста')
@@ -172,13 +174,25 @@ def correct(engine,client,path,progress,cancelled):
     if (SequenceMatcher(None,original,edited,autojunk=False).ratio()<.65 or
             re.findall(r'\d+',original)!=re.findall(r'\d+',edited)):
         raise ValueError('Предложенная правка сильно меняет документ или числа. Запись отменена.')
-    run_file(engine,'write_file',path,edited,cancelled,progress,original.encode(),revision=observed[0].revision)
+    # Only small spelling changes can use a standing grant. Larger changes
+    # and changes to possible proper names require the user's own review.
+    words = re.findall(r'\w+',original)
+    proposed = re.findall(r'\w+',edited)
+    review = len(words)!=len(proposed) or any(
+        a!=b and ((i and a.istitle() and not re.search(
+            r'[.!?]\s+'+re.escape(a)+r'\b',original)) or
+            SequenceMatcher(None,a.casefold(),b.casefold()).ratio()<.75)
+        for i,(a,b) in enumerate(zip(words,proposed)))
+    run_file(engine,'write_file',path,edited,cancelled,progress,original.encode(),
+             revision=observed[0].revision,review=review)
     return path
 
 
 def needs_planner(question):
     """Keep ambiguous requests on the existing path. Never infer an action here."""
     q = question.strip().casefold()
+    if re.fullmatch(r'как (?:мне )?открыть (?:файл|документ)[?.!]*',q):
+        return False
     if re.search(r'файл|папк|запиш|сохран|документ|экран|окн[оае]|рабоч[еи]|монитор|вложени|создай|удали|откро|компьютер|сейчас делаю|прочитай|переименуй|добавь|\.[a-z]{2,5}\b|\n',q):
         return True
     if re.search(r"\bодним словом\b",q):
@@ -270,7 +284,21 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             if not named:
                 path = 'notes.txt'
         if tool=='proofread':
-            path = correct(engine,client,path,progress,cancelled)
+            from .file_tools import Receipt
+            prior = engine.receipts.get(key)
+            if not named and (not prior or prior.path!=path):
+                raise ValueError('Укажи проверенный документ для исправления.')
+            revision = prior.revision if prior and prior.path==path else None
+            path = correct(engine,client,path,progress,cancelled,revision)
+            if isinstance(path,list):
+                root = Path(engine.tool_root)
+                if not engine.access or not engine.access.allows(root,'list_directory'):
+                    raise ValueError('Несколько совпадений. Укажи подпапку.')
+                engine.last_files.pop(key,None)
+                engine.receipts.pop(key,None)
+                engine.selections[key] = tuple(Receipt(root,m,inspect(root,m)) for m in path)
+                emit('\n'.join(path)+'\nКакой документ исправить? Выбери номер и повтори действие.')
+                return 'Локальные файлы'
             engine.last_files[key] = path
             engine.receipts[key] = engine.receipt
             engine.selections.pop(key,None)

@@ -20,6 +20,13 @@ def follow(engine,key,question,cancelled,progress,policy,default):
     q = question.casefold().replace('ё','е').strip(' .!?')
     if 'рабоч' in q or 'экран' in q:
         return
+    if re.fullmatch(r'(?:не открывай,? )?(?:просто )?назови(?: его| название| имя файла)?',q):
+        item = engine.receipts.get(key)
+        if not item or not engine.access.allows(engine.tool_root,'list_directory'):
+            raise ValueError('Уточни документ и разреши просмотр списка.')
+        if inspect(engine.tool_root,item.path)!=item.revision:
+            raise ValueError('Файл изменился. Запроси список заново.')
+        return item.display_name
     count = limit(q)
     rank = re.search(r'\b('+'|'.join(ORDINALS)+r')(?:ый|ой|ий|ом|ем|его|ого|ю|юю|ую)\b',q)
     reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
