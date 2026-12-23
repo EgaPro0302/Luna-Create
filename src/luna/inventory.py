@@ -24,6 +24,7 @@ class DesktopInventory:
         self.engine = engine
         self.selection = ()
         self.pick = None
+        self.once = None
         self.names = OrderedDict()
         self.root = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
 
@@ -51,7 +52,8 @@ class DesktopInventory:
         if e.access.preset in ('read','deny') and not e.access.allows(root,action):
             raise ValueError('Нет разрешения на список файлов в этой папке.')
         with directory_root(root) as base:
-            if not e.access.allows(root,action) and not e.approve(
+            self.once = None if e.access.allows(root,action) else e.access.generation
+            if self.once is not None and not e.approve(
                     'Список рабочего стола',str(root.joinpath(*names)),
                     'Имена, размеры и даты без чтения содержимого.'+(' Включая подпапки.' if recursive else '')):
                 raise ValueError('Нет разрешения на список файлов.')

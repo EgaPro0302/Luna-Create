@@ -266,7 +266,7 @@ class Engine:
                     self.intent = 'Локальные файлы'
                     return perform(self,None,question,chat,emit,progress,cancelled)
             from .selection import follow
-            answer = follow(self,key,question,cancelled,progress,policy,default)
+            answer = follow(self,key,question,cancelled,progress,policy,default,history)
             if answer is not None:
                 emit(answer)
                 return 'Локальные файлы'
@@ -288,9 +288,11 @@ class Engine:
                 if cancelled():
                     raise InterruptedError
                 if action[0]=='inventory':
-                    self.selections[key] = self.desktop.inventory.selection
-                    if self.selections[key] and (pick:=self.desktop.inventory.pick):
-                        selected_items = self.selections[key][pick]
+                    from .selection import snapshot
+                    inventory = self.desktop.inventory
+                    self.selections[key] = snapshot(inventory)
+                    if inventory.selection and (pick:=inventory.pick):
+                        selected_items = inventory.selection[pick]
                         if len(selected_items)==1:
                             self.receipts[key] = selected_items[0]
                             self.last_files[key] = selected_items[0].path

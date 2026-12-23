@@ -333,3 +333,35 @@ e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,Fal
                 out=[]
                 perform(self.e,None,'Перескажи Каталог.txt целиком',1,out.append,lambda *_:None,lambda:False)
                 self.assertIn('прикрепи',''.join(out))
+
+    def test_elliptical_names(self):
+        from luna.selection import order_question
+        for name in ('11 (1).zip','11.zip','Билет.txt','Яблоко.png'):
+            (self.root/name).touch()
+        (self.root/'Ящик').mkdir()
+        with patch.object(self.e,'start',side_effect=AssertionError('unexpected model call')):
+            self.assertEqual(self.ask('как называются два первых файла на столе, посмотри'),'11 (1).zip\n11.zip')
+            for q in ('как называются два последних?', 'А как называются последние 2?',
+                      'скажи, как называются два последних', 'А теперь два последних, только названия'):
+                self.assertEqual(self.ask(q),'Билет.txt\nЯблоко.png')
+            self.assertEqual(self.ask('а как называется второй?'),'11.zip')
+        for q in ('как называются два последних месяца года','кто первый полетел в космос',
+                  'как называется последний фильм','как называются последние два города'):
+            self.assertFalse(order_question(q))
+
+    def test_once_only_inventory(self):
+        for name in ('Лёд.txt','Маяк.txt','Река.txt'):
+            (self.root/name).touch()
+        self.e.access.revoke()
+        prompts=[]
+        self.e.approve=lambda *args: not prompts.append(args)
+        with patch.object(self.e,'start',side_effect=AssertionError('unexpected model call')):
+            self.assertEqual(self.ask('как называются два первых файла на столе, посмотри'),'Лёд.txt\nМаяк.txt')
+            with patch('luna.selection.inspect',side_effect=AssertionError('disk read')):
+                self.assertEqual(self.ask('как называются два последних?'),'Маяк.txt\nРека.txt')
+                with self.assertRaises(ValueError):
+                    self.ask('Что во втором?')
+                self.e.access.revoke()
+                with self.assertRaises(ValueError):
+                    self.ask('как называются два последних?')
+        self.assertEqual(len(prompts),1)

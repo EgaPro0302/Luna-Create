@@ -13,6 +13,7 @@ def level(tool):
 
 class Access:
     def __init__(self, folder):
+        self.generation = 0
         self.file = str(Path(folder)/'access.ini')
 
     def settings(self):
@@ -22,10 +23,12 @@ class Access:
         root = validate_root(root)
         stat = root.stat()
         prefs = self.settings()
+        self.generation += 1
         prefs.setValue('ordinary',f'{stat.st_dev}:{stat.st_ino}:{root}')
         prefs.setValue('fileGroups',','.join(groups))
 
     def revoke(self):
+        self.generation += 1
         self.settings().remove('ordinary')
 
     @property

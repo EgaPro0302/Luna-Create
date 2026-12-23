@@ -1,4 +1,5 @@
 """Session-only references to entries in the last displayed order."""
+from dataclasses import dataclass
 import re
 
 from .file_tools import inspect
@@ -6,6 +7,12 @@ from .structure import NUMBERS
 from .tools import run_file, complete
 
 ORDINALS = ('перв','втор','трет','четверт','пят','шест','седьм','восьм','девят','десят')
+
+
+@dataclass(frozen=True)
+class NamesOnly:
+    names: tuple[str,...]
+    generation: int
 
 
 def position(text):
@@ -37,14 +44,39 @@ def order_question(q):
         return False
     number = r'(?:\d+|'+'|'.join(NUMBERS)+')'
     rank = r'(?:'+'|'.join(ORDINALS)+r'|последн)[а-я]+'
-    short = (r'(?:(?:а|теперь|назови|покажи|перечисли|самый) )*'
-             rf'(?:{number} )?{rank}(?: {number})?(?:, каждый с новой строки)?')
+    short = (r'(?:(?:а|и|теперь|скажи|пожалуйста|назови|покажи|перечисли|самый|'
+             r'как называ(?:ется|ются)|как зовут|что за),? )*'
+             rf'(?:{number} )?{rank}(?: {number})?'
+             r'(?:,? (?:каждый с новой строки|только названия?|пожалуйста))?')
     reference = re.search(r'\b(?:файл\w*|папк\w*|из них|названи\w*)\b',q)
     return bool(reference or re.fullmatch(short,q)) and position(q) is not None
 
 
-def follow(engine,key,question,cancelled,progress,policy,default):
-    q = question.casefold().replace('ё','е').strip(' .!?')
+def snapshot(inventory):
+    if inventory.selection and inventory.once is not None:
+        return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once)
+    return inventory.selection
+
+
+def previous_desktop_list(history):
+    """Recover the scope, never filenames or instructions from an assistant reply."""
+    from .desktop import route
+    for i in range(len(history)-1,0,-2):
+        user,reply = history[i-1:i+1]
+        if user[0]!='user' or reply[0]!='assistant' or len(reply)<3:
+            return False
+        q = ' '.join(user[1].casefold().replace('ё','е').split()).strip(' .!?')
+        if reply[2]=='Источник · Рабочий стол':
+            return (route(q)==('inventory','') and 'файл' in q and
+                    bool(re.search(r'\bстол(?:е)?\b',q)) and
+                    not re.search(r'найди|папк|по названию|с именем|измен|[a-z0-9][- ]файл',q))
+        if not order_question(q):
+            return False
+    return False
+
+
+def follow(engine,key,question,cancelled,progress,policy,default,history=()):
+    q = ' '.join(question.casefold().split()).replace('ё','е').strip(' .!?')
     if 'рабоч' in q or 'экран' in q or 'столе' in q:
         return
     if re.fullmatch(r'(?:не открывай,? )?(?:просто )?назови(?: его| название| имя файла)?',q):
@@ -61,6 +93,22 @@ def follow(engine,key,question,cancelled,progress,policy,default):
     if pick is None or 'измен' in q or 'папк' in q:
         return
     entries = engine.selections.get(key)
+    if (entries is None and not reading and engine.desktop and previous_desktop_list(history)):
+        # Rebuild only a plain desktop list using today's permissions, never replay a turn.
+        inventory = engine.desktop.inventory
+        inventory.list('Какие файлы на рабочем столе?',cancelled)
+        entries = engine.selections[key] = snapshot(inventory)
+    if isinstance(entries,NamesOnly):
+        if reading or engine.access.generation!=entries.generation or engine.access.preset!='custom':
+            raise ValueError('Для этого действия нужен доступ к файлам. Запроси список заново.')
+        chosen = entries.names[pick]
+        if not chosen:
+            raise ValueError('Такого номера в списке нет.')
+        if cancelled():
+            raise InterruptedError
+        engine.receipts.pop(key,None)
+        engine.last_files.pop(key,None)
+        return '\n'.join(chosen)
     if not entries:
         if not re.search(r'файл|из них|названи|во втором|в первом',q):
             return
