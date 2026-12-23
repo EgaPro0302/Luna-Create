@@ -27,10 +27,10 @@ def prepare(client, model, operand, cancelled):
     if not spec:
         raise ValueError('Уточни число строк или пунктов либо укажи дословный текст в кавычках.')
     topic = re.search(r'\b(?:о|об|про)\s+([а-яёa-z]{3,})',operand,re.I)
-    for attempt in range(2):
+    for attempt in range(3):
         if cancelled():
             raise InterruptedError
-        prompt = ('Сочини ' if not attempt else 'Придумай новый вариант. Напиши ')+operand
+        prompt = ('Сочини ', 'Напиши только по-русски, без иностранных слов. Сочини ', 'Используй простые русские рифмы. Напиши ')[attempt]+operand
         result = structure.generate(client,model,[dict(role='user',content=prompt)],spec)
         lines = [s.strip() for s in result.splitlines() if s.strip()]
         keys = {re.sub(r'\W','',s.casefold()) for s in lines}
@@ -39,6 +39,8 @@ def prepare(client, model, operand, cancelled):
         if re.search(r'(?i)</?think|\x00|```|'+re.escape(operand),result):
             continue
         if spec[0]=='verse':
+            if not re.search('[a-zA-Z]',operand) and re.search('[a-zA-Z]',result):
+                continue
             if re.search(r"(?i)\b(\w+)\s+\1\b",result):
                 continue
             if any(re.match(r'(?i)^(?:[-*#•]|\d+[.)]|стихотворение|вот |заголовок)',s) for s in lines):

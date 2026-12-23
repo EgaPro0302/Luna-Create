@@ -41,6 +41,9 @@ def database(folder):
     CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, title TEXT, updated TEXT);
     CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat INTEGER REFERENCES chats ON DELETE CASCADE,
         role TEXT, body TEXT, source TEXT);
+    CREATE TABLE IF NOT EXISTS file_receipts(
+        message INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+        root TEXT NOT NULL, path TEXT NOT NULL, revision TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT);
     CREATE INDEX IF NOT EXISTS chat_messages ON messages(chat,id);
     CREATE TABLE IF NOT EXISTS facts(id INTEGER PRIMARY KEY, category TEXT NOT NULL,

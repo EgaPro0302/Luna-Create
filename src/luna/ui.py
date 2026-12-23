@@ -488,6 +488,7 @@ class Window(QWidget):
             self.engine.last_files.clear()
             self.engine.receipts.clear()
             self.engine.selections.clear()
+            self.draw()
             self.access.setText('☰    Инструменты' if root else 'Автовыбор · выкл.')
             dialog.accept()
 
@@ -693,6 +694,15 @@ class Window(QWidget):
         self.draw()
         bar.setValue(bar.maximum()-distance)
 
+    def open_card(self,item):
+        from .cards import open_document
+        try:
+            message = open_document(self.engine,item)
+        except (ValueError,OSError) as exc:
+            message = str(exc) if isinstance(exc,ValueError) else 'Документ недоступен.'
+            self.draw()
+        self.notice.setText(message)
+
     def draw(self):
         # The completed transcript does not change while tokens arrive.
         key = (self.chat,len(self.history),self.count,self.view.font().pointSize())
@@ -711,6 +721,10 @@ class Window(QWidget):
         self.export_btn.setVisible(bool(self.history))
         self.copy.setVisible(any(r=='assistant' for r,_,_ in self.history))
         messages = []
+        cards = {}
+        receipts = {mid:(root,path,revision) for mid,root,path,revision in self.db.execute(
+            'SELECT message,root,path,revision FROM file_receipts JOIN messages ON message=messages.id '
+            'WHERE chat=? ORDER BY message DESC LIMIT ?',(self.chat,self.count))}
         self.links = {}
         self.actions = {}
         evidence = dict(self.db.execute("""SELECT message,meta FROM evidence JOIN messages ON messages.id=message
@@ -739,6 +753,19 @@ class Window(QWidget):
                     key = len(self.links)
                     self.links[key] = block
                     output.append(f'<p><a style="color:#bb9ade" href="snippet:{key}">Копировать код</a></p>')
+            if mid in receipts and not user:
+                from .cards import Receipt,checked
+                root,path,revision = receipts[mid]
+                try:
+                    item = Receipt(Path(root),path,tuple(json.loads(revision)))
+                    preview = checked(self.engine,item,True)
+                except (ValueError,TypeError,OSError):
+                    output.append('<p>Предыдущая версия или нет доступа. Проверь файл заново.</p>')
+                else:
+                    output.append('<p style="color:#c9abed">Сохранено и проверено · '+
+                                  html.escape(item.root.name+'/'+path)+f' · {item.revision[2]} Б</p>'+
+                                  '<p>'+html.escape(preview).replace('\n','<br>')+'</p>')
+                    cards[len(messages)] = lambda _,r=item:self.open_card(r)
             if mid in evidence:
                 meta = json.loads(evidence[mid])
                 for i,label,body in meta['extracts']:
@@ -758,7 +785,7 @@ class Window(QWidget):
         position = bar.value()
         if self.partial:
             messages.append((True,'<b style="color:#c9bedf">Luna</b><!--stream-->',10000))
-        self.stream_cursor = self.view.render(messages,self.partial)
+        self.stream_cursor = self.view.render(messages,self.partial,cards)
         if self.partial:
             self.stream_key = (self.chat,len(self.history),self.count,self.view.font().pointSize())
             self.rendered = self.partial
@@ -1174,6 +1201,10 @@ class Window(QWidget):
                         text += verify(text,self.engine.evidence)
                 with self.db:
                     key = self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,?)",(self.chat,text,source)).lastrowid
+                    item = self.engine.receipt
+                    if item and not stopped and not job.error:
+                        self.db.execute('INSERT INTO file_receipts VALUES(?,?,?,?)',
+                                        (key,str(item.root),item.path,json.dumps(item.revision)))
                     if source and self.engine.evidence:
                         self.db.execute('INSERT INTO evidence VALUES(?,?)',(key,json.dumps(self.engine.evidence,ensure_ascii=False)))
                 self.history.append(('assistant',text,source))

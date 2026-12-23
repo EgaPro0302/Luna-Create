@@ -177,6 +177,11 @@ class Engine:
             return 'Экран'
         key = (self.folder,chat,self.tool_root)
         if mode=='Авто' and not paths:
+            from .cards import opening
+            opened = opening(self,key,question,cancelled)
+            if opened:
+                emit(opened)
+                return 'Локальные файлы'
             from .selection import follow
             answer = follow(self,key,question,cancelled,progress)
             if answer is not None:

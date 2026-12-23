@@ -2,13 +2,14 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (QColor, QPainter, QPen, QTextCursor,
                            QTextFrameFormat, QTextCharFormat, QTextBlockFormat)
-from PySide6.QtWidgets import QTextBrowser
+from PySide6.QtWidgets import QTextBrowser, QPushButton
 
 
 class Transcript(QTextBrowser):
     def __init__(self):
         super().__init__()
         self.bubbles = []
+        self.buttons = []
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
         self.document().setDocumentMargin(2)
@@ -29,23 +30,36 @@ class Transcript(QTextBrowser):
         for args in getattr(self,'bubbles',()):
             self.layout_message(*args)
 
-    def render(self,messages,partial):
+    def render(self,messages,partial,cards=None):
+        for _,button in self.buttons:
+            button.hide()
+            button.deleteLater()
+        self.buttons.clear()
         self.bubbles.clear()
         self.clear()
         cursor = QTextCursor(self.document())
         cursor.beginEditBlock()
         stream = None
-        for left,markup,ideal in messages:
+        for index,(left,markup,ideal) in enumerate(messages):
             cursor.movePosition(QTextCursor.End)
             spacer = QTextBlockFormat()
             spacer.setLineHeight(14,2)
             cursor.setBlockFormat(spacer)
             fmt = QTextFrameFormat()
             fmt.setPadding(16)
+            if cards and index in cards:
+                fmt.setBottomMargin(54)
             frame = cursor.insertFrame(fmt)
             args = (frame,left,ideal)
             self.bubbles.append(args)
             self.layout_message(*args)
+            if cards and index in cards:
+                button = QPushButton('Открыть файл',self.viewport())
+                button.setStyleSheet('background:#443555;color:#ebddff;border-radius:7px')
+                button.resize(155,34)
+                button.clicked.connect(cards[index])
+                self.buttons.append((frame,button))
+                button.show()
             body = frame.firstCursorPosition()
             body.setBlockFormat(QTextBlockFormat())
             body.insertHtml(markup)
@@ -61,6 +75,9 @@ class Transcript(QTextBrowser):
         paint.setRenderHint(QPainter.Antialiasing)
         paint.translate(-self.horizontalScrollBar().value(),-self.verticalScrollBar().value())
         layout = self.document().documentLayout()
+        for frame,button in self.buttons:
+            rect = layout.frameBoundingRect(frame)
+            button.move(18,int(rect.bottom())-self.verticalScrollBar().value()-48)
         for frame,left,_ in self.bubbles:
             fmt = frame.frameFormat()
             rect = layout.frameBoundingRect(frame).adjusted(fmt.leftMargin(),0,-fmt.rightMargin(),0)

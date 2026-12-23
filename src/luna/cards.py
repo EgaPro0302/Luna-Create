@@ -1,0 +1,57 @@
+"""Stored references never confer permission. No preview is stored in history."""
+import os
+from pathlib import Path
+import re
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from .file_tools import components, directory, directory_root, regular, stamp, Receipt, TEXT
+from .documents import FORMATS
+
+
+def checked(engine, item, preview=False):
+    if (not engine.tool_root or Path(engine.tool_root)!=item.root or not engine.access
+            or not engine.access.allows(item.root,'read_file')):
+        raise ValueError('Нет доступа к документу.')
+    parts = components(item.path)
+    if Path(item.path).suffix.casefold() not in (TEXT if preview else FORMATS):
+        raise ValueError('Тип документа не поддерживается.')
+    with directory_root(item.root) as base, directory(base,parts[:-1]) as fd:
+        info = regular(fd,parts[-1])
+        if stamp(info)!=item.revision or info.st_mode & 0o111:
+            raise ValueError('Предыдущая версия или исполняемый файл. Проверь документ заново.')
+        if preview:
+            with os.fdopen(os.open(parts[-1],os.O_NOFOLLOW|os.O_NONBLOCK|os.O_RDONLY,dir_fd=fd),'rb') as stream:
+                raw = stream.read(1025)
+                if stamp(os.fstat(stream.fileno()))!=item.revision:
+                    raise ValueError('Версия файла изменилась.')
+            text = raw[:1024].decode('utf-8','ignore')
+            short = '\n'.join(text.splitlines()[:4])[:240]
+            return short+('…' if len(raw)>1024 or len(short)<len(text.rstrip()) else '')
+
+
+def open_document(engine,item):
+    checked(engine,item)
+    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(item.root/item.path))):
+        raise ValueError('Не удалось передать файл приложению. Проверь приложение по умолчанию.')
+    return 'Запрос на открытие передан · '+item.path
+
+
+def opening(engine,key,question,cancelled):
+    match = re.fullmatch(r'(?:а )?(?:теперь )?открой(?: файл)?(?: (.+?))?[.!]?',question.strip(),re.I)
+    if not match or re.search(r'\bне\b',question,re.I):
+        return
+    name = match[1] or 'его'
+    if name.casefold() in ('его','этот файл','документ','тот же файл'):
+        item = engine.receipts.get(key)
+        if not item or item.path!=engine.last_files.get(key):
+            raise ValueError('Уточни, какой документ открыть.')
+    elif Path(name).suffix.casefold() in FORMATS:
+        from .file_tools import inspect
+        if not engine.tool_root or not engine.access or not engine.access.allows(engine.tool_root,'read_file'):
+            raise ValueError('Нет доступа к документу.')
+        item = Receipt(Path(engine.tool_root),name,inspect(engine.tool_root,name))
+    else:
+        return
+    if cancelled():
+        raise InterruptedError
+    return open_document(engine,item)

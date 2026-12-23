@@ -1,0 +1,89 @@
+"""Real Qt chat and local inference. Only the system handoff is intercepted by default."""
+import os
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from luna.ui import Window
+
+app = QApplication([])
+app.setQuitOnLastWindowClosed(False)
+
+
+def wait():
+    start = time.monotonic()
+    while w.job or time.monotonic()-start<.2:
+        app.processEvents()
+        time.sleep(.01)
+        assert time.monotonic()-start<120
+
+
+def ask(q):
+    w.input.setPlainText(q)
+    w.send()
+    wait()
+    assert w.history[-1][0]=='assistant',w.notice.text()
+    result = w.history[-1][1]
+    print(repr(result),flush=True)
+    return result
+
+
+with TemporaryDirectory() as tmp:
+    folder = Path(tmp)
+    root = folder/'Desktop'
+    root.mkdir()
+    (root/'00_Папка').mkdir()
+    for name in 'dcba':
+        (root/(name+'.txt')).write_text('Елена купила три яблока. Она испекла пирог.' if name=='b' else name)
+    w = Window(folder)
+    w.show()
+    try:
+        wait()
+        w.engine.access.grant(root)
+        w.engine.tool_root = str(root)
+        w.engine.desktop.inventory.root = root
+        assert 'a.txt' in ask('Какие файлы у меня на рабочем столе?')
+        assert ask('Назови самый первый файл, только название.')=='a.txt'
+        assert ask('А теперь первые три, каждый с новой строки.')=='a.txt\nb.txt\nc.txt'
+        summary = ask('Что во втором? Перескажи в двух предложениях. Не открывай в редакторе.')
+        assert 'яблок' in summary and 'пирог' in summary
+        path = root/'стих.txt'
+        ask('Создай на рабочем столе файл стих.txt и запиши туда стихотворение из восьми строк о зиме.')
+        poem = path.read_text()
+        print(repr(poem),flush=True)
+        assert len(poem.splitlines())==8 and 'зим' in poem.lower()
+        assert len(w.view.buttons)==1 and poem.splitlines()[0] in w.view.toPlainText()
+        ask('Замени его содержимое на «ГОТОВО».')
+        assert path.read_bytes()=='ГОТОВО'.encode()
+        with patch('luna.cards.QDesktopServices.openUrl',return_value=True) as handler:
+            ask('Добавь отдельной строкой «Проверено», но пока не открывай.')
+            handler.assert_not_called()
+            assert path.read_bytes()=='ГОТОВО\nПроверено'.encode()
+            assert len(w.view.buttons)==1 and 'Предыдущая версия' in w.view.toPlainText()
+            button = w.view.buttons[0][1]
+            assert button.isVisible() and w.view.viewport().rect().contains(button.geometry())
+            QTest.mouseClick(button,Qt.LeftButton)
+            assert handler.call_count==1 and handler.call_args.args[0].toLocalFile()==str(path)
+            ask('Теперь открой его.')
+            assert handler.call_count==2 and handler.call_args.args[0].toLocalFile()==str(path)
+            handler.return_value = False
+            QTest.mouseClick(w.view.buttons[0][1],Qt.LeftButton)
+            assert 'Не удалось' in w.notice.text()
+        w.engine.access.settings().setValue('folder',str(root))
+        w.close()
+        w = Window(folder)
+        w.show()
+        wait()
+        assert len(w.view.buttons)==1
+        assert path.read_bytes()=='ГОТОВО\nПроверено'.encode()
+        with patch('luna.cards.QDesktopServices.openUrl') as handler:
+            path.write_text('изменено')
+            QTest.mouseClick(w.view.buttons[0][1],Qt.LeftButton)
+            handler.assert_not_called()
+            assert not w.view.buttons
+        print('Qt dialogue, click and restart OK')
+    finally:
+        w.close()
