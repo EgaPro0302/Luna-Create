@@ -271,3 +271,65 @@ e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,Fal
                 self.ask('Создай файл Сосна.txt и запиши туда «Ель»')
         self.assertFalse((self.root/'Сосна.txt').exists())
         self.assertIsNone(self.e.receipt)
+
+    def test_unicode_and_motion(self):
+        from luna.cards import checked
+        from luna.file_tools import execute
+        text='Море «Янтарь» ⛄\r\nКнига "🌙"\n'
+        name='Полка "Восток" ➌.txt'
+        execute(self.root,'create_file',name,text,lambda *_:True,verified=lambda r:setattr(self.e,'receipt',r))
+        receipt=self.e.receipt
+        self.assertEqual((self.root/name).read_bytes(),text.encode())
+        self.assertEqual(checked(self.e,receipt,True),text.replace('\r','').rstrip())
+        sub=self.root/'Раздел'
+        sub.mkdir()
+        self.e.tool_root=str(sub)
+        with self.assertRaises(ValueError):
+            checked(self.e,receipt)
+        self.e.tool_root=str(self.root)
+        execute(self.root,'move_file',name,'Раздел/'+name,lambda *_:True)
+        (self.root/name).write_text(text)
+        with self.assertRaises(ValueError):
+            checked(self.e,receipt)
+        self.assertEqual((sub/name).read_bytes(),text.encode())
+
+    def test_failure_boundaries(self):
+        from errno import ENOSPC
+        from luna.file_tools import execute
+        path=self.root/'Сектор.txt'
+        path.write_text('старое')
+        for effects,want in [([OSError(ENOSPC,'disk full')],'старое'),
+                             ([None,OSError(ENOSPC,'directory sync')],'новое')]:
+            receipts=[]
+            with patch('luna.file_tools.os.fsync',side_effect=effects):
+                with self.assertRaises((OSError,ValueError)):
+                    execute(self.root,'write_file',path.name,'новое',lambda *_:True,verified=receipts.append)
+            self.assertFalse(receipts)
+            self.assertEqual(path.read_text(),want)
+            self.assertEqual(list(self.root.iterdir()),[path])
+
+    def test_no_effect_from_denial(self):
+        path=self.root/'Ясень.txt'
+        path.write_text('лист')
+        for verb,tool in [('Не удаляй','trash_file'),('Не переименовывай','rename_file'),
+                          ('Не добавляй в','append_file'),('Не заменяй','write_file')]:
+            with patch('luna.tools.plan',return_value=dict(tool=tool,path=path.name,value='дуб.txt')):
+                with self.assertRaises(ValueError):
+                    self.act(verb+' Ясень.txt')
+            self.assertEqual(path.read_text(),'лист')
+
+    def test_incomplete_input(self):
+        with self.assertRaisesRegex(ValueError,'недоступен'):
+            self.ask('Открой Пропажа.txt')
+        path=self.root/'Каталог.txt'
+        with patch('luna.tools.complete',side_effect=AssertionError):
+            for value in ('  \n','А'*3200+'Хвост'):
+                path.write_text(value)
+                out=[]
+                perform(self.e,None,'Прочитай Каталог.txt',1,out.append,lambda *_:None,lambda:False)
+                self.assertIn('только начало' if value.strip() else 'пуст',''.join(out))
+                self.assertNotIn('Хвост',''.join(out))
+            with patch('luna.tools.plan',return_value=dict(tool='read_file',path=path.name,value='')):
+                out=[]
+                perform(self.e,None,'Перескажи Каталог.txt целиком',1,out.append,lambda *_:None,lambda:False)
+                self.assertIn('прикрепи',''.join(out))

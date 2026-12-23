@@ -31,6 +31,7 @@ def _checked(engine,item,preview):
                 if stamp(os.fstat(stream.fileno()))!=item.revision:
                     raise ValueError('Версия файла изменилась.')
             text = raw[:1024].decode('utf-8','ignore')
+            text = '\n'.join(text.splitlines())
             short = '\n'.join(text.splitlines()[:4])[:240]
             return short+('…' if len(raw)>1024 or len(short)<len(text.rstrip()) else '')
 

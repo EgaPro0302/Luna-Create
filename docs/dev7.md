@@ -49,6 +49,8 @@ export PYTHONPATH=src QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
 .venv/bin/python tests/settings_gui.py
 .venv/bin/python tests/vision_switch_live.py
 .venv/bin/python tests/constraints_live.py
+.venv/bin/python tests/chain_gui.py
+.venv/bin/python tests/image_data_live.py
 .venv/bin/python tests/profile_live.py
 .venv/bin/python tests/profile_live.py --four
 .venv/bin/python tests/ocr_live.py

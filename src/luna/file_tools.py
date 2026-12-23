@@ -194,8 +194,11 @@ class Receipt:
 
 def inspect(root, path):
     items = components(path)
-    with directory_root(validate_root(root)) as base, directory(base,items[:-1]) as fd:
-        return stamp(regular(fd,items[-1]))
+    try:
+        with directory_root(validate_root(root)) as base, directory(base,items[:-1]) as fd:
+            return stamp(regular(fd,items[-1]))
+    except OSError as exc:
+        raise ValueError('Файл недоступен. Проверь имя, расположение и права.') from exc
 
 
 def publish(fd, name, data, previous):
