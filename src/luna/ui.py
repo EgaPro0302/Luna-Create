@@ -118,7 +118,13 @@ class Window(QWidget):
             self.restoreGeometry(geo)
         self.folder = folder
         limit = self.settings.value('context',DEFAULT_CONTEXT,type=int)
-        model = self.settings.value('model',MODEL)
+        from .qwen35 import PROFILE
+        self.comparing = os.getenv('LUNA_COMPARE')=='1'
+        default = PROFILE if self.comparing and PROFILE in available_models() else MODEL
+        model = self.settings.value('model',default)
+        if self.comparing:
+            self.setWindowTitle(f'Luna {VERSION} · Сравнение моделей')
+            self.settings.setValue('model',model if model in available_models() else MODEL)
         self.engine = Engine(folder,limit if limit in CONTEXTS else DEFAULT_CONTEXT,
                              model if model in available_models() else MODEL,
                              self.settings.value('output',OUTPUT,type=int))
@@ -218,6 +224,13 @@ class Window(QWidget):
         self.library = button('▥    Библиотека',self.browse,'nav')
         nav.addWidget(self.library)
         nav.addWidget(button('◇    Память',self.memory,'nav'))
+        if self.comparing:
+            self.model_picker = QComboBox()
+            self.model_picker.setAccessibleName('Модель для сравнения')
+            self.model_picker.setToolTip('Выбор загружает модель и меняет её для текущего проекта. Для чистого сравнения начни новый чат.')
+            self.sync_picker()
+            self.model_picker.activated.connect(self.switch_model)
+            nav.addWidget(self.model_picker)
         nav.addWidget(button('◉    Модель',self.model,'nav'))
         nav.addWidget(button('⚙    Настройки',self.options,'nav'))
         workspace = QFrame(objectName='workspace')
@@ -1029,6 +1042,26 @@ class Window(QWidget):
         dialog.exec()
         dialog.deleteLater()
 
+    def sync_picker(self):
+        from .qwen35 import PROFILE
+        from .config import LARGER_MODEL
+        names = {MODEL:'Qwen2.5 · 1.5B', LARGER_MODEL:'Qwen2.5 · 3B',PROFILE:'Luna-1.5 · 4B (тест)'}
+        self.model_picker.clear()
+        for name in available_models():
+            self.model_picker.addItem(names[name],name)
+        self.model_picker.setCurrentIndex(self.model_picker.findData(self.engine.model))
+
+    def switch_model(self,index):
+        if self.job or index<0:
+            return
+        model = self.model_picker.itemData(index)
+        self.settings.setValue('model',model)
+        self.settings.setValue('route/'+self.folder.name,'')
+        self.settings.sync()
+        self.engine.interrupt()
+        self.engine.model = model
+        self.start(None)
+
     def model(self):
         from .control import Control
         dialog = Control(self)
@@ -1143,6 +1176,8 @@ class Window(QWidget):
         self.start(args)
 
     def start(self,args):
+        if self.comparing:
+            self.model_picker.setEnabled(False)
         self.notice.clear()
         self.project.setEnabled(False)
         self.sources.setEnabled(False)
@@ -1191,6 +1226,9 @@ class Window(QWidget):
 
     def done(self):
         self.engine.resources.finish()
+        if self.comparing:
+            self.sync_picker()
+            self.model_picker.setEnabled(True)
         job,self.job = self.job,None
         self.access.setEnabled(True)
         self.export_btn.setEnabled(not self.export_job)
@@ -1299,7 +1337,7 @@ class Window(QWidget):
 def main():
     os.umask(0o077)
     app = QApplication(sys.argv)
-    app.setApplicationName('Luna')
+    app.setApplicationName('Luna-Compare' if os.getenv('LUNA_COMPARE')=='1' else 'Luna')
     app.setDesktopFileName("luna-local")
     app.setStyle('Fusion')
     app.setStyleSheet((ASSETS/'style.qss').read_text())
