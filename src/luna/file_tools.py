@@ -121,7 +121,7 @@ def browse(fd, pattern, cancelled, needle=''):
             for item in entries:
                 if cancelled():
                     raise InterruptedError
-                if budget<=0 or len(rows)>=100:
+                if budget<=0:
                     return
                 budget -= 1
                 name = item.name
@@ -159,11 +159,14 @@ def browse(fd, pattern, cancelled, needle=''):
                             continue
                     rows.append(prefix+name)
     walk(fd,'',0)
+    rows.sort(key=lambda name:(name.casefold(),name))
+    limited = len(rows)>100 or budget<=0
+    rows = rows[:100]
     if skipped:
         rows.append("… часть файлов пропущена")
-    if len(rows)>=100 or budget<=0:
+    if limited:
         rows.append('… достигнут лимит поиска')
-    return '\n'.join(sorted(rows)) or 'Нет результатов'
+    return '\n'.join(rows) or 'Нет результатов'
 
 
 @dataclass(frozen=True)

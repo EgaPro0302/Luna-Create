@@ -486,6 +486,8 @@ class Window(QWidget):
             self.engine.tool_root = root
             self.engine.threads = 4 if automatic.isChecked() else threads.value()
             self.engine.last_files.clear()
+            self.engine.receipts.clear()
+            self.engine.selections.clear()
             self.access.setText('☰    Инструменты' if root else 'Автовыбор · выкл.')
             dialog.accept()
 

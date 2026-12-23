@@ -9,7 +9,7 @@ import re
 import stat
 
 from PySide6.QtCore import QStandardPaths
-from .file_tools import components, directory, directory_root, validate_root
+from .file_tools import Receipt, stamp, components, directory, directory_root, validate_root
 
 
 @lru_cache(maxsize=512)
@@ -22,11 +22,13 @@ def metadata(name,is_dir,size,mtime_ns):
 class DesktopInventory:
     def __init__(self, engine):
         self.engine = engine
+        self.selection = ()
         self.names = OrderedDict()
         self.root = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
 
     def list(self, question, cancelled, overview=False):
         e = self.engine
+        self.selection = ()
         if not e.tool_root or Path(e.tool_root) != self.root:
             raise ValueError('Выбери «Рабочий стол» в разделе «Инструменты → Файлы».')
         root = validate_root(self.root)
@@ -39,8 +41,9 @@ class DesktopInventory:
         search = None if overview else (folder or term)
         needle = search[1].strip(' «»"?!') if search else ''
         recursive = bool(ext or search) and not overview
+        detail = bool(re.search(r'подробн|размер|дата|метаданн',q))
         dirs = not overview and (folder or 'проект' in q or ('папки' in q and 'файл' not in q and not sub))
-        files = not overview and not dirs and ('файл' in q and 'папк' not in q or ext)
+        files = not overview and not dirs and ('файл' in q and ('папк' not in q or sub) or ext or term)
         action = 'search_files' if recursive else 'list_directory'
         with directory_root(root) as base:
             if not e.access.allows(root,action) and not e.approve(
@@ -96,7 +99,7 @@ class DesktopInventory:
                         raise InterruptedError
                     remaining -= pos-last
                     last = pos
-                    if remaining<0 or len(rows)>=100:
+                    if remaining<0:
                         skipped = True
                         return
                     if name is None:
@@ -115,16 +118,35 @@ class DesktopInventory:
                             continue
                         if ext and Path(name).suffix.casefold()!='.'+ext[1]:
                             continue
-                        if len(rows)>=100:
-                            skipped = True
-                            return
-                        suffix = '' if overview else metadata(name,is_dir,info.st_size,info.st_mtime_ns)
-                        rows.append(prefix+name+('/' if is_dir else '')+suffix)
+                        suffix = '' if overview or not detail else metadata(name,is_dir,info.st_size,info.st_mtime_ns)
+                        rows.append((prefix+name,is_dir,stamp(info),suffix))
                     except OSError:
                         skipped = True
             with directory(base,names) as fd:
                 walk(fd,'',0)
         e.access.record('Список рабочего стола',str(root),'Выполнено')
-        title = 'Папки (возможные проекты)' if dirs and 'проект' in q else 'Файловая система'
-        return title+' · '+str(root.joinpath(*names))+'\n'+('\n'.join(sorted(rows,key=str.casefold)) or 'Совпадений нет.')+(
-            '\nЧасть элементов пропущена или достигнут лимит.' if skipped else '')
+        from .selection import limit
+        rows.sort(key=lambda row:(row[0].casefold(),row[0]))
+        if 'измен' in q and 'последн' in q:
+            rows.sort(key=lambda row:-row[2][3])
+            count = 1
+        else:
+            count = limit(q) if not overview else None
+        if count and skipped:
+            return 'Обход неполный. Не могу подтвердить порядок.'
+        shown = rows[:min(count or 100,100)]
+        if not skipped and not overview and all(not row[1] for row in shown):
+            self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in shown)
+        labels = [name+('/' if folder else '')+suffix for name,folder,_,suffix in shown]
+        if overview or detail:
+            title = 'Файловая система · '+str(root.joinpath(*names))+'\n'
+        elif dirs and 'проект' in q:
+            title = 'Папки (возможные проекты)\n'
+        else:
+            title = ''
+        if not title and not count and files and not skipped and 1<=len(labels)<=12 and 'только' not in q:
+            return f'На рабочем столе файлов — {len(labels)}. '+', '.join(labels)
+        result = title+('\n'.join(labels) or 'Совпадений нет.')
+        if skipped or len(rows)>100 and (not count or count>100):
+            result += '\nПоказана часть результатов.'
+        return result

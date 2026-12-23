@@ -50,3 +50,26 @@ class FileDialogue(unittest.TestCase):
         with patch('luna.structure.generate',return_value='Зима\nЗима'),self.assertRaises(ValueError):
             self.act('Создай файл snow.txt и запиши туда стих из двух строк о зиме')
         self.assertFalse((self.root/'snow.txt').exists())
+
+    def ask(self,q,chat=1):
+        out=[]
+        self.e.answer([],q,[],(chat,False),out.append,lambda _:None,lambda:False)
+        return ''.join(out)
+
+    def test_order(self):
+        (self.root/'00').mkdir()
+        for i in reversed(range(101)):
+            (self.root/f'{i:03}.txt').touch()
+        first = self.ask('Какие файлы у меня на рабочем столе?')
+        self.assertNotIn(' Б',first)
+        self.assertNotIn('00/',first)
+        self.assertEqual(self.ask('Назови самый первый файл, только название.'),'000.txt')
+        self.assertEqual(self.ask('А теперь первые три, каждый с новой строки.'),'000.txt\n001.txt\n002.txt')
+        with self.assertRaises(ValueError):
+            self.ask('Назови первый файл',2)
+        (self.root/'001.txt').write_text('changed')
+        with self.assertRaises(ValueError):
+            self.ask('Что во втором?')
+        self.e.access.revoke()
+        with self.assertRaises(ValueError):
+            self.ask('Назови первый файл')

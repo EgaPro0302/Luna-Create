@@ -39,6 +39,8 @@ def prepare(client, model, operand, cancelled):
         if re.search(r'(?i)</?think|\x00|```|'+re.escape(operand),result):
             continue
         if spec[0]=='verse':
+            if re.search(r"(?i)\b(\w+)\s+\1\b",result):
+                continue
             if any(re.match(r'(?i)^(?:[-*#•]|\d+[.)]|стихотворение|вот |заголовок)',s) for s in lines):
                 continue
             if topic and topic[1][:3].casefold() not in result.casefold():

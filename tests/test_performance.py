@@ -49,7 +49,7 @@ class Performance(unittest.TestCase):
         f = self.root/'one.txt'
         f.write_text('a')
         def ask():
-            return inv.list('Какие файлы на рабочем столе?',lambda:False)
+            return inv.list('Какие файлы на рабочем столе подробно?',lambda:False)
         self.assertIn('1 Б',ask())
         f.write_text('abcd')
         with patch('os.scandir',side_effect=AssertionError):

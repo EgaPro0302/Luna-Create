@@ -175,12 +175,23 @@ class Engine:
             self.intent = 'Экран'
             emit('Наблюдение остановлено.')
             return 'Экран'
+        key = (self.folder,chat,self.tool_root)
+        if mode=='Авто' and not paths:
+            from .selection import follow
+            answer = follow(self,key,question,cancelled,progress)
+            if answer is not None:
+                emit(answer)
+                return 'Локальные файлы'
         if self.desktop:
             from .desktop import route as desktop_route
             action = desktop_route(question)
             if action and (action[0]=='revoke' or mode=='Авто' or mode=='Экран' and action[0] in ('overview','inspect')):
                 self.intent = 'Рабочий стол'
                 try:
+                    if action[0]=='inventory':
+                        self.selections.pop(key,None)
+                        self.last_files.pop(key,None)
+                        self.receipts.pop(key,None)
                     result = self.desktop.run(action,question,progress,cancelled)
                 except InterruptedError:
                     raise
@@ -188,13 +199,17 @@ class Engine:
                     raise ValueError('Нет доступа к папке или службе рабочего стола.') from exc
                 if cancelled():
                     raise InterruptedError
+                if action[0]=='inventory':
+                    self.selections[key] = self.desktop.inventory.selection
                 emit(result)
                 return 'Рабочий стол' + (' · Qwen3-VL' if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
         if mode=='Экран' or (mode=='Авто' and intent):
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)
         if request.reset:
-            self.last_files.pop((self.folder,chat,self.tool_root),None)
+            self.last_files.pop(key,None)
+            self.selections.pop(key,None)
+            self.receipts.pop(key,None)
         paths = request.paths
         self.intent = request.intent
         try:

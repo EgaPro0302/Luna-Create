@@ -31,6 +31,8 @@ def route(question):
     if named:
         return 'named',named[1]
     desk = re.search(r'рабоч(?:ем|ий) стол',q)
+    if desk and re.search(r'первы\w* .*файл|последн\w* измен',q) and 'экран' not in q:
+        return 'inventory',''
     if desk and re.search(r'(?:какие|покажи|перечисли|найди|что за) (?:у меня )?(?:файлы|папки|проекты)',q) and not re.search(r'открыт|программ|приложени|окна|целиком|что у меня (?:сейчас )?на рабочем',q):
         return 'inventory',''
     if (desk and re.match(r'^(?:посмотри|расскажи|опиши|покажи|что у меня|что сейчас|что на)',q)

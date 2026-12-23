@@ -77,7 +77,7 @@ class Awareness(unittest.TestCase):
         (self.root/'unrelated.pdf').touch()
         (self.root/'.hidden.txt').touch()
         (self.root/'link.txt').symlink_to(folder/'query.TXT')
-        listing = self.ask('Найди все TXT-файлы')
+        listing = self.ask('Найди все TXT-файлы подробно')
         self.assertIn('Luna/query.TXT',listing)
         self.assertIn('16 Б',listing)
         self.assertNotIn('private contents',listing)
