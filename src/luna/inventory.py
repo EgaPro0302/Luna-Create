@@ -36,7 +36,7 @@ class DesktopInventory:
         names = components(sub[1].strip(' «»"?!')) if sub and not overview else []
         q = question.casefold()
         folder = re.search(r'\b(?:есть ли (?:у меня )?папка|найди папку)\s+(.+)',q)
-        ext = None if overview else re.search(r'\b([a-z0-9]{1,10})[- ]файл',q)
+        ext = None if overview else re.search(r'\b([a-z][a-z0-9]{0,9})[- ]файл',q)
         term = re.search(r'\b(?:по названию|с именем|найди файл(?: по названию| с именем)?)\s+(.+)',q)
         search = None if overview else (folder or term)
         needle = search[1].strip(' «»"?!') if search else ''
@@ -129,18 +129,18 @@ class DesktopInventory:
             with directory(base,names) as fd:
                 walk(fd,'',0)
         e.access.record('Список рабочего стола',str(root),'Выполнено')
-        from .selection import limit
+        from .selection import position
         rows.sort(key=lambda row:(row[0].casefold(),row[0]))
         if 'измен' in q and 'последн' in q:
             rows.sort(key=lambda row:-row[2][3])
-            count = 1
+            pick = slice(0,1)
         else:
-            count = limit(q) if not overview else None
-        if count and skipped:
+            pick = position(q) if not overview and not search else None
+        if pick and skipped:
             return 'Обход неполный. Не могу подтвердить порядок.'
-        shown = rows[:min(count or 100,100)]
-        if not skipped and not overview and all(not row[1] for row in shown):
-            self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in shown)
+        shown = rows[pick] if pick else rows[:100]
+        if not skipped and not overview and all(not row[1] for row in rows):
+            self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
         labels = [name+('/' if folder else '')+suffix for name,folder,_,suffix in shown]
         if overview or detail:
             title = 'Файловая система · '+str(root.joinpath(*names))+'\n'
@@ -148,7 +148,7 @@ class DesktopInventory:
             title = 'Папки (возможные проекты)\n'
         else:
             title = ''
-        if not title and not count and files and not skipped and 1<=len(labels)<=12 and 'только' not in q:
+        if not title and not pick and files and not skipped and 1<=len(labels)<=12 and 'только' not in q:
             n = len(labels)
             if recursive or names:
                 title = 'Найдено'
@@ -161,6 +161,6 @@ class DesktopInventory:
                 result += '\nКакой файл нужен?'
             return result
         result = title+('\n'.join(labels) or 'Совпадений нет.')
-        if skipped or len(rows)>100 and (not count or count>100):
+        if skipped or len(rows)>100 and not pick:
             result += '\nПоказана часть результатов.'
         return result

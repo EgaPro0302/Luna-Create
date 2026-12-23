@@ -8,17 +8,41 @@ from .tools import run_file, complete
 ORDINALS = ('перв','втор','трет','четверт','пят','шест','седьм','восьм','девят','десят')
 
 
-def limit(q):
-    match = re.search(r'\bпервы[ех]\s+(\d+|'+ '|'.join(NUMBERS)+r')\b',q)
+def position(text):
+    """Return a slice of the ordered result, never the directory iteration order."""
+    q = text.casefold().replace('ё','е')
+    number = r'(\d{1,4}|'+'|'.join(NUMBERS)+r')'
+    side = r'(перв|последн)(?:ые|ие|ых|их)'
+    match = re.search(r'\b'+side+r'\s+'+number+r'\b',q)
     if match:
-        return int(match[1]) if match[1].isdigit() else NUMBERS[match[1]]
-    if re.search(r'\bперв(?:ый|ую|ое)\b',q):
-        return 1
+        direction,word = match.groups()
+    elif match:=re.search(r'\b'+number+r'\s+'+side+r'\b',q):
+        word,direction = match.groups()
+    else:
+        if re.search(r'\bпоследн(?:ий|ее|юю|ем|его|яя)\b',q):
+            return slice(-1,None)
+        rank = re.search(r'\b('+'|'.join(ORDINALS)+r')(?:ый|ой|ий|ом|ем|его|ого|ю|юю|ую|ая|яя)\b',q)
+        if not rank:
+            return
+        index = ORDINALS.index(rank[1])
+        return slice(index,index+1)
+    n = int(word) if word.isdigit() else NUMBERS[word]
+    if not 1<=n<=100:
+        raise ValueError('За один раз можно показать от 1 до 100 элементов.')
+    return slice(-n,None) if direction=='последн' else slice(0,n)
+
+
+def order_question(q):
+    return (not re.search(r'\b(?:создай|замени|исправь|удали|добавь|перемести|открой|запиши|экран|окно|прочитай|перескажи)\b',q)
+            and not re.search(r'\.[a-z]{2,5}\b',q)
+            and bool(re.search(r'\b(?:файл\w*|папк\w*|из них|названи\w*)\b',q)
+                     or re.fullmatch(r'(?:(?:а|теперь|назови|покажи|перечисли|самый) )*[\w ]{3,22}(?:, каждый с новой строки)?',q))
+            and position(q) is not None)
 
 
 def follow(engine,key,question,cancelled,progress,policy,default):
     q = question.casefold().replace('ё','е').strip(' .!?')
-    if 'рабоч' in q or 'экран' in q:
+    if 'рабоч' in q or 'экран' in q or 'столе' in q:
         return
     if re.fullmatch(r'(?:не открывай,? )?(?:просто )?назови(?: его| название| имя файла)?',q):
         item = engine.receipts.get(key)
@@ -27,17 +51,12 @@ def follow(engine,key,question,cancelled,progress,policy,default):
         if inspect(engine.tool_root,item.path)!=item.revision:
             raise ValueError('Файл изменился. Запроси список заново.')
         return item.display_name
-    count = limit(q)
-    rank = re.search(r'\b('+'|'.join(ORDINALS)+r')(?:ый|ой|ий|ом|ем|его|ого|ю|юю|ую)\b',q)
     reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
-    if not (rank or count) or not (reading or re.fullmatch(
-            r'(?:(?:не открывай,? |просто |а |теперь |назови |покажи |перечисли |самый )*)'
-            r'(?:(?:'+'|'.join(ORDINALS)+r')(?:ый|ой|ий|ом|ем|его|ого|ую|юю)|первы[ех] (?:\d+|'
-            +'|'.join(NUMBERS)+r'))(?: файл\w*| из них)?'
-            r'(?:,? (?:только названия?|только название|каждый с новой строки|по одному на строке))?',q)):
+    if not (reading or order_question(q)):
         return
-    if count==0:
-        raise ValueError('Укажи положительное число файлов.')
+    pick = position(q)
+    if pick is None or 'измен' in q or 'папк' in q:
+        return
     entries = engine.selections.get(key)
     if not entries:
         if not re.search(r'файл|из них|названи|во втором|в первом',q):
@@ -45,8 +64,7 @@ def follow(engine,key,question,cancelled,progress,policy,default):
         raise ValueError('Уточни список файлов и папку.')
     if not engine.access.allows(engine.tool_root,'list_directory'):
         raise ValueError('Нет разрешения на список файлов.')
-    index = ORDINALS.index(rank[1]) if rank else 0
-    chosen = entries[index:index+(count or 1)]
+    chosen = entries[pick]
     if not chosen:
         raise ValueError('Такого номера в списке нет.')
     for item in chosen:

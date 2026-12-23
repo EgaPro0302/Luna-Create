@@ -30,6 +30,9 @@ def route(question):
     named = re.fullmatch(r'в каком окне открыт[ао]? (.+)',text,re.I)
     if named:
         return 'named',named[1]
+    from .selection import order_question
+    if ('файл' in q or 'папк' in q) and order_question(q) and not re.search(r'приложени|программ|слева|справа',q):
+        return 'inventory',''
     desk = re.search(r'рабоч(?:ем|ий) стол',q)
     if desk and re.search(r'первы\w* .*файл|последн\w* измен',q) and 'экран' not in q:
         return 'inventory',''

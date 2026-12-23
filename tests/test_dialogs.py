@@ -205,3 +205,19 @@ e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,Fal
             with self.assertRaises(ValueError):
                 self.act('Исправь ошибки в plan.txt')
         self.assertEqual((self.root/'plan.txt').read_text(),content)
+
+    def test_spoken_order(self):
+        for name in ('яблоко.txt','карта.txt','Апрель.txt','Зима.txt'):
+            (self.root/name).touch()
+        (self.root/'00').mkdir()
+        with patch.object(self.e,'start',side_effect=AssertionError),patch.object(
+                self.e.desktop,'monitor',side_effect=AssertionError):
+            for q,answer in [
+                ('Как называется мой первый файл на столе?','Апрель.txt'),
+                ('Как называется второй файл на раб столе?','Зима.txt'),
+                ('А как называются два последних файла?','карта.txt\nяблоко.txt'),
+                ('Назови последние 2 файла на рабочем столе','карта.txt\nяблоко.txt'),
+                ('А третий?','карта.txt'),
+                ('Как называется последний файл?','яблоко.txt'),
+                ('Покажи первые 3 файла на рабочем столе','Апрель.txt\nЗима.txt\nкарта.txt')]:
+                self.assertEqual(self.ask(q),answer,q)

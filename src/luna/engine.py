@@ -275,6 +275,12 @@ class Engine:
                     raise InterruptedError
                 if action[0]=='inventory':
                     self.selections[key] = self.desktop.inventory.selection
+                    from .selection import position
+                    if self.selections[key] and (pick:=position(question)):
+                        selected_items = self.selections[key][pick]
+                        if len(selected_items)==1:
+                            self.receipts[key] = selected_items[0]
+                            self.last_files[key] = selected_items[0].path
                 emit(result)
                 from .vision import selected
                 return 'Рабочий стол' + (' · '+selected(self) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
