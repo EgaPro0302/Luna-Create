@@ -74,3 +74,20 @@ def database(folder):
         with db:
             db.execute('PRAGMA user_version=3')
     return db
+
+
+def claim_request(folder, request_id):
+    """Commit before dispatch. Never retry an ambiguous operation on restart."""
+    import hashlib
+    from contextlib import closing
+    if not isinstance(request_id,str) or not 0<len(request_id)<=256:
+        raise ValueError('Недопустимый идентификатор запроса.')
+    token = hashlib.sha256(request_id.encode()).digest()
+    try:
+        with closing(sqlite3.connect(Path(folder)/'requests.sqlite3',timeout=5)) as db,db:
+            db.execute('PRAGMA synchronous=FULL')
+            db.execute('CREATE TABLE IF NOT EXISTS claimed(token BLOB PRIMARY KEY) WITHOUT ROWID')
+            if not db.execute('INSERT OR IGNORE INTO claimed VALUES(?)',(token,)).rowcount:
+                raise ValueError('Этот запрос уже был принят. Проверь результат перед повтором.')
+    except sqlite3.Error as exc:
+        raise ValueError('Не удалось зарегистрировать запрос. Действие отменено.') from exc

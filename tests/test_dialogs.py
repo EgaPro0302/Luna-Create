@@ -142,3 +142,39 @@ class FileDialogue(unittest.TestCase):
         self.assertEqual(self.ask('Найди файл пропавший'),'Совпадений нет.')
         with self.assertRaises(ValueError):
             self.ask('второй из них')
+
+    def test_crash_replay(self):
+        import subprocess,sys
+        script = """
+import os,sys
+from pathlib import Path
+from luna.engine import Engine
+from luna.access import Access
+folder=Path(sys.argv[1])
+e=Engine(folder)
+e.tool_root=str(folder/'files')
+e.access=Access(folder)
+e.approve=lambda *_:False
+e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,False),
+         lambda _:os._exit(17), lambda _:None, lambda:False,request_id='interrupted')
+"""
+        path = self.root/'run.txt'
+        path.write_text('первая')
+        result = subprocess.run([sys.executable,'-c',script,str(self.e.folder)])
+        self.assertEqual(result.returncode,17)
+        self.assertEqual(path.read_text(),'первая\nвторая')
+        with self.assertRaisesRegex(ValueError,'принят'):
+            self.e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,False),
+                          lambda _:None,lambda _:None,lambda:False,request_id='interrupted')
+        self.assertEqual(path.read_text(),'первая\nвторая')
+
+    def test_cancel_generation(self):
+        self.act('Создай файл январь.txt и запиши туда «исходник»')
+        stop = []
+        def generate(*args):
+            stop.append(True)
+            return 'Холодная зима\nСнег идёт'
+        with patch('luna.structure.generate',side_effect=generate),self.assertRaises(InterruptedError):
+            perform(self.e,None,'Замени его содержимое на стих из двух строк о зиме',1,
+                    lambda _:None,lambda *_:None,lambda:bool(stop))
+        self.assertEqual((self.root/'январь.txt').read_text(),'исходник')

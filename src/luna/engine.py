@@ -196,7 +196,10 @@ class Engine:
         self.receipt = None
         import uuid
         self.request_id = request_id or uuid.uuid4().hex
-        if request_id:
+        if request_id is not None and self.folder is not None:
+            from .storage import claim_request
+            claim_request(self.folder,request_id)
+        elif request_id:
             if request_id in self.seen_requests:
                 raise ValueError('Этот запрос уже был принят. Проверь результат перед повтором.')
             self.seen_requests.add(request_id)
