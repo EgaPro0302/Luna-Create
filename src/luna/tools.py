@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 from .file_tools import ACTIONS, execute
+from .output_filter import VisibleText
 
 TOOLS = {**ACTIONS, 'proofread':'Исправление текста', 'get_desktop_screenshot':'Снимок экрана', 'chat':'Ответ без инструментов'}
 SCHEMA = dict(type='object', properties={
@@ -48,6 +49,7 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
     if stream_piece is None:
         result = client.post('/v1/chat/completions',json=payload).raise_for_status().json()
     else:
+        visible = VisibleText()
         parts = []
         reason = None
         with client.stream('POST','/v1/chat/completions',json=dict(payload,stream=True)) as response:
@@ -58,10 +60,11 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
                 if not line.startswith('data:'):
                     continue
                 item = json.loads(line[5:])['choices'][0]
-                if piece:=item['delta'].get('content'):
+                if piece:=visible.feed(item['delta'].get('content') or ''):
                     stream_piece(piece)
                     parts.append(piece)
                 reason = item.get('finish_reason') or reason
+        visible.finish()
         result = {'choices':[{'message':{'content':''.join(parts)},'finish_reason':reason}]}
     try:
         choice = result['choices'][0]
@@ -69,6 +72,15 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
             raise ValueError
     except (IndexError,KeyError,TypeError,ValueError) as exc:
         raise ValueError('Неполный ответ локальной модели.') from exc
+    message = choice['message']
+    if message.get('tool_calls') or message.get('function_call'):
+        raise ValueError('Неожиданный вызов инструмента. Действие отменено.')
+    if stream_piece is None:
+        visible = VisibleText()
+        message['content'] = visible.feed(message['content'])
+        visible.finish()
+    if not message['content'].strip():
+        raise ValueError('Пустой ответ локальной модели.')
     if allow_partial and choice['finish_reason']=='length' and choice['message']['content'].strip():
         return choice['message']['content'].strip()+'… (достигнут предел ответа)'
     if choice['finish_reason']!='stop' or not choice['message'].get('content'):
@@ -82,7 +94,11 @@ def plan(client, model, question, last=''):
     raw = complete(client,model,messages,384,
                    response_format=dict(type='json_schema',json_schema=dict(name='action',schema=SCHEMA)))
     try:
-        data = json.loads(raw)
+        def unique(pairs):
+            if len(dict(pairs))!=len(pairs):
+                raise ValueError('Повтор поля действия. Уточни запрос.')
+            return dict(pairs)
+        data = json.loads(raw,object_pairs_hook=unique)
     except json.JSONDecodeError as exc:
         raise ValueError('Не удалось разобрать действие. Уточни запрос.') from exc
     if (not isinstance(data,dict) or set(data)!={'tool','path','value'} or

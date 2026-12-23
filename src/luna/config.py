@@ -22,4 +22,7 @@ def available_models():
     choices = [MODEL]
     if LARGER_FILE.is_file() and LARGER_FILE.stat().st_size==LARGER_SIZE:
         choices.append(LARGER_MODEL)
+    from .qwen35 import MODEL as four, PROFILE
+    if four.path.is_file() and not four.path.is_symlink() and four.path.stat().st_size==four.size:
+        choices.append(PROFILE)
     return choices

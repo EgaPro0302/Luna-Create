@@ -33,6 +33,7 @@ class Engine:
         self.serving = False
         self.running_threads = None
         self.threads = 4
+        self.identity = None
         self.verified = None
         self.folder = folder
         self.limit = self.requested = limit
@@ -54,19 +55,40 @@ class Engine:
         if self.interrupted is not None:
             self.interrupted.wait(timeout=5)
             self.interrupted = None
+        from .vision import NAME, WEIGHTS
+        from . import qwen35 as q
+        paths = {NAME:[w[0] for w in WEIGHTS],MODEL:[RUNTIME/'qwen.gguf'],
+                 LARGER_MODEL:[LARGER_FILE],q.PROFILE:[q.MODEL.path],
+                 q.VISION:[q.MODEL.path,q.PROJECTOR.path]}
+        if self.model not in paths:
+            raise ValueError('Неизвестная модель.')
+        def identity():
+            from .file_tools import stamp
+            return (self.model,self.requested,self.threads,
+                    tuple(stamp(path.stat()) if path.is_file() else None for path in paths[self.model]))
+        current = identity()
         if self.process and self.process.poll() is None:
             try:
-                with self.client() as client:
-                    if client.get('/health',timeout=3).is_success:
-                        return
+                if self.identity==current:
+                    with self.client() as client:
+                        if client.get('/health',timeout=3).is_success:
+                            return
             except httpx.HTTPError:
                 pass
             self.stop()
         Path(self.sock).unlink(missing_ok=True)
-        model = RUNTIME/'qwen.gguf'
-        from .vision import NAME, WEIGHTS
+        model = paths[self.model][0]
         extra = []
-        if self.model==NAME:
+        if self.model in (q.PROFILE,q.VISION):
+            if self.verified!=current:
+                q.MODEL.verify(cancelled)
+                if self.model==q.VISION:
+                    q.PROJECTOR.verify(cancelled)
+                self.verified = current
+            extra = ['--jinja','--reasoning','off','--chat-template-kwargs','{"enable_thinking":false}']
+            if self.model==q.VISION:
+                extra += ['--mmproj',str(q.PROJECTOR.path),'--image-max-tokens','768']
+        elif self.model==NAME:
             model = WEIGHTS[0][0]
             extra = ['--mmproj',str(WEIGHTS[1][0]),'--image-max-tokens','768']
         elif self.model==LARGER_MODEL:
@@ -74,7 +96,7 @@ class Engine:
             model = LARGER_FILE
             if not model.is_file() or model.stat().st_size!=LARGER_SIZE:
                 raise ValueError('Модель 3B недоступна. Выбери 1.5B в настройках.')
-            stamp = model.stat().st_ctime_ns
+            stamp = current
             if self.verified!=stamp:
                 checksum = hashlib.sha256()
                 with model.open('rb') as stream:
@@ -89,7 +111,7 @@ class Engine:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
         from .resources import memory,GIB
         available = memory().get('MemAvailable')
-        minimum = 3 if self.model==NAME else 4 if self.model==LARGER_MODEL else 1.5
+        minimum = 5 if self.model in (q.PROFILE,q.VISION) else 3 if self.model==NAME else 4 if self.model==LARGER_MODEL else 1.5
         if available is not None and available<minimum*GIB:
             raise ValueError(f'Для загрузки модели освободи минимум {minimum} ГиБ RAM.')
         self.running_threads = self.threads
@@ -108,6 +130,11 @@ class Engine:
                     raise RuntimeError('Не удалось запустить llama-server.')
                 try:
                     if c.get('/health',timeout=1).is_success:
+                        aliases = c.get('/v1/models',timeout=3).raise_for_status().json()['data']
+                        if not any(row['id']==self.model for row in aliases) or current!=identity():
+                            self.stop()
+                            raise ValueError('Модель изменилась или сервер сообщил другое имя.')
+                        self.identity = current
                         self.limit = c.get('/props',timeout=3).raise_for_status().json()['default_generation_settings']['n_ctx']
                         if self.limit != self.requested:
                             self.stop()
@@ -256,6 +283,8 @@ class Engine:
                 self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()
             status(used)
             payload = dict(model=self.model,messages=messages,stream=True,seed=42,max_tokens=self.output,temperature=.15 if groups else .25)
+            from .output_filter import VisibleText
+            visible = VisibleText()
             complete = False
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
@@ -268,12 +297,16 @@ class Engine:
                     if not line.startswith('data:'):
                         continue
                     choice = json.loads(line[5:])['choices'][0]
-                    if piece:=choice['delta'].get('content'):
+                    if choice['delta'].get('tool_calls'):
+                        raise ValueError('Модель предложила неподдерживаемое действие.')
+                    if piece:=visible.feed(choice['delta'].get('content') or ''):
                         emit(piece)
                     if choice.get('finish_reason'):
                         complete = True
                     if choice.get('finish_reason')=='length':
                         emit('\n\n[Достигнут лимит ответа]')
+            if not cancelled():
+                visible.finish()
             if not complete and not cancelled():
                 raise RuntimeError('Модель прервала ответ. Повторите запрос.')
         return source

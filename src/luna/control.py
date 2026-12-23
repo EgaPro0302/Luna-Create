@@ -6,6 +6,7 @@ from PySide6.QtCore import QProcess,QThread,Qt,QTimer
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,
     QMessageBox,QPlainTextEdit)
 from .backups import backup
+from . import qwen35 as q
 from .config import ROOT,RUNTIME,MODEL,LARGER_MODEL,LARGER_FILE,LARGER_SHA,FLASH,available_models
 
 
@@ -34,7 +35,7 @@ class Control(QDialog):
         self.box.setContentsMargins(24,22,24,22)
         self.box.addWidget(QLabel('Модели и диагностика',objectName='brand'))
         self.combo = QComboBox()
-        self.combo.addItems([MODEL,LARGER_MODEL])
+        self.combo.addItems([MODEL,LARGER_MODEL,q.PROFILE])
         self.combo.setCurrentText(self.engine.model)
         self.box.addWidget(self.combo)
         self.details = QPlainTextEdit(readOnly=True)
@@ -54,7 +55,8 @@ class Control(QDialog):
         for items in [[('Загрузить',self.load),('Остановить',self.stop),('Настройки',parent.options),
                        ('Проверить SHA-256',self.verify)],
                       [('Установить 3B',self.install),('Убрать 3B',self.remove),
-                       ('Проверить БД и создать копию',self.snapshot),('Закрыть',self.accept)]]:
+                       ('Проверить БД и создать копию',self.snapshot),('Закрыть',self.accept)],
+                      [('Установить Luna-1.5 (тестовая)',self.install_four)]]:
             line = QHBoxLayout()
             self.box.addLayout(line)
             for title,fn in items:
@@ -73,7 +75,7 @@ class Control(QDialog):
     def refresh(self,*args):
         model = self.combo.currentText()
         larger = model==LARGER_MODEL
-        self.path = LARGER_FILE if larger else RUNTIME/'qwen.gguf'
+        self.path = q.MODEL.path if model==q.PROFILE else LARGER_FILE if larger else RUNTIME/'qwen.gguf'
         size = self.path.stat().st_size/1e9 if self.path.is_file() else 0
         ram = int(next(l.split()[1] for l in Path('/proc/meminfo').read_text().splitlines() if l.startswith('MemAvailable:')))/1048576
         e = self.engine
@@ -85,7 +87,7 @@ class Control(QDialog):
                 status = f'PID {e.process.pid}  ·  RSS {int(line.split()[1])/1048576:.2f} ГиБ'
             except (OSError,StopIteration):
                 status = 'завершение'
-        need = 6 if larger else 3
+        need = 5 if model==q.PROFILE else 6 if larger else 3
         self.details.setPlainText(f'{FLASH}   /   CPU · потоков {e.running_threads if running else e.threads} · Q4_K_M\n\n'
             f'{model}   ·   {size:.2f} ГБ\n{self.path.resolve()}\n'
             f'Для окна 8192 ориентир {need} ГиБ RAM, доступно {ram:.1f} ГиБ.\n'
@@ -93,6 +95,12 @@ class Control(QDialog):
             f'Активная конфигурация · {e.model}\n{status}\n'
             f'Контекст {e.limit} · ответ {e.output} · температура 0,25 / 0,15 с файлами · seed 42\n\n'
             f'Данные · {self.host.folder}')
+        if model==q.PROFILE:
+            self.details.appendPlainText(f'Qwen Team · Qwen3.5-4B · ggml-org · Apache-2.0\n'
+                f'Ревизия {q.REVISION} · Q4_K_M · thinking выключен\n'
+                f'Ожидаемый SHA-256 {q.MODEL.sha}\n{q.BASE+q.MODEL.name}\n'
+                f'Backend · {RUNTIME/"llama-server"}')
+        self.buttons[-1].setEnabled(not q.MODEL.path.exists())
         self.buttons[0].setEnabled(model in available_models() and not self.host.job)
         self.buttons[1].setEnabled(bool(running and not self.host.job))
         self.buttons[3].setEnabled(bool(size))
@@ -142,10 +150,14 @@ class Control(QDialog):
     def verify(self,checked=False,move=False):
         base=(ROOT/'SHA256SUMS').read_text().splitlines()[1].split()[0]
         path=RUNTIME/'qwen.gguf' if move else self.path
-        digest=LARGER_SHA if path==LARGER_FILE else base
+        digest=q.MODEL.sha if path==q.MODEL.path else LARGER_SHA if path==LARGER_FILE else base
         self.command(['sha256sum','-c','-'],move)
         self.worker.write(f'{digest}  {path}\n'.encode())
         self.worker.closeWriteChannel()
+
+    def install_four(self):
+        if QMessageBox.question(self,'Luna-1.5','Скачать Qwen3.5-4B (3,03 ГБ) с Hugging Face?')==QMessageBox.Yes:
+            self.command(['bash','install-4b.sh'])
 
     def install(self):
         if QMessageBox.question(self,'Установить 3B','Скачать 2,1 ГБ с Hugging Face? Для работы желательно 6 ГиБ свободной памяти.')==QMessageBox.Yes:
