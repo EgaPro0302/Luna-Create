@@ -42,9 +42,27 @@ proofread найти, прочитать и исправить ошибки до
 """
 
 
-def complete(client, model, messages, tokens, *, allow_partial=False, **options):
-    result = client.post('/v1/chat/completions',json=dict(model=model,messages=messages,
-                         temperature=options.pop('temperature',0), max_tokens=tokens, **options)).raise_for_status().json()
+def complete(client, model, messages, tokens, *, allow_partial=False, stream_piece=None, **options):
+    payload = dict(model=model,messages=messages,temperature=options.pop('temperature',0),
+                   max_tokens=tokens,**options)
+    if stream_piece is None:
+        result = client.post('/v1/chat/completions',json=payload).raise_for_status().json()
+    else:
+        parts = []
+        reason = None
+        with client.stream('POST','/v1/chat/completions',json=dict(payload,stream=True)) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if line.strip()=='data: [DONE]':
+                    break
+                if not line.startswith('data:'):
+                    continue
+                item = json.loads(line[5:])['choices'][0]
+                if piece:=item['delta'].get('content'):
+                    stream_piece(piece)
+                    parts.append(piece)
+                reason = item.get('finish_reason') or reason
+        result = {'choices':[{'message':{'content':''.join(parts)},'finish_reason':reason}]}
     try:
         choice = result['choices'][0]
         if not isinstance(choice['message']['content'],str) or not choice.get('finish_reason'):
@@ -138,10 +156,28 @@ def correct(engine,client,path,progress,cancelled):
     return path
 
 
+def needs_planner(question):
+    """Keep ambiguous requests on the existing path. Never infer an action here."""
+    q = question.strip().casefold()
+    if re.search(r'файл|папк|запиш|сохран|документ|экран|окн[оае]|рабоч[еи]|монитор|вложени|создай|удали|откро|компьютер|сейчас делаю|прочитай|переименуй|добавь|\.[a-z]{2,5}\b|\n',q):
+        return True
+    return not re.match(r'^(?:привет\b|здравствуй|спасибо\b|как дела\b|кто ты\b|как тебя зовут|'
+                        r'сколько (?:будет|получится)\b|что такое\b|объясни (?:почему|как|что)\b|'
+                        r'назови |какая |когда |переведи на |почему |расскажи (?:о |про )|'
+                        r'напиши (?:\w+ )?(?:сказку|историю|рассказ|стих|эссе)\b)',q)
+
+
 def perform(engine, client, question, chat, emit, progress, cancelled):
     progress('', 'Анализ запроса')
     key = (engine.folder,chat,engine.tool_root)
-    call = plan(client,engine.model,question,engine.last_files.get(key,''))
+    read = re.fullmatch(r'(?:прочитай|открой|покажи) (?:файл )?([\w-]+\.(?:txt|md|csv|log|json|pdf|docx|xlsx))',question,re.I)
+    create = re.fullmatch(r'создай (?:на рабочем столе )?файл ([\w-]+\.(?:txt|md)) и запиши туда ([^\n]+)',question,re.I)
+    if read:
+        call = dict(tool='read_file',path=read[1],value='')
+    elif create and not re.search(r'мои заметки|экспорт|содержимое|скопируй',create[2],re.I):
+        call = dict(tool='create_file',path=create[1],value=create[2])
+    else:
+        call = plan(client,engine.model,question,engine.last_files.get(key,''))
     tool = call['tool']
     if cancelled():
         raise InterruptedError
@@ -245,21 +281,7 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             'move_file':'Файл перемещён', 'rename_file':'Файл переименован',
         }[tool]
         location = result if tool in ('move_file','rename_file') else path
-        variants = [confirmation+' · '+location, 'Готово. '+confirmation+' · '+location]
-        schema = dict(type='object',properties=dict(answer=dict(type='string',enum=variants)),
-                      required=['answer'],additionalProperties=False)
-        answer = variants[0]
-        try:
-            raw = complete(client,engine.model,[dict(role='user',content=question),
-                           dict(role='user',content='Результат инструмента: '+result)],160,
-                           response_format=dict(type='json_schema',json_schema=dict(name='receipt',schema=schema)))
-            selected = json.loads(raw)['answer']
-            if selected in variants:
-                answer = selected
-        except Exception:
-            # A failed or interrupted acknowledgement cannot undo the change.
-            pass
-        emit(answer)
+        emit(confirmation+' · '+location)
         return 'Локальные файлы · '+str(engine.tool_root)
     if cancelled():
         raise InterruptedError

@@ -1,5 +1,7 @@
 """Desktop metadata only. Walk directory descriptors under the existing file capability."""
 from datetime import datetime
+from collections import OrderedDict
+from functools import lru_cache
 import mimetypes
 import os
 from pathlib import Path
@@ -10,9 +12,17 @@ from PySide6.QtCore import QStandardPaths
 from .file_tools import components, directory, directory_root, validate_root
 
 
+@lru_cache(maxsize=512)
+def metadata(name,is_dir,size,mtime_ns):
+    kind = 'папка' if is_dir else (mimetypes.guess_type(name)[0] or 'файл')+f' · {size} Б'
+    stamp = datetime.fromtimestamp(mtime_ns/1e9).strftime('%d.%m.%Y %H:%M')
+    return f' · {kind} · {stamp}'
+
+
 class DesktopInventory:
     def __init__(self, engine):
         self.engine = engine
+        self.names = OrderedDict()
         self.root = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
 
     def list(self, question, cancelled, overview=False):
@@ -42,42 +52,76 @@ class DesktopInventory:
                     raise ValueError('Папка изменилась.')
             rows, remaining, skipped = [], 5000, False
 
-            def walk(fd, prefix, depth):
-                nonlocal remaining, skipped
+            def version(fd):
+                s = os.fstat(fd)
+                return s.st_dev,s.st_ino,s.st_ctime_ns,s.st_mtime_ns
+
+            def candidates(fd):
+                # Cache only names and traversal positions. Every returned file is
+                # re-statted without following links, including on identical searches.
+                key = version(fd),needle,recursive
+                if key in self.names:
+                    self.names.move_to_end(key)
+                    yield from self.names[key]
+                    return
+                found = []
+                pos = 0
+                budget = remaining
                 with os.scandir(fd) as entries:
-                    for item in entries:
+                    for pos,item in enumerate(entries,1):
                         if cancelled():
                             raise InterruptedError
-                        if remaining<=0 or len(rows)>=100:
-                            skipped = True
-                            return
-                        remaining -= 1
+                        if pos>budget:
+                            break
                         name = item.name
                         try:
+                            if needle not in name.casefold() and not (recursive and item.is_dir(follow_symlinks=False)):
+                                continue
                             components(name)
-                            info = item.stat(follow_symlinks=False)
-                            is_dir = stat.S_ISDIR(info.st_mode)
-                            if is_dir and recursive and depth<8:
-                                with directory(fd,[name]) as child:
-                                    walk(child,prefix+name+'/',depth+1)
-                            if not is_dir and (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1):
-                                continue
-                            if (dirs and not is_dir) or (files and is_dir) or needle not in name.casefold():
-                                continue
-                            if folder and q.startswith('есть ли') and needle!=name.casefold():
-                                continue
-                            if ext and Path(name).suffix.casefold()!='.'+ext[1]:
-                                continue
-                            if len(rows)>=100:
-                                skipped = True
-                                return
-                            kind = 'папка' if is_dir else (mimetypes.guess_type(name)[0] or 'файл')+f' · {info.st_size} Б'
-                            stamp = datetime.fromtimestamp(info.st_mtime).strftime('%d.%m.%Y %H:%M')
-                            rows.append(prefix+name+('/' if is_dir else '')+('' if overview else f' · {kind} · {stamp}'))
                         except ValueError:
                             continue
-                        except OSError:
+                        found.append((pos,name))
+                    found.append((pos,None))
+                if pos<=budget and key[0]==version(fd) and len(needle)<=256:
+                    self.names[key] = tuple(found)
+                    while len(self.names)>32 or sum(map(len,self.names.values()))>6000:
+                        self.names.popitem(last=False)
+                yield from found
+
+            def walk(fd, prefix, depth):
+                nonlocal remaining, skipped
+                last = 0
+                for pos,name in candidates(fd):
+                    if cancelled():
+                        raise InterruptedError
+                    remaining -= pos-last
+                    last = pos
+                    if remaining<0 or len(rows)>=100:
+                        skipped = True
+                        return
+                    if name is None:
+                        break
+                    try:
+                        info = os.stat(name,dir_fd=fd,follow_symlinks=False)
+                        is_dir = stat.S_ISDIR(info.st_mode)
+                        if is_dir and recursive and depth<8:
+                            with directory(fd,[name]) as child:
+                                walk(child,prefix+name+'/',depth+1)
+                        if not is_dir and (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1):
+                            continue
+                        if (dirs and not is_dir) or (files and is_dir) or needle not in name.casefold():
+                            continue
+                        if folder and q.startswith('есть ли') and needle!=name.casefold():
+                            continue
+                        if ext and Path(name).suffix.casefold()!='.'+ext[1]:
+                            continue
+                        if len(rows)>=100:
                             skipped = True
+                            return
+                        suffix = '' if overview else metadata(name,is_dir,info.st_size,info.st_mtime_ns)
+                        rows.append(prefix+name+('/' if is_dir else '')+suffix)
+                    except OSError:
+                        skipped = True
             with directory(base,names) as fd:
                 walk(fd,'',0)
         e.access.record('Список рабочего стола',str(root),'Выполнено')

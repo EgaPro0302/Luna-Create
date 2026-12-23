@@ -145,6 +145,9 @@ class Finder(QDialog):
     def finish(self):
         job,self.job = self.job,None
         job.deleteLater()
+        if hasattr(self,'exit_result'):
+            super().done(self.exit_result)
+            return
         if self.pending:
             self.pending = False
             self.start()
@@ -170,8 +173,9 @@ class Finder(QDialog):
         self.pending = False
         if self.job:
             self.job.requestInterruption()
-            self.job.finished.disconnect(self.finish)
-            self.job.wait()
+            self.exit_result = result
+            self.setEnabled(False)
+            return
         super().done(result)
 
 

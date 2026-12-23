@@ -1,5 +1,6 @@
 """Deterministic desktop requests. Model output never dispatches actions."""
 import re
+from concurrent.futures import ThreadPoolExecutor
 from .inventory import DesktopInventory
 from .windows import WindowManager, DesktopController
 from .vision import VisionEngine
@@ -101,17 +102,36 @@ class DesktopAgent:
             return self.inventory.list(question,cancelled)
         if kind=='overview':
             sections = []
-            try:
-                frame = self.monitor(cancelled)
-            except ValueError as exc:
-                frame = None
-                sections.append(str(exc))
-            for obtain in (lambda:self.windows.format(self.windows.list(),compact=True),
-                           lambda:self.inventory.list(question,cancelled,True)):
+            def files():
+                return self.inventory.list(question,cancelled,True)
+
+            def windows():
+                return self.windows.format(self.windows.list(),compact=True)
+
+            # A cold portal or a one-shot file grant may need a modal dialog.
+            # Never race those prompts or query KWin while its picker has focus.
+            def grab():
                 try:
-                    sections.append(obtain())
-                except (ValueError,OSError) as exc:
+                    return self.monitor(cancelled)
+                except ValueError as exc:
                     sections.append(str(exc))
+                    return None
+
+            live = self.engine.screen.state=='Активно'
+            frame = None if live else grab()
+            with ThreadPoolExecutor(max_workers=2,thread_name_prefix='desktop') as pool:
+                window_task = pool.submit(windows)
+                trusted = self.engine.access.allows(self.inventory.root,'list_directory')
+                file_task = pool.submit(files) if trusted else None
+                if live:
+                    frame = grab()
+                for obtain in (window_task.result,file_task.result if file_task else files):
+                    try:
+                        sections.append(obtain())
+                    except InterruptedError:
+                        raise
+                    except (ValueError,OSError) as exc:
+                        sections.append(str(exc))
             if frame and self.engine.screen.source!=1:
                 sections.insert(0,'Захват монитора остановлен.')
             elif frame:

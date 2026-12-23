@@ -1,5 +1,6 @@
 import subprocess, tempfile, time, json
 from pathlib import Path
+from contextlib import contextmanager
 import httpx
 from .config import RUNTIME, MODEL, DEFAULT_CONTEXT, OUTPUT
 from .config import LARGER_MODEL, LARGER_FILE, LARGER_SIZE, LARGER_SHA, ANSWER_LIMITS
@@ -8,6 +9,16 @@ from .core import analyze, route, context
 from .provenance import revision
 from .context import build
 
+@contextmanager
+def serving(engine):
+    engine.serving = True
+    try:
+        with engine.client() as client:
+            yield client
+    finally:
+        engine.serving = False
+
+
 class Engine:
     def __init__(self, folder=None, limit=DEFAULT_CONTEXT, model=MODEL, output=OUTPUT):
         self.model = model
@@ -15,8 +26,10 @@ class Engine:
         self.tool_root = self.approve = None
         self.last_files = {}
         self.screen = self.vision = self.access = None
-        self.desktop = None
-        self.threads = 6
+        self.preview = self.desktop = self.resources = None
+        self.serving = False
+        self.running_threads = None
+        self.threads = 4
         self.verified = None
         self.folder = folder
         self.limit = self.requested = limit
@@ -71,8 +84,16 @@ class Engine:
                 self.verified = stamp
         elif not model.exists() or model.stat().st_size != 1117320736:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
+        from .resources import memory,GIB
+        available = memory().get('MemAvailable')
+        minimum = 3 if self.model==NAME else 4 if self.model==LARGER_MODEL else 1.5
+        if available is not None and available<minimum*GIB:
+            raise ValueError(f'Для загрузки модели освободи минимум {minimum} ГиБ RAM.')
+        self.running_threads = self.threads
+        if self.resources and self.resources.load.pressure:
+            self.running_threads = min(3,self.threads)
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
-            '--offline', *extra, '--host', self.sock, '--no-webui', '-t',str(self.threads),'-c',str(self.requested),'-np','1','-a',self.model],
+            '--offline','--cache-ram','256', *extra, '--host', self.sock, '--no-webui', '-t',str(self.running_threads),'-c',str(self.requested),'-np','1','-a',self.model],
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         with self.client() as c:
             deadline = time.monotonic()+60
@@ -105,8 +126,11 @@ class Engine:
                 self.process.wait()
 
     def close(self):
+        if self.resources and self.resources.engine is self:
+            self.resources.close()
         if self.desktop:
             self.desktop.controller.stop.set()
+            self.desktop.windows.close()
         if self.screen:
             self.screen.stop(shutdown=True)
         if self.vision:
@@ -115,14 +139,24 @@ class Engine:
         self.stop()
         self.temp.cleanup()
 
+    def cancel_request(self):
+        # Indexing and portal waits cancel cooperatively. Only a blocking model
+        # request needs its own process interrupted.
+        if self.serving:
+            self._kill()
+        if (vision:=self.vision) and vision.serving:
+            vision._kill()
+
     def interrupt(self):
         if vision := self.vision:
             vision.interrupt()
+        self._kill()
+
+    def _kill(self):
         process = self.process
         if process and process.poll() is None:
             self.interrupted = process
             process.kill()
-            process.wait(timeout=3)
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
         self.excerpts = ""
@@ -144,6 +178,8 @@ class Engine:
                 self.intent = 'Рабочий стол'
                 try:
                     result = self.desktop.run(action,question,progress,cancelled)
+                except InterruptedError:
+                    raise
                 except OSError as exc:
                     raise ValueError('Нет доступа к папке или службе рабочего стола.') from exc
                 if cancelled():
@@ -177,12 +213,12 @@ class Engine:
         if cancelled():
             raise InterruptedError()
         self.start(cancelled)
-        with self.client() as c:
+        with serving(self) as c:
             from .structure import shape,generate
             spec = shape(question) if not paths and not any(ext in question.lower() for ext in ('.txt','.md','файл','экран')) else None
             if not spec and self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
-                from .tools import perform
-                if source := perform(self,c,question,chat,emit,progress,cancelled):
+                from .tools import perform, needs_planner
+                if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
                     return source
             history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,1800 if spec else self.output,extracts)

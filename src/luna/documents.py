@@ -1,4 +1,6 @@
 import re, json, zipfile
+from collections import OrderedDict
+from threading import Lock
 from pathlib import Path
 from .router import classify
 
@@ -153,7 +155,39 @@ def indexed(path, cache, cancelled, progress):
         db.close()
 
 
+_results = OrderedDict()
+_results_lock = Lock()
+
+
 def ranked(path, question, cache=None, cancelled=lambda:False, progress=lambda _:None):
+    if cancelled():
+        raise InterruptedError
+    path = Path(path).resolve(strict=True)
+    if not cache or len(question)>2048:
+        return _ranked(path,question,cache,cancelled,progress)
+    db = Path(cache).resolve()
+    key = db,path,stamp(path),question
+    if db.is_file():
+        rev = stamp(db)
+        with _results_lock:
+            entry = _results.get(key)
+            if entry and entry[0]==rev:
+                _results.move_to_end(key)
+                return list(entry[1]),entry[2]
+    rows,total = _ranked(path,question,cache,cancelled,progress)
+    if cancelled():
+        raise InterruptedError
+    if stamp(path)!=key[2]:
+        raise ValueError('Документ изменился при чтении. Повторите запрос.')
+    if db.is_file() and sum(len(a)+len(b) for a,b in rows)<=16384:
+        with _results_lock:
+            _results[key] = stamp(db),tuple(rows),total
+            if len(_results)>16:
+                _results.popitem(last=False)
+    return rows,total
+
+
+def _ranked(path, question, cache=None, cancelled=lambda:False, progress=lambda _:None):
     from .memory import terms
     path = Path(path).resolve(strict=True)
     if path.suffix.lower()==".txt":

@@ -1,4 +1,4 @@
-"""One-shot KWin scripting bridge. No installed scripts, shortcuts or journal output."""
+"""On-demand KWin scripting bridge. No installed scripts, shortcuts or journal output."""
 import json
 from pathlib import Path
 import re
@@ -59,10 +59,11 @@ def snapshot(target):
             raise RuntimeError('KWin refused script')
         try:
             call('/Scripting/Script'+str(number), 'org.kde.kwin.Script', 'run')
-            GLib.timeout_add(2000, loop.quit)
+            timer = GLib.timeout_add(2000, loop.quit)
             loop.run()
             if not result:
                 raise TimeoutError('KWin did not return window metadata')
+            GLib.source_remove(timer)
             return result[0]
         finally:
             call('/Scripting', SCRIPTING, 'unloadScript', '(s)', (name,))
@@ -70,4 +71,8 @@ def snapshot(target):
 
 
 if __name__ == '__main__':
-    print(snapshot(sys.argv[1] if len(sys.argv)>1 else ''))
+    if sys.argv[1:]==['--worker']:
+        for line in sys.stdin:
+            print(snapshot(json.loads(line)),flush=True)
+    else:
+        print(snapshot(sys.argv[1] if len(sys.argv)>1 else ''))

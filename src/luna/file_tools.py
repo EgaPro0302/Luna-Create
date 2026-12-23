@@ -1,4 +1,5 @@
 """One explicit directory capability per request. Linux dir_fd operations only."""
+import codecs
 import ctypes
 import fnmatch
 import os
@@ -68,6 +69,33 @@ def snapshot(fd, name, info):
         return data
 
 
+def contains_text(fd,name,info,needle,cancelled):
+    """Bound memory while validating the entire revision, including after a hit."""
+    decoder = codecs.getincrementaldecoder('utf-8-sig')()
+    folded = needle.casefold()
+    tail = ''
+    matched = False
+    with os.fdopen(os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd),'rb') as stream:
+        if stamp(os.fstat(stream.fileno()))!=stamp(info):
+            raise ValueError('Файл изменился.')
+        remaining = info.st_size
+        while remaining:
+            if cancelled():
+                raise InterruptedError
+            chunk = stream.read(min(65536,remaining))
+            if not chunk:
+                raise ValueError('Файл изменился.')
+            remaining -= len(chunk)
+            text = decoder.decode(chunk,final=not remaining)
+            if not matched:
+                window = tail+text.casefold()
+                matched = folded in window
+                tail = window[-len(folded):]
+        if stamp(os.fstat(stream.fileno()))!=stamp(info):
+            raise ValueError('Файл изменился.')
+    return matched
+
+
 def validate_root(root):
     root = Path(root)
     if not root.is_absolute() or root.resolve()!=root:
@@ -121,9 +149,10 @@ def browse(fd, pattern, cancelled, needle=''):
                                 skipped = True
                                 continue
                             remaining -= info.st_size
-                            data = snapshot(parent,name,info)
-                            if needle.casefold() not in data.decode('utf-8-sig').casefold():
+                            if not contains_text(parent,name,info,needle,cancelled):
                                 continue
+                        except InterruptedError:
+                            raise
                         except (OSError,ValueError):
                             skipped = True
                             continue

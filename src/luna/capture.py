@@ -20,6 +20,23 @@ class ScreenCaptureManager:
         self.closed = False
         self.source = 0
         self.geometry = None
+        self.commands = None
+        self.pressure = False
+        self.analysis = None
+
+    def signal(self,command):
+        with self.condition:
+            if self.commands and not self.stop_event.is_set():
+                try:
+                    self.commands.write(command)
+                    self.commands.flush()
+                except (OSError,ValueError):
+                    pass
+
+    def set_pressure(self,pressure):
+        if pressure!=self.pressure:
+            self.pressure = pressure
+            self.signal(b'-' if pressure else b'+')
 
     @property
     def source_name(self):
@@ -43,6 +60,7 @@ class ScreenCaptureManager:
         with self.condition:
             self.closed |= shutdown
             self.stop_event.set()
+            self.commands = self.analysis = None
             self.frames.clear()
             self.source = 0
             self.geometry = None
@@ -91,6 +109,11 @@ class ScreenCaptureManager:
 
                 process.stdin.write(json.dumps(options).encode()+b'\n')
                 process.stdin.flush()
+                with self.condition:
+                    if not stop.is_set():
+                        self.commands = process.stdin
+                        if self.pressure:
+                            self.signal(b'-')
                 watcher = Thread(target=cancel, daemon=True)
                 watcher.start()
                 try:
@@ -105,6 +128,7 @@ class ScreenCaptureManager:
         except Exception as exc:
             with self.condition:
                 if not stop.is_set():
+                    self.commands = self.analysis = None
                     self.source = 0
                     self.geometry = None
                     self.frames.clear()
@@ -142,6 +166,9 @@ class ScreenCaptureManager:
                         else:
                             prefs.remove('restore')
                         prefs.sync()
+                elif event.get('same') and self.frames:
+                    # A new sample with identical bytes, not a stale cache hit.
+                    self.frames[-1] = (monotonic(), self.frames[-1][1])
                 elif data:
                     self.frames.append((monotonic(), data))
                     self.state = 'Активно'
@@ -157,6 +184,7 @@ class ScreenCaptureManager:
             deadline = monotonic()+110
             result = [self.previous] if count == 2 and self.previous else []
             after = monotonic()
+            self.signal(b"!")
             while True:
                 if stop.is_set():
                     raise InterruptedError
@@ -173,6 +201,7 @@ class ScreenCaptureManager:
                         self.previous = latest
                         return [frame for _, frame in result]
                     after = latest[0]+.8
+                    self.signal(b"!")
                     deadline = min(deadline, monotonic()+6)
                 if monotonic() > deadline:
                     self.stop()

@@ -53,6 +53,7 @@ class Input(QPlainTextEdit):
 class Job(QThread):
     permission = Signal(object)
     piece = Signal(str)
+    preview = Signal(str)
     usage = Signal(int)
     progress = Signal(str,str)
     def __init__(self,engine,args=None):
@@ -74,6 +75,7 @@ class Job(QThread):
             if self.args is None:
                 self.engine.start(self.isInterruptionRequested)
             else:
+                self.engine.preview = self.preview.emit
                 self.engine.approve = self.ask
                 self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit)
         except InterruptedError:
@@ -90,6 +92,7 @@ class Job(QThread):
             self.error = str(exc) if isinstance(exc,(ValueError,RuntimeError)) else 'Нет ответа от модели. Повторите запрос или запустите bash setup.sh для восстановления.'
 
         finally:
+            self.engine.preview = None
             self.engine.approve = None
 
 
@@ -174,13 +177,17 @@ class Window(QWidget):
         self.engine.access = Access(self.root)
         prefs = self.engine.access.settings()
         self.engine.tool_root = prefs.value('folder',self.desktop) or None
-        self.engine.threads = max(1,min(16,prefs.value('threads',6,type=int)))
+        self.engine.threads = (4 if prefs.value('autoThreads',True,type=bool)
+                               else max(1,min(16,prefs.value('threads',6,type=int))))
         self.access = button('☰    Инструменты' if self.engine.tool_root else 'Автовыбор · выкл.',self.permissions,'nav')
         nav.addWidget(self.access)
         from .capture import ScreenCaptureManager
         manager = self.engine.screen = ScreenCaptureManager(self.engine.access)
         from .desktop import DesktopAgent
         self.engine.desktop = DesktopAgent(self.engine)
+        from .resources import ResourceManager
+        self.engine.resources = ResourceManager(self.engine)
+        self.engine.resources.thread.start()
         controller = self.engine.desktop.controller
         self.control_stop = button('■ Остановить управление',controller.revoke)
         self.control_stop.setStyleSheet('background:#812638;color:white;padding:8px')
@@ -429,7 +436,12 @@ class Window(QWidget):
         view.addWidget(button('Отозвать сохранённое разрешение',revoke))
         threads = QSpinBox()
         threads.setRange(1,16)
-        threads.setValue(self.engine.threads)
+        automatic = QCheckBox('Экономичный профиль CPU · 4 потока')
+        automatic.setChecked(prefs.value('autoThreads',True,type=bool))
+        view.addWidget(automatic)
+        threads.setValue(prefs.value('threads',6,type=int))
+        threads.setDisabled(automatic.isChecked())
+        automatic.toggled.connect(threads.setDisabled)
         threads.setPrefix('Потоки CPU при следующей загрузке моделей  ·  ')
         view.addWidget(threads)
         view.addStretch()
@@ -468,10 +480,11 @@ class Window(QWidget):
                 return
             prefs.setValue('control',allow_control.isChecked())
             prefs.setValue('folder',root or '')
+            prefs.setValue('autoThreads',automatic.isChecked())
             prefs.setValue('threads',threads.value())
             save_screen()
             self.engine.tool_root = root
-            self.engine.threads = threads.value()
+            self.engine.threads = 4 if automatic.isChecked() else threads.value()
             self.engine.last_files.clear()
             self.access.setText('☰    Инструменты' if root else 'Автовыбор · выкл.')
             dialog.accept()
@@ -1015,7 +1028,7 @@ class Window(QWidget):
             self.job.cancelled = True
             self.job.requestInterruption()
             self.pulse.stop()
-            self.engine.interrupt()
+            self.engine.cancel_request()
             self.go.setEnabled(False)
             self.state.setText('Останавливаю…')
         else:
@@ -1088,8 +1101,11 @@ class Window(QWidget):
         self.phase = 'Luna отвечает'
         self.usage.clear()
         self.access.setEnabled(False)
+        self.engine.resources.begin('Запрос' if args else 'Загрузка')
         self.job = Job(self.engine,args)
         self.job.permission.connect(self.authorize)
+        self.previewing = False
+        self.job.preview.connect(self.preview_chunk)
         self.job.piece.connect(self.chunk)
         self.job.usage.connect(self.set_usage)
         self.job.progress.connect(self.file_status)
@@ -1105,7 +1121,14 @@ class Window(QWidget):
                 w.setEnabled(False)
         self.job.start()
 
-    def chunk(self,text):
+    def preview_chunk(self,text):
+        self.chunk(text,True)
+
+    def chunk(self,text,preview=False):
+        # Replace the provisional VL stream with the final, attributed desktop reply.
+        if self.previewing and not preview:
+            self.partial = ''
+        self.previewing = preview
         if not self.partial:
             self.activity('generating')
         self.partial += text
@@ -1113,6 +1136,7 @@ class Window(QWidget):
             self.draw_timer.start()
 
     def done(self):
+        self.engine.resources.finish()
         job,self.job = self.job,None
         self.access.setEnabled(True)
         self.export_btn.setEnabled(not self.export_job)
@@ -1133,7 +1157,7 @@ class Window(QWidget):
         if (job.error or stopped) and not self.intro and not self.effects['reduce']:
             fade(self.notice)
         self.state.setStyleSheet('color:#9bc9b7' if ready else 'color:#e396a1')
-        self.notice.setText(job.error or ('Ответ остановлен. Модель загрузится при следующем запросе.' if stopped else ''))
+        self.notice.setText(job.error or ('Ответ остановлен.' if stopped else ''))
         self.activity('error' if job.error else 'complete' if job.args and not stopped else 'idle')
         if job.args is not None:
             if self.partial and not stopped and not job.error:

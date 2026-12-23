@@ -33,6 +33,7 @@ with tempfile.TemporaryDirectory() as d:
     w.show()
     try:
         wait()
+        initial = w.engine.process
         w.set_files([str(book)])
         w.input.setPlainText('О чём эта книга?')
         w.send()
@@ -43,6 +44,7 @@ with tempfile.TemporaryDirectory() as d:
         t=time.monotonic()
         w.action()
         wait()
+        assert w.engine.process is initial and initial.poll() is None
         print('index cancel',round(time.monotonic()-t,3),w.notice.text(),flush=True)
         db=sqlite3.connect(p/'documents.sqlite3')
         assert db.execute('pragma quick_check').fetchone()==('ok',)

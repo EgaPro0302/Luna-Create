@@ -27,7 +27,11 @@ def check():
         context.iteration(False)
     # The parent closes stdin on stop or exit, even on a crash.
     if select.select([sys.stdin], [], [], 0)[0]:
-        raise InterruptedError
+        commands = os.read(sys.stdin.fileno(),4096)
+        if not commands:
+            raise InterruptedError
+        return commands
+    return b''
 
 
 def close(bus, path, interface):
@@ -75,20 +79,26 @@ def request(bus, method, signature, args, interface=CAST, **options):
 
 def stream(fd, node, fps, width, closed):
     pipeline = Gst.parse_launch(
-        f'pipewiresrc fd={fd} path={node} always-copy=true keepalive-time=500 ! video/x-raw,pixel-aspect-ratio=1/1 ! '
+        f'pipewiresrc fd={fd} path={node} keepalive-time=500 ! video/x-raw,pixel-aspect-ratio=1/1 ! '
         'videoscale name=scale ! videoconvert ! '
         f'video/x-raw,format=RGB,width=(int)[1,{width}],height=(int)[1,{width*3//4}],pixel-aspect-ratio=1/1 ! '
         'pngenc compression-level=1 ! appsink name=frame sync=false max-buffers=1 drop=true')
     # Desktop streams can have irregular timestamps and a nominal rate of 0/1.
     # Throttle before scaling and encoding using the local monotonic clock.
     next_frame = 0.0
+    interval = 1/fps
+    previous = None
+    quiet = 0
+    pressure = False
+    requested_until = time.monotonic()+1
+    quiet_until = 0
 
     def throttle(pad, info):
         nonlocal next_frame
         now = time.monotonic()
         if now < next_frame:
             return Gst.PadProbeReturn.DROP
-        next_frame = now+1/fps
+        next_frame = now+interval
         return Gst.PadProbeReturn.OK
 
     pad = pipeline.get_by_name('scale').get_static_pad('sink')
@@ -99,7 +109,15 @@ def stream(fd, node, fps, width, closed):
         pipeline.set_state(Gst.State.PLAYING)
         deadline = time.monotonic()+12
         while True:
-            check()
+            commands = check()
+            for command in commands:
+                if command == ord('!'):
+                    requested_until = time.monotonic()+.6
+                    next_frame = 0
+                elif command == ord('q'):
+                    quiet_until = time.monotonic()+3
+                else:
+                    pressure = command==ord('-')
             if closed or messages.pop_filtered(Gst.MessageType.ERROR | Gst.MessageType.EOS):
                 raise RuntimeError('Disconnected')
             sample = sink.emit('try-pull-sample', Gst.SECOND//10)
@@ -110,9 +128,22 @@ def stream(fd, node, fps, width, closed):
             deadline = time.monotonic()+5
             buf = sample.get_buffer()
             size = buf.get_size()
-            send(size=size)
-            sys.stdout.buffer.write(buf.extract_dup(0, size))
-            sys.stdout.buffer.flush()
+            data = buf.extract_dup(0, size)
+            if previous==data:
+                quiet += 1
+                send(same=True)
+            else:
+                quiet = 0
+                previous = data
+                send(size=size)
+                sys.stdout.buffer.write(data)
+                sys.stdout.buffer.flush()
+            if time.monotonic()<requested_until:
+                interval = 1/fps
+            else:
+                idle = time.monotonic()>requested_until+2
+                reduce = quiet>=3 or pressure or time.monotonic()<quiet_until
+                interval = max(1/fps, 1.5 if reduce else float(idle))
     finally:
         pipeline.set_state(Gst.State.NULL)
         pad.remove_probe(probe)

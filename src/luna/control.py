@@ -2,7 +2,7 @@
 from pathlib import Path
 import shutil
 import sqlite3
-from PySide6.QtCore import QProcess,QThread,Qt
+from PySide6.QtCore import QProcess,QThread,Qt,QTimer
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,
     QMessageBox,QPlainTextEdit)
 from .backups import backup
@@ -39,6 +39,12 @@ class Control(QDialog):
         self.box.addWidget(self.combo)
         self.details = QPlainTextEdit(readOnly=True)
         self.box.addWidget(self.details)
+        self.resource_label = QLabel()
+        self.box.addWidget(self.resource_label)
+        self.monitor = QTimer(self,interval=1000)
+        self.monitor.timeout.connect(self.update_resources)
+        self.update_resources()
+        self.monitor.start()
         self.result = QLabel()
         self.result.setTextFormat(Qt.PlainText)
         self.result.setWordWrap(True)
@@ -60,6 +66,10 @@ class Control(QDialog):
         self.combo.currentIndexChanged.connect(self.refresh)
         self.refresh()
 
+    def update_resources(self):
+        if self.engine.resources:
+            self.resource_label.setText(self.engine.resources.summary())
+
     def refresh(self,*args):
         model = self.combo.currentText()
         larger = model==LARGER_MODEL
@@ -76,7 +86,7 @@ class Control(QDialog):
             except (OSError,StopIteration):
                 status = 'завершение'
         need = 6 if larger else 3
-        self.details.setPlainText(f'{FLASH}   /   CPU · 6 потоков · Q4_K_M\n\n'
+        self.details.setPlainText(f'{FLASH}   /   CPU · потоков {e.running_threads if running else e.threads} · Q4_K_M\n\n'
             f'{model}   ·   {size:.2f} ГБ\n{self.path.resolve()}\n'
             f'Для окна 8192 ориентир {need} ГиБ RAM, доступно {ram:.1f} ГиБ.\n'
             f'На диске свободно {shutil.disk_usage(ROOT).free/2**30:.1f} ГиБ.\n\n'

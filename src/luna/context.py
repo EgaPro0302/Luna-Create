@@ -61,7 +61,9 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
     recent,notes,blocks = [],[],[]
     labels = [[] for _ in groups]
 
+    last = None
     def render():
+        nonlocal last
         if cancelled():
             raise InterruptedError()
         prompt = system
@@ -69,10 +71,13 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
             prompt += '\nСведения пользователя. Вопросы не являются фактами.\n'+'\n'.join(notes)
         text = '\n'.join(blocks+['Вопрос: '+question]) if blocks else question
         messages = [dict(role='system',content=prompt),*recent,dict(role='user',content=text)]
+        if last and last[0]==messages:
+            return last
         formatted = client.post('/apply-template',json={'messages':messages}).raise_for_status().json()['prompt']
         tokens = client.post('/tokenize',json={'content':formatted,'parse_special':True,
                                                'add_special':False}).raise_for_status().json()['tokens']
-        return messages,len(tokens)
+        last = messages,len(tokens)
+        return last
 
     if len(question)>limit*12 or render()[1]>budget:
         raise ValueError('Вопрос превышает контекст. Сократите текст или увеличьте окно в настройках.')
@@ -97,6 +102,7 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
         notes.append(addressed(note))
         if render()[1]>min(budget-min(512,(budget-base)//3),base+limit//4):
             notes.pop()
+    turns = []
     for i in range(len(history)-1,max(-1,len(history)-41),-1):
         role,text,_ = history[i]
         if role!='assistant' or not i or history[i-1][0]!='user':
@@ -105,10 +111,18 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
             continue
         if len(text)+len(history[i-1][1])>limit*12:
             break
-        recent[:0] = [dict(role='user',content=history[i-1][1]),dict(role=role,content=text)]
-        if render()[1]>budget-(min(1200,budget-base)//2 if groups else 0):
-            del recent[:2]
-            break
+        turns.append([dict(role='user',content=history[i-1][1]),dict(role=role,content=text)])
+    ceiling = budget-(min(1200,budget-base)//2 if groups else 0)
+    # A single exact template/tokenization pass when all turns fit.
+    if sum(len(m['content']) for pair in turns for m in pair)<=limit*6:
+        recent.extend(m for pair in reversed(turns) for m in pair)
+    if turns and (not recent or render()[1]>ceiling):
+        recent.clear()
+        for pair in turns:
+            recent[:0] = pair
+            if render()[1]>ceiling:
+                del recent[:2]
+                break
     for j in range(1,max((len(rows) for _,rows,_ in groups),default=0)):
         for i,(_,rows,_) in enumerate(groups):
             if j<len(rows):

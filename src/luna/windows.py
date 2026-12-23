@@ -4,18 +4,54 @@ import json
 import os
 from pathlib import Path
 import subprocess
-from threading import Event
+from threading import Event, Lock
+import select
 import time
 
 
 class WindowManager:
-    def _query(self, target=''):
-        try:
-            raw = subprocess.run(['/usr/bin/python3','-I',str(Path(__file__).with_name('kwin.py')),target],
-                                 capture_output=True,timeout=9,check=True)
-            windows = json.loads(raw.stdout)
-        except (OSError,subprocess.SubprocessError,ValueError) as exc:
-            raise ValueError('KWin не предоставил список окон. Проверь поддержку сценариев KDE.') from exc
+    def __init__(self):
+        self.lock = Lock()
+        self.worker = None
+
+    def _close(self):
+        worker,self.worker = self.worker,None
+        if worker:
+            worker.stdin.close()
+            worker.stdout.close()
+            try:
+                worker.wait(.4)
+            except subprocess.TimeoutExpired:
+                worker.kill()
+                worker.wait()
+
+    def close(self):
+        with self.lock:
+            self._close()
+
+    def _query(self,target=''):
+        # Reuse imports and D-Bus connection only. Every call runs a fresh KWin query.
+        with self.lock:
+            try:
+                if not self.worker or self.worker.poll() is not None:
+                    self._close()
+                    self.worker = subprocess.Popen(['/usr/bin/python3','-I',str(Path(__file__).with_name('kwin.py')),'--worker'],
+                        stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0)
+                worker = self.worker
+                worker.stdin.write(json.dumps(target).encode()+b'\n')
+                data = bytearray()
+                deadline = time.monotonic()+9
+                while not data.endswith(b'\n'):
+                    if not select.select([worker.stdout],[],[],max(0,deadline-time.monotonic()))[0]:
+                        raise TimeoutError
+                    chunk = worker.stdout.read(65536)
+                    if not chunk or len(data)>4*1024**2:
+                        raise ValueError
+                    data.extend(chunk)
+                windows = json.loads(data)
+            except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                self._close()
+                raise ValueError('KWin не предоставил список окон. Проверь поддержку сценариев KDE.') from exc
         for w in windows:
             if w['pid']==os.getpid():
                 w['app']='Luna'
