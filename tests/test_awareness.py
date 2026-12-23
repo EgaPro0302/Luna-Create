@@ -1,0 +1,138 @@
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock,patch
+
+from luna.access import Access
+from luna.capture import ScreenCaptureManager
+from luna.desktop import DesktopAgent,route
+from luna.engine import Engine
+from luna.windows import WindowManager
+
+
+class Awareness(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base = Path(tmp.name)
+        self.root = base/'Desktop'
+        self.root.mkdir()
+        self.engine = e = Engine(base)
+        self.addCleanup(e.close)
+        e.access = Access(base)
+        e.tool_root = str(self.root)
+        e.approve = Mock(return_value=False)
+        e.screen = ScreenCaptureManager(e.access)
+        e.desktop = self.agent = DesktopAgent(e)
+        self.agent.inventory.root = self.root
+
+    def ask(self,q):
+        result = []
+        self.engine.answer([],q,[],(1,False),result.append,Mock(),lambda:False)
+        return ''.join(result)
+
+    def test_routing(self):
+        for q,want in (
+                ('Какие файлы у меня на рабочем столе?', 'inventory'),
+                ('Что за папки находятся на рабочем столе?', 'inventory'),
+                ('Посмотри, какие файлы лежат на рабочем столе', 'inventory'),
+                ('Какие проекты лежат на рабочем столе?', 'inventory'),
+                ('Что у меня открыто кроме Luna?', 'windows'),
+                ('Какие приложения сейчас открыты?', 'windows'),
+                ('В каком окне открыт VS Code?', 'named'),
+                ('Какое приложение сейчас активно?', 'active'),
+                ('Посмотри, что у меня открыто на компьютере', 'overview'),
+                ('Посмотри, что у меня на рабочем столе', 'overview'),
+                ('Расскажи, что у меня сейчас на рабочем столе, какие файлы и папки там находятся и какие программы открыты', 'overview'),
+                ('Посмотри, что у меня происходит в VS Code', 'inspect'),
+                ('Переключись в VS Code и расскажи, что там происходит', 'inspect'),
+                ('Переключись в Firefox', 'switch'), ('Вернись назад','back'),
+                ('Нажми Alt+Tab','remote'), ('Сдвинь указатель вправо','remote')):
+            self.assertEqual(route(q)[0],want,q)
+        for q in ('Введи пароль','Нажми Ctrl+V','Выполни команду ls','Прочитай файл на рабочем столе',
+                  'Найди на рабочем столе файл notes.txt, прочитай его, исправь ошибки и сохрани результат',
+                  'Какие программы можно установить?', 'Как переключиться в VS Code?'):
+            self.assertIsNone(route(q),q)
+
+    def test_file_permissions(self):
+        for group,expected in [('list','list_directory'),('read','read_file'),('write','write_file')]:
+            self.engine.access.grant(self.root,[group])
+            for tool in ('list_directory','read_file','write_file'):
+                self.assertEqual(self.engine.access.allows(self.root,tool),tool==expected)
+        with self.assertRaisesRegex(ValueError,'разрешения'):
+            self.ask('Какие файлы на рабочем столе?')
+        self.engine.access.grant(self.root,['list'])
+        self.engine.tool_root = None
+        with self.assertRaisesRegex(ValueError,'Выбери'):
+            self.ask('Какие файлы на рабочем столе?')
+
+    def test_inventory(self):
+        self.engine.access.grant(self.root,['list'])
+        folder = self.root/'Luna'
+        folder.mkdir()
+        (folder/'query.TXT').write_text('private contents')
+        (self.root/'unrelated.pdf').touch()
+        (self.root/'.hidden.txt').touch()
+        (self.root/'link.txt').symlink_to(folder/'query.TXT')
+        listing = self.ask('Найди все TXT-файлы')
+        self.assertIn('Luna/query.TXT',listing)
+        self.assertIn('16 Б',listing)
+        self.assertNotIn('private contents',listing)
+        for term in ('hidden','link.txt','unrelated'):
+            self.assertNotIn(term,listing)
+        self.assertIn('Luna/',self.ask('Есть ли у меня папка Luna?'))
+        self.assertIn('query.TXT',self.ask('Покажи содержимое папки Luna'))
+        self.assertIn('query.TXT',self.ask('Найди файл по названию query'))
+        self.assertNotIn('unrelated',self.ask('Какие папки на рабочем столе?'))
+        with self.assertRaises(ValueError):
+            self.ask('Покажи содержимое папки ../Luna')
+        self.engine.approve.assert_not_called()
+
+    def test_source(self):
+        m = self.engine.screen
+        for source,label in [(1,'Монитор'),(2,'Окно'),(0,'Источник не определён')]:
+            line = json.dumps(dict(source=source,token='',persistent=False))+'\n'
+            with self.assertRaises(RuntimeError):
+                m._read(io.BytesIO(line.encode()),m.stop_event,self.engine.access.settings())
+            self.assertEqual(m.source_name,label)
+        m.stop()
+        self.assertEqual(m.source,0)
+
+    def test_window_is_not_monitor(self):
+        self.engine.screen.source = 2
+        with patch.object(self.engine.screen,'collect',return_value=[b'window']), \
+                patch.object(self.agent.windows,'list',return_value=[]), \
+                patch.object(self.agent.vision,'analyze') as analyze:
+            text = self.ask('Что у меня на рабочем столе?')
+            self.assertIn('Окно',text)
+            self.assertIn('Нет разрешения',text)
+            analyze.assert_not_called()
+
+    def test_no_guess(self):
+        item = dict(app='code',resource='code',title='editor',id='id',active=True,
+                    minimized=False,fullscreen=False,output='test')
+        with patch.object(self.agent.windows,'list',return_value=[item]), \
+                patch.object(self.agent.windows,'_query') as focus:
+            with self.assertRaisesRegex(ValueError,'не найдено'):
+                self.ask('Переключись в Firefox')
+            with self.assertRaisesRegex(ValueError,'не разрешено'):
+                self.ask('Переключись в VS Code')
+            focus.assert_not_called()
+        with self.assertRaisesRegex(ValueError,'Несколько'):
+            WindowManager.match([item,item],'VS Code')
+
+    def test_revoke_and_remote_unavailable(self):
+        control = self.agent.controller
+        self.engine.access.settings().setValue('control',True)
+        with patch.dict(os.environ,DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent'):
+            with self.assertRaisesRegex(ValueError,'RemoteDesktop'):
+                self.ask('Сдвинь указатель вправо')
+        self.assertFalse(control.busy)
+        self.ask('Останови управление')
+        self.assertTrue(control.stop.is_set())
+        self.assertFalse(self.engine.access.settings().value('control',True,type=bool))
+        with self.assertRaises(ValueError):
+            control.remote('enter',lambda:False)

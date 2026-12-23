@@ -179,6 +179,12 @@ class Window(QWidget):
         nav.addWidget(self.access)
         from .capture import ScreenCaptureManager
         manager = self.engine.screen = ScreenCaptureManager(self.engine.access)
+        from .desktop import DesktopAgent
+        self.engine.desktop = DesktopAgent(self.engine)
+        controller = self.engine.desktop.controller
+        self.control_stop = button('■ Остановить управление',controller.revoke)
+        self.control_stop.setStyleSheet('background:#812638;color:white;padding:8px')
+        nav.addWidget(self.control_stop)
         self.screen_status = button('',lambda: self.permissions(True),'nav')
         nav.addWidget(self.screen_status)
         self.stop_screen = button('■  Остановить наблюдение',lambda: manager.stop())
@@ -186,7 +192,9 @@ class Window(QWidget):
 
         def update_screen():
             active = manager.state in ('Активно','Подключение','Ожидание разрешения')
-            self.screen_status.setText('● Экран · '+manager.state)
+            self.control_stop.setToolTip(controller.busy)
+            self.control_stop.setVisible(bool(controller.busy))
+            self.screen_status.setText('● '+(manager.source_name if manager.source else 'Экран')+' · '+manager.state)
             self.screen_status.setToolTip(manager.error or 'Управление захватом KDE')
             self.stop_screen.setVisible(active)
 
@@ -328,21 +336,24 @@ class Window(QWidget):
         current = label(root or 'Автовыбор выключен')
         current.setWordWrap(True)
         box.addWidget(current)
-        ordinary = QCheckBox('1  ·  Запомнить доступ к этой папке и её подпапкам')
-        ordinary.setChecked(access.allows(root,'read_file'))
-        ordinary.setEnabled(bool(root))
-        box.addWidget(ordinary)
-        for text in ('Чтение, поиск, создание, замена текста и перенос без запросов.',
-                     '2  ·  Корзина — только после подтверждения.',
-                     '3  ·  Системные команды, root и удаление навсегда запрещены.'):
-            box.addWidget(label(text))
+        groups = {}
+        for key,tool,title in [('list','list_directory','Список файлов и поиск по именам'),
+                               ('read','read_file','Чтение содержимого и поиск по тексту'),
+                               ('write','write_file','Создание, изменение и перемещение')]:
+            field = QCheckBox(title)
+            groups[key] = (field,tool)
+            box.addWidget(field)
+        box.addWidget(label('Отметь разрешения без повторного подтверждения.'))
+        box.addWidget(label('Перенос в корзину всегда требует согласия.'))
 
         def choose(path):
             nonlocal root
             root = path
             current.setText(path or 'Автовыбор выключен')
-            ordinary.setEnabled(bool(path))
-            ordinary.setChecked(access.allows(path,'read_file'))
+            for field,tool in groups.values():
+                field.setEnabled(bool(path))
+                field.setChecked(access.allows(path,tool))
+        choose(root)
 
         def select():
             path = QFileDialog.getExistingDirectory(dialog,'Выбрать папку',self.desktop)
@@ -366,12 +377,18 @@ class Window(QWidget):
         indicator.setWordWrap(True)
         view.addWidget(indicator)
         def refresh():
-            indicator.setText('● '+manager.state+'  '+manager.error)
+            indicator.setText('● '+manager.state+' · '+manager.source_name+'  '+manager.error)
         timer = QTimer(dialog,interval=150)
         timer.timeout.connect(refresh)
         timer.start()
         refresh()
         view.addWidget(label('После выбора в KDE захват идёт до остановки или выхода.'))
+        source = QComboBox()
+        source.addItems(['Монитор','Окно'])
+        source.setCurrentIndex(1 if prefs.value('source',1,type=int)==2 else 0)
+        selector = row(view)
+        selector.addWidget(source)
+        selector.addWidget(button('Сменить источник',lambda:connect_screen(True,True)))
         remember = QCheckBox('Запомнить доступ KDE между сеансами')
         remember.setChecked(prefs.value('screen',True,type=bool))
         view.addWidget(remember)
@@ -387,6 +404,7 @@ class Window(QWidget):
         eco.setChecked(prefs.value('eco',False,type=bool))
         view.addWidget(eco)
         def save_screen():
+            prefs.setValue('source',source.currentIndex()+1)
             prefs.setValue('screen',remember.isChecked())
             prefs.setValue('fps',fps.value())
             prefs.setValue('width',width.value())
@@ -394,10 +412,10 @@ class Window(QWidget):
             if not remember.isChecked():
                 prefs.remove('restore')
             prefs.sync()
-        def connect_screen(retry):
+        def connect_screen(retry,choose_new=False):
             save_screen()
             if retry:
-                manager.reconnect()
+                manager.reconnect(choose_new)
             else:
                 manager.start(retry=True)
         def revoke():
@@ -415,6 +433,23 @@ class Window(QWidget):
         threads.setPrefix('Потоки CPU при следующей загрузке моделей  ·  ')
         view.addWidget(threads)
         view.addStretch()
+        control = QWidget()
+        tabs.addTab(control,'Управление')
+        actions = QVBoxLayout(control)
+        allow_control = QCheckBox('Запомнить разрешение на управление')
+        allow_control.setChecked(prefs.value('control',False,type=bool))
+        actions.addWidget(allow_control)
+        for line in ('Переключение окон KWin и возврат по команде.',
+                     'Alt+Tab, Alt+Shift+Tab и сдвиг указателя на 60 единиц.',
+                     'Для ввода KDE отдельно запрашивает доступ RemoteDesktop.',
+                     'Названия окон KWin запрашиваются при обзоре и выборе окна.',
+                     'Команда «Останови управление» отзывает доступ.'):
+            actions.addWidget(label(line))
+        def revoke_control():
+            allow_control.setChecked(False)
+            self.engine.desktop.controller.revoke()
+        actions.addWidget(button('Отозвать управление',revoke_control))
+        actions.addStretch()
         journal = QPlainTextEdit(readOnly=True)
         journal.setPlainText('\n'.join(reversed(prefs.value('journal',[],type=list))) or 'Действий пока нет')
         tabs.addTab(journal,'Журнал')
@@ -423,13 +458,15 @@ class Window(QWidget):
             try:
                 if root:
                     validate_root(root)
-                if ordinary.isChecked() and root:
-                    access.grant(root)
+                allowed = [key for key,(field,_) in groups.items() if field.isChecked()]
+                if allowed and root:
+                    access.grant(root,allowed)
                 else:
                     access.revoke()
             except (OSError,ValueError):
                 QMessageBox.warning(dialog,'Доступ','Выбери доступную личную папку без ссылок.')
                 return
+            prefs.setValue('control',allow_control.isChecked())
             prefs.setValue('folder',root or '')
             prefs.setValue('threads',threads.value())
             save_screen()
@@ -1138,6 +1175,8 @@ class Window(QWidget):
             self.close()
 
     def closeEvent(self,event):
+        self.engine.desktop.controller.stop.set()
+        self.control_stop.hide()
         self.engine.screen.stop()
         if self.intro:
             self.intro.finish(True)

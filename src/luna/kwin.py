@@ -1,0 +1,73 @@
+"""One-shot KWin scripting bridge. No installed scripts, shortcuts or journal output."""
+import json
+from pathlib import Path
+import re
+import secrets
+import sys
+from tempfile import TemporaryDirectory
+
+from gi.repository import Gio, GLib
+
+KWIN = 'org.kde.KWin'
+SCRIPTING = 'org.kde.kwin.Scripting'
+BRIDGE = 'org.luna.WindowSnapshot'
+JS = """
+const windows = workspace.windowList().filter(w => (w.normalWindow || w.dialog) && !w.skipTaskbar);
+const target = windows.find(w => String(w.internalId) === TARGET);
+if (target) workspace.activeWindow = target;
+const items = windows.map(w => ({
+    id: String(w.internalId), title: String(w.caption).slice(0, 300),
+    app: String(w.desktopFileName || w.resourceClass), resource: String(w.resourceClass),
+    active: w === workspace.activeWindow, minimized: w.minimized,
+    fullscreen: w.fullScreen, maximized: w.maximized, output: w.output ? w.output.name : '',
+    cx: w.frameGeometry.x + w.frameGeometry.width/2, cy: w.frameGeometry.y + w.frameGeometry.height/2, pid: w.pid
+}));
+callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", JSON.stringify(items));
+"""
+
+
+def snapshot(target):
+    if target and not re.fullmatch(r'\{?[0-9a-fA-F-]{36}\}?', target):
+        raise ValueError('Invalid KWin id')
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    loop = GLib.MainLoop()
+    result = []
+
+    def call(path, interface, method, signature=None, args=()):
+        params = GLib.Variant(signature, args) if signature else None
+        return bus.call_sync(KWIN, path, interface, method, params, None,
+                             Gio.DBusCallFlags.NONE, 2500, None)
+
+    owner, = bus.call_sync('org.freedesktop.DBus','/org/freedesktop/DBus','org.freedesktop.DBus',
+                           'GetNameOwner',GLib.Variant('(s)',(KWIN,)),None,Gio.DBusCallFlags.NONE,2000,None).unpack()
+
+    def receive(connection, sender, path, interface, method, params, invocation):
+        if sender == owner:
+            result.append(params.unpack()[0])
+            loop.quit()
+        invocation.return_value(None)
+
+    xml = f'<node><interface name="{BRIDGE}"><method name="Receive"><arg type="s" direction="in"/></method></interface></node>'
+    interface = Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0]
+    registration = bus.register_object('/Luna', interface, receive, None, None)
+    name = 'luna-'+secrets.token_hex(12)
+    with TemporaryDirectory(prefix='luna-kwin-') as directory:
+        script = Path(directory)/'main.js'
+        script.write_text(JS.replace('TARGET',json.dumps(target)).replace('DEST',json.dumps(bus.get_unique_name())))
+        number, = call('/Scripting', SCRIPTING, 'loadScript', '(ss)', (str(script), name)).unpack()
+        if number < 0:
+            raise RuntimeError('KWin refused script')
+        try:
+            call('/Scripting/Script'+str(number), 'org.kde.kwin.Script', 'run')
+            GLib.timeout_add(2000, loop.quit)
+            loop.run()
+            if not result:
+                raise TimeoutError('KWin did not return window metadata')
+            return result[0]
+        finally:
+            call('/Scripting', SCRIPTING, 'unloadScript', '(s)', (name,))
+            bus.unregister_object(registration)
+
+
+if __name__ == '__main__':
+    print(snapshot(sys.argv[1] if len(sys.argv)>1 else ''))

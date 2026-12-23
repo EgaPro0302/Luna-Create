@@ -1,0 +1,139 @@
+"""Deterministic desktop requests. Model output never dispatches actions."""
+import re
+from .inventory import DesktopInventory
+from .windows import WindowManager, DesktopController
+from .vision import VisionEngine
+
+
+def route(question):
+    text = re.sub(r'^(?:луна,? )?(?:пожалуйста,? )?', '', question.strip(' !?.'),flags=re.I)
+    q = text.casefold().replace('ё','е')
+    if q in ('останови управление','отзови управление','прекрати управление','останови управление компьютером'):
+        return 'revoke',''
+    if q in ('вернись назад','вернись обратно','вернись к предыдущему окну','вернись в предыдущее окно','верни предыдущее окно'):
+        return 'back',''
+    if re.fullmatch(r'(?:нажми |выполни )?alt[+ -](?:shift[+ -])?tab',q):
+        return 'remote','alt-shift-tab' if 'shift' in q else 'alt-tab'
+    pointer = re.fullmatch(r'(?:сдвинь|перемести) (?:курсор|указатель|мышь) (влево|вправо|вверх|вниз)',q)
+    if pointer:
+        return 'remote',dict(влево='left',вправо='right',вверх='up',вниз='down')[pointer[1]]
+    switch = re.fullmatch(r'(?:переключись (?:в|на)|перейди (?:в|к)|активируй) (?:окно )?(.+?)( и (?:расскажи|посмотри|опиши|объясни).*)?',text,re.I)
+    if switch:
+        return ('inspect' if switch[2] else 'switch'),switch[1]
+    if re.search(r'\b(?:прочитай|исправь|сохрани|удали|запиши|переименуй|добавь|перемести)\b',q):
+        return None
+    if re.match(r'^(?:создай|запиши|прочитай|удали|измени|перенеси|переименуй|исправь|найди файлы со словом)',q):
+        return None
+    if re.match(r'^(?:какое приложение|какое окно|что) (?:сейчас )?активн',q):
+        return 'active',''
+    named = re.fullmatch(r'в каком окне открыт[ао]? (.+)',text,re.I)
+    if named:
+        return 'named',named[1]
+    desk = re.search(r'рабоч(?:ем|ий) стол',q)
+    if desk and re.search(r'(?:какие|покажи|перечисли|найди|что за) (?:у меня )?(?:файлы|папки|проекты)',q) and not re.search(r'открыт|программ|приложени|окна|целиком|что у меня (?:сейчас )?на рабочем',q):
+        return 'inventory',''
+    if (desk and re.match(r'^(?:посмотри|расскажи|опиши|покажи|что у меня|что сейчас|что на)',q)
+            and not re.match(r'^(?:покажи (?:файлы|папки)|что за папки)',q)
+            or re.search(r'^(?:посмотри,? )?что у меня (?:сейчас )?открыто на компьютере',q)):
+        return 'overview',''
+    if (desk and re.search(r'файл|папк|проект',q) or
+            re.match(r'^(?:найди (?:все )?[a-z0-9]{1,10}[- ]файл|есть ли (?:у меня )?папка |найди папку |найди файл (?:по названию |с именем )?|покажи папку |(?:перечисли|покажи) содержимое папки |(?:что|какие файлы|покажи файлы) в папке )',q)):
+        return 'inventory',''
+    if (re.search(r'^(?:какие|покажи|перечисли|список).*(?:окна|окон|приложени|программ)',q)
+            and re.search(r'открыт|запущен|окна|окон|сейчас',q)
+            or re.fullmatch(r'что у меня (?:сейчас )?открыто(?: кроме луны| кроме luna)?',q)):
+        return 'windows',''
+    look = re.fullmatch(r'(?:посмотри|опиши|проанализируй)(?:,? что (?:у меня )?(?:сейчас )?(?:происходит )?)?\s*(?:в |на )(?:окне |окно )?(.+)',text,re.I)
+    if look and not re.search(r'экран|монитор|рабочий стол|это окно|этом окне|файл|папк',q):
+        return 'inspect',look[1]
+    return None
+
+
+class DesktopAgent:
+    def __init__(self, engine):
+        self.engine = engine
+        self.inventory = DesktopInventory(engine)
+        self.windows = WindowManager()
+        self.controller = DesktopController(engine,self.windows)
+        self.vision = VisionEngine(engine)
+
+    def monitor(self,cancelled):
+        manager = self.engine.screen
+        frame, = manager.collect(1,cancelled)
+        if manager.source!=1:
+            raise ValueError('Источник · '+manager.source_name+'. Для обзора выбери «Экран → Монитор → Сменить источник».')
+        return frame
+
+    def inspect(self,target,progress,cancelled):
+        self.monitor(cancelled)
+        self.controller.activate(target,cancelled)
+        session = self.engine.screen.stop_event
+        if session.wait(.45) or cancelled():
+            raise InterruptedError
+        frame = self.monitor(cancelled)
+        active = self.windows.active(self.windows.list())
+        if not active or active['id']!=target['id']:
+            raise ValueError('Окно потеряло фокус. Кадр не передан модели.')
+        bounds = self.engine.screen.geometry
+        if bounds:
+            x,y,width,height = bounds
+            if not (x<=active['cx']<x+width and y<=active['cy']<y+height):
+                raise ValueError('Окно находится на другом мониторе. Смени источник.')
+        elif len({w['output'] for w in self.windows.list()})>1:
+            raise ValueError('Не удалось сопоставить окно с выбранным монитором.')
+        answer = self.vision.analyze(frame,'Опиши содержимое активного окна и что в нём происходит. Если оно не видно, скажи об этом.',progress,cancelled)
+        return 'Активное окно · '+active['app']+'\n'+answer
+
+    def run(self,request,question,progress,cancelled):
+        kind, name = request
+        progress('', 'Рабочий стол · '+{'overview':'обзор','inventory':'файлы','remote':'ввод KDE',
+                    'back':'возврат','revoke':'отзыв доступа','inspect':'осмотр'}.get(kind,'окна KWin'))
+        if cancelled():
+            raise InterruptedError
+        if kind=='revoke':
+            self.controller.revoke()
+            return 'Управление остановлено. Сохранённое разрешение отозвано.'
+        if kind=='back':
+            return self.controller.back(cancelled)
+        if kind=='remote':
+            return self.controller.remote(name,cancelled)
+        if kind=='inventory':
+            return self.inventory.list(question,cancelled)
+        if kind=='overview':
+            sections = []
+            try:
+                frame = self.monitor(cancelled)
+            except ValueError as exc:
+                frame = None
+                sections.append(str(exc))
+            for obtain in (lambda:self.windows.format(self.windows.list(),compact=True),
+                           lambda:self.inventory.list(question,cancelled,True)):
+                try:
+                    sections.append(obtain())
+                except (ValueError,OSError) as exc:
+                    sections.append(str(exc))
+            if frame and self.engine.screen.source!=1:
+                sections.insert(0,'Захват монитора остановлен.')
+            elif frame:
+                try:
+                    answer = self.vision.analyze(frame,'Кратко опиши только видимую часть монитора. Если рабочий стол перекрыт окном чата, скажи об этом. Не перечисляй скрытые файлы.',progress,cancelled)
+                    sections.insert(0,'На мониторе · '+answer)
+                except (ValueError,RuntimeError) as exc:
+                    sections.insert(0,str(exc))
+            return '\n\n'.join(sections)
+        items = self.windows.list()
+        if kind=='windows':
+            if 'кроме' in question.casefold():
+                items = [w for w in items if w['app'].casefold()!='luna']
+            return self.windows.format(items)
+        if kind=='active':
+            return self.windows.format([w for w in items if w['active']])
+        target = self.windows.match(items,name)
+        if kind=='named':
+            return self.windows.format([target])
+        if kind=='switch':
+            self.controller.activate(target,cancelled)
+            return 'Активно · '+target['app']
+        if kind=='inspect':
+            return self.inspect(target,progress,cancelled)
+        raise ValueError('Неизвестное действие рабочего стола.')

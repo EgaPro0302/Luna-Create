@@ -1,0 +1,156 @@
+"""User-directed KWin focus and allowlisted one-shot portal input."""
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import subprocess
+from threading import Event
+import time
+
+
+class WindowManager:
+    def _query(self, target=''):
+        try:
+            raw = subprocess.run(['/usr/bin/python3','-I',str(Path(__file__).with_name('kwin.py')),target],
+                                 capture_output=True,timeout=9,check=True)
+            windows = json.loads(raw.stdout)
+        except (OSError,subprocess.SubprocessError,ValueError) as exc:
+            raise ValueError('KWin не предоставил список окон. Проверь поддержку сценариев KDE.') from exc
+        for w in windows:
+            if w['pid']==os.getpid():
+                w['app']='Luna'
+            elif w['app'].casefold() in ('code','com.visualstudio.code'):
+                w['app']='VS Code'
+        return windows
+
+    def list(self):
+        return self._query()
+
+    @staticmethod
+    def active(items):
+        return next((w for w in items if w['active']),None)
+
+    @staticmethod
+    def match(items, name):
+        key = name.casefold().strip(' «»"?!.,')
+        aliases = {'vs code','vscode','visual studio code','code','com.visualstudio.code'}
+        def matches(w):
+            fields = [w['app'].casefold(),w['resource'].casefold()]
+            if key in aliases:
+                return any(f in aliases for f in fields)
+            return key in fields or any(f.endswith('.'+key) for f in fields)
+        found = [w for w in items if matches(w)]
+        if not found and key not in aliases:
+            found = [w for w in items if key==w['title'].casefold() or key==w['id'].casefold()]
+        if len(found)!=1:
+            if found:
+                raise ValueError('Несколько окон. Укажи идентификатор окна.\n'+WindowManager.format(found))
+            raise ValueError('Среди доступных окон KWin не найдено «'+name+'».')
+        return found[0]
+
+    @staticmethod
+    def format(items,compact=False):
+        lines = []
+        for w in items:
+            state = 'активно' if w['active'] else 'свёрнуто' if w['minimized'] else 'открыто'
+            if w['fullscreen']:
+                state += ', полный экран'
+            line = f"{w['app']} · {w['title']} · {state}"
+            lines.append(line if compact else line+f" · {w['output']} · {w['id']}")
+        return 'Окна KWin\n'+('\n'.join(lines) or 'Нет подходящих окон.')
+
+
+class DesktopController:
+    def __init__(self,engine,windows):
+        self.engine, self.windows = engine, windows
+        self.previous = None
+        self.stop = Event()
+        self.busy = ''
+
+    def revoke(self):
+        self.stop.set()
+        self.previous = None
+        self.engine.access.settings().setValue('control',False)
+
+    @contextmanager
+    def action(self, title, cancelled):
+        self.stop.clear()
+        def check():
+            if cancelled() or self.stop.is_set():
+                raise InterruptedError
+        e = self.engine
+        if not e.access.settings().value('control',False,type=bool) and not e.approve(
+                'Управление компьютером',title,'Разрешить одно действие? Захват экрана и файлы имеют отдельные разрешения.'):
+            raise ValueError('Управление не разрешено.')
+        check()
+        self.busy = title
+        status = 'Не завершено'
+        try:
+            # Give Qt time to display the stop control before the focus changes.
+            self.stop.wait(.35)
+            check()
+            yield check
+            check()
+            status = 'Выполнено'
+        finally:
+            self.busy = ''
+            e.access.record('Управление',title,status)
+
+    def activate(self,target,cancelled,back=False):
+        before = self.windows.active(self.windows.list())
+        with self.action('Переключение · '+target['app'],cancelled) as check:
+            check()
+            self.windows._query(target['id'])
+            for _ in range(10):
+                check()
+                current = self.windows.active(self.windows.list())
+                if current and current['id']==target['id']:
+                    if back:
+                        self.previous = None
+                    elif not before or before['id']!=target['id']:
+                        self.previous = before
+                    return
+                self.stop.wait(.1)
+            raise ValueError('KWin не подтвердил переключение. Выбери окно вручную.')
+
+    def back(self,cancelled):
+        previous = self.previous
+        if not previous:
+            raise ValueError('Нет предыдущего окна для возврата.')
+        target = self.windows.match(self.windows.list(),previous['id'])
+        self.activate(target,cancelled,True)
+        return 'Возврат · '+target['app']
+
+    def remote(self,action,cancelled):
+        if action not in ('alt-tab','alt-shift-tab','left','right','up','down'):
+            raise ValueError('Недопустимое действие.')
+        before = self.windows.active(self.windows.list()) if action.startswith('alt') else None
+        with self.action('RemoteDesktop · '+action,cancelled) as check:
+            check()
+            with subprocess.Popen(['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py')),action],
+                                  stdin=subprocess.PIPE,stdout=subprocess.PIPE) as process:
+                try:
+                    deadline = time.monotonic()+105
+                    while process.poll() is None:
+                        check()
+                        if time.monotonic()>deadline:
+                            raise ValueError('Время ожидания RemoteDesktop истекло.')
+                        self.stop.wait(.05)
+                    result = json.loads(process.stdout.readline() or b'{}')
+                    if not result.get('done'):
+                        raise ValueError(result.get('error','RemoteDesktop недоступен.'))
+                finally:
+                    process.stdin.close()
+                    try:
+                        process.wait(3)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+            check()
+            if not action.startswith('alt'):
+                return 'Команда перемещения указателя передана KDE.'
+            self.stop.wait(.35)
+            current = self.windows.active(self.windows.list())
+            if not current or not before or current['id']==before['id']:
+                raise ValueError('Смена активного окна не подтверждена. Укажи приложение для переключения через KWin.')
+            self.previous = before
+            return 'Активно · '+current['app']

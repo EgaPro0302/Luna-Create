@@ -18,10 +18,12 @@ class Access:
     def settings(self):
         return QSettings(self.file,QSettings.IniFormat)
 
-    def grant(self, root):
+    def grant(self, root, groups=('list','read','write')):
         root = validate_root(root)
         stat = root.stat()
-        self.settings().setValue('ordinary',f'{stat.st_dev}:{stat.st_ino}:{root}')
+        prefs = self.settings()
+        prefs.setValue('ordinary',f'{stat.st_dev}:{stat.st_ino}:{root}')
+        prefs.setValue('fileGroups',','.join(groups))
 
     def revoke(self):
         self.settings().remove('ordinary')
@@ -31,7 +33,11 @@ class Access:
             return False
         try:
             stat = validate_root(root).stat()
-            return self.settings().value('ordinary','')==f'{stat.st_dev}:{stat.st_ino}:{root}'
+            prefs = self.settings()
+            groups = prefs.value('fileGroups','list,read,write').split(',')
+            group = ('list' if tool in ('list_directory','search_files') else
+                     'read' if tool in ('read_file','search_content') else 'write')
+            return group in groups and prefs.value('ordinary','')==f'{stat.st_dev}:{stat.st_ino}:{root}'
         except (OSError,ValueError):
             return False
 

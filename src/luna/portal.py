@@ -38,7 +38,7 @@ def close(bus, path, interface):
         pass
 
 
-def request(bus, method, signature, args, **options):
+def request(bus, method, signature, args, interface=CAST, **options):
     token = 'luna'+secrets.token_hex(12)
     sender = bus.get_unique_name()[1:].replace('.', '_')
     handle = f'{DESKTOP}/request/{sender}/{token}'
@@ -53,7 +53,7 @@ def request(bus, method, signature, args, **options):
     try:
         options['handle_token'] = GLib.Variant('s', token)
         params = GLib.Variant('('+signature+'a{sv})', (*args, options))
-        handle, = bus.call_sync(SERVICE, DESKTOP, CAST, method, params, GLib.VariantType('(o)'),
+        handle, = bus.call_sync(SERVICE, DESKTOP, interface, method, params, GLib.VariantType('(o)'),
                                 Gio.DBusCallFlags.NONE, 10000, None).unpack()
         deadline = time.monotonic()+90
         while not response:
@@ -118,7 +118,7 @@ def stream(fd, node, fps, width, closed):
         pad.remove_probe(probe)
 
 
-def run(remember, restore, fps, width):
+def run(remember, restore, fps, width, source=1):
     Gst.init(None)
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     version, = bus.call_sync(SERVICE, DESKTOP, 'org.freedesktop.DBus.Properties', 'Get',
@@ -129,7 +129,7 @@ def run(remember, restore, fps, width):
     sub = bus.signal_subscribe(SERVICE, SESSION, 'Closed', session, None,
                                Gio.DBusSignalFlags.NONE, lambda *_: closed.append(True))
     try:
-        options = {'types': GLib.Variant('u', 3)}
+        options = {'types': GLib.Variant('u', source)}
         if remember and version >= 4:
             options['persist_mode'] = GLib.Variant('u', 2)
             if restore:
@@ -138,7 +138,9 @@ def run(remember, restore, fps, width):
         request(bus, 'SelectSources', 'o', (session,), **options)
         result = request(bus, 'Start', 'os', (session, ''))
         node = int(result['streams'][0][0])
-        send(token=result.get('restore_token', ''), persistent=remember and version >= 4)
+        meta = result['streams'][0][1]
+        send(token=result.get('restore_token', ''), persistent=remember and version >= 4,
+             source=meta.get('source_type', 0), position=meta.get('position'), size_hint=meta.get('size'))
         reply, fds = bus.call_with_unix_fd_list_sync(SERVICE, DESKTOP, CAST, 'OpenPipeWireRemote',
                           GLib.Variant('(oa{sv})', (session, {})), None, Gio.DBusCallFlags.NONE, 8000, None, None)
         fd = fds.get(reply.unpack()[0])
@@ -151,14 +153,61 @@ def run(remember, restore, fps, width):
         close(bus, session, SESSION)
 
 
+REMOTE = 'org.freedesktop.portal.RemoteDesktop'
+
+
+def remote(action):
+    """One visible, portal-authorized action. No text, buttons or arbitrary key codes."""
+    moves = {'left':(-60,0), 'right':(60,0), 'up':(0,-60), 'down':(0,60)}
+    if action not in (*moves, 'alt-tab', 'alt-shift-tab'):
+        raise ValueError
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    session = request(bus, 'CreateSession', '', (), interface=REMOTE,
+                      session_handle_token=GLib.Variant('s','s'+secrets.token_hex(12)))['session_handle']
+    device = 2 if action in moves else 1
+    try:
+        request(bus, 'SelectDevices', 'o', (session,), interface=REMOTE, types=GLib.Variant('u', device))
+        result = request(bus, 'Start', 'os', (session, ''), interface=REMOTE)
+        if not result.get('devices', 0) & device:
+            raise PermissionError
+
+        def notify(method, signature, *args):
+            bus.call_sync(SERVICE, DESKTOP, REMOTE, method,
+                          GLib.Variant('(oa{sv}'+signature+')', (session, {}, *args)),
+                          None, Gio.DBusCallFlags.NONE, 1500, None)
+
+        check()
+        if action in moves:
+            notify('NotifyPointerMotion', 'dd', *moves[action])
+        else:
+            keys = [56, 15] if action=='alt-tab' else [56, 42, 15]
+            held = []
+            try:
+                for code in keys:
+                    check()
+                    notify('NotifyKeyboardKeycode', 'iu', code, 1)
+                    held.append(code)
+                    time.sleep(.04)
+            finally:
+                for code in reversed(held):
+                    notify('NotifyKeyboardKeycode', 'iu', code, 0)
+        time.sleep(.1)
+    finally:
+        close(bus, session, SESSION)
+
+
 if __name__ == '__main__':
     try:
-        run(**json.loads(sys.stdin.readline()))
+        if len(sys.argv)==2:
+            remote(sys.argv[1])
+            send(done=True)
+        else:
+            run(**json.loads(sys.stdin.readline()))
     except InterruptedError:
         pass
     except PermissionError:
-        send(error='Показ экрана отклонён в KDE.')
+        send(error='Доступ отклонён в KDE.')
     except TimeoutError:
         send(error='Истекло время ожидания KDE или кадра PipeWire.')
     except Exception:
-        send(error='Соединение с экраном потеряно. Проверь KDE, PipeWire и GStreamer.')
+        send(error='RemoteDesktop недоступен в KDE.' if len(sys.argv)==2 else 'Соединение с экраном потеряно. Проверь KDE, PipeWire и GStreamer.')

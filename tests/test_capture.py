@@ -23,7 +23,7 @@ class Capture(unittest.TestCase):
     def test_live_reader(self):
         calls = []
 
-        def feed(stop, previous):
+        def feed(stop, previous, choose):
             calls.append(stop)
             while not stop.wait(.01):
                 with self.manager.condition:

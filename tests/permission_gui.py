@@ -44,7 +44,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
             dialog = app.activeModalWidget()
             tabs = dialog.findChild(QTabWidget)
             assert tabs.tabText(tabs.currentIndex())=='Экран'
-            next(b for b in dialog.findChildren(QPushButton) if b.text().startswith('Отозвать')).click()
+            next(b for b in tabs.currentWidget().findChildren(QPushButton) if b.text().startswith('Отозвать')).click()
             dialog.reject()
         QTimer.singleShot(100,revoke)
         window.screen_status.click()

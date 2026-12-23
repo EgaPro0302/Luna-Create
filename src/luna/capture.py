@@ -18,8 +18,14 @@ class ScreenCaptureManager:
         self.state = 'Не подключено'
         self.error = ''
         self.closed = False
+        self.source = 0
+        self.geometry = None
 
-    def start(self, retry=False):
+    @property
+    def source_name(self):
+        return {1:'Монитор', 2:'Окно'}.get(self.source, 'Источник не определён')
+
+    def start(self, retry=False, choose=False):
         with self.condition:
             if self.closed:
                 raise InterruptedError
@@ -30,7 +36,7 @@ class ScreenCaptureManager:
             self.error = ''
             self.state = 'Подключение'
             self.stop_event = Event()
-            self.worker = Thread(target=self._run, args=(self.stop_event, self.worker), daemon=True)
+            self.worker = Thread(target=self._run, args=(self.stop_event, self.worker, choose), daemon=True)
             self.worker.start()
 
     def stop(self, revoke=False, shutdown=False):
@@ -38,6 +44,8 @@ class ScreenCaptureManager:
             self.closed |= shutdown
             self.stop_event.set()
             self.frames.clear()
+            self.source = 0
+            self.geometry = None
             self.previous = None
             self.state = 'Остановлено'
             self.error = ''
@@ -51,11 +59,11 @@ class ScreenCaptureManager:
         if shutdown and worker:
             worker.join()
 
-    def reconnect(self):
+    def reconnect(self,choose=False):
         self.stop()
-        self.start(retry=True)
+        self.start(retry=True,choose=choose)
 
-    def _run(self, stop, previous):
+    def _run(self, stop, previous, choose=False):
         if previous:
             previous.join()
         if stop.is_set():
@@ -63,7 +71,9 @@ class ScreenCaptureManager:
         prefs = self.access.settings()
         remember = prefs.value('screen', True, type=bool)
         eco = prefs.value('eco', False, type=bool)
-        options = dict(remember=remember, restore=prefs.value('restore', '') if remember else '',
+        source = 2 if prefs.value('source',1,type=int)==2 else 1
+        restore = not choose and remember and prefs.value('restoreSource',1,type=int)==source
+        options = dict(remember=remember, source=source, restore=prefs.value('restore', '') if restore else '',
                        fps=1 if eco else max(1, min(8, prefs.value('fps', 2, type=int))),
                        width=640 if eco else max(480, min(1024, prefs.value('width', 1024, type=int))))
         try:
@@ -95,6 +105,8 @@ class ScreenCaptureManager:
         except Exception as exc:
             with self.condition:
                 if not stop.is_set():
+                    self.source = 0
+                    self.geometry = None
                     self.frames.clear()
                     self.previous = None
                     self.state = 'Ошибка'
@@ -120,9 +132,13 @@ class ScreenCaptureManager:
                     self.state = 'Ожидание разрешения'
                 elif 'token' in event:
                     self.state = 'Подключение'
+                    self.source = event.get('source', 0)
+                    if event.get('position') and event.get('size_hint'):
+                        self.geometry = (*event['position'], *event['size_hint'])
                     if event['persistent'] and prefs.value('screen', True, type=bool):
                         if event['token']:
                             prefs.setValue('restore', event['token'])
+                            prefs.setValue('restoreSource', self.source or 1)
                         else:
                             prefs.remove('restore')
                         prefs.sync()

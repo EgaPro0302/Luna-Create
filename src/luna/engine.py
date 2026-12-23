@@ -15,6 +15,7 @@ class Engine:
         self.tool_root = self.approve = None
         self.last_files = {}
         self.screen = self.vision = self.access = None
+        self.desktop = None
         self.threads = 6
         self.verified = None
         self.folder = folder
@@ -104,6 +105,8 @@ class Engine:
                 self.process.wait()
 
     def close(self):
+        if self.desktop:
+            self.desktop.controller.stop.set()
         if self.screen:
             self.screen.stop(shutdown=True)
         if self.vision:
@@ -134,6 +137,19 @@ class Engine:
             self.intent = 'Экран'
             emit('Наблюдение остановлено.')
             return 'Экран'
+        if self.desktop:
+            from .desktop import route as desktop_route
+            action = desktop_route(question)
+            if action and (action[0]=='revoke' or mode=='Авто' or mode=='Экран' and action[0] in ('overview','inspect')):
+                self.intent = 'Рабочий стол'
+                try:
+                    result = self.desktop.run(action,question,progress,cancelled)
+                except OSError as exc:
+                    raise ValueError('Нет доступа к папке или службе рабочего стола.') from exc
+                if cancelled():
+                    raise InterruptedError
+                emit(result)
+                return 'Рабочий стол' + (' · Qwen3-VL' if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
         if mode=='Экран' or (mode=='Авто' and intent):
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)

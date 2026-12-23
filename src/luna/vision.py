@@ -104,7 +104,10 @@ def screen_answer(engine, question, emit, progress, cancelled):
     engine.intent = 'Снимок экрана'
     status = 'Не завершено'
     try:
-        emit(inspect_screen(engine,question,progress,cancelled))
+        answer = inspect_screen(engine,question,progress,cancelled)
+        if engine.screen and engine.screen.source!=1:
+            answer = 'Источник · '+engine.screen.source_name+'\n'+answer
+        emit(answer)
         status = 'Выполнено'
     finally:
         if engine.access:
@@ -113,7 +116,6 @@ def screen_answer(engine, question, emit, progress, cancelled):
 
 
 def inspect_screen(engine, question, progress, cancelled):
-    from .engine import Engine
     progress('', 'Проверка модели зрения')
     vision = getattr(engine,'vision',None)
     access = getattr(engine,'access',None)
@@ -129,19 +131,36 @@ def inspect_screen(engine, question, progress, cancelled):
     image = capture(cancelled, manager, count)
     if cancelled():
         raise InterruptedError
-    progress('', 'Анализ изображения')
-    if vision is None:
-        vision = engine.vision = Engine(limit=4096,model=NAME)
-    vision.threads = getattr(engine,'threads',6)
-    try:
-        vision.start(cancelled)
-        with vision.client() as client:
-            if not client.get('/props',timeout=5).raise_for_status().json().get('modalities',{}).get('vision'):
-                raise ValueError('Сервер не подтвердил поддержку изображений. Снимок не передан.')
-            return describe(client,image,question)
-    except Exception as exc:
-        vision.close()
-        engine.vision = None
-        if isinstance(exc,httpx.HTTPError):
-            raise ValueError('Модель зрения не смогла обработать кадр.') from exc
-        raise
+    return VisionEngine(engine).respond(image,question,progress,cancelled)
+
+
+class VisionEngine:
+    def __init__(self,engine):
+        self.engine = engine
+
+    def analyze(self,frame,question,progress,cancelled):
+        vision = self.engine.vision
+        if not vision or not vision.process or vision.process.poll() is not None:
+            verify(cancelled)
+        return self.respond([encode(frame)],question,progress,cancelled)
+
+    def respond(self,image,question,progress,cancelled):
+        from .engine import Engine
+        engine = self.engine
+        vision = engine.vision
+        progress('', 'Анализ изображения')
+        if vision is None:
+            vision = engine.vision = Engine(limit=4096,model=NAME)
+        vision.threads = getattr(engine,'threads',6)
+        try:
+            vision.start(cancelled)
+            with vision.client() as client:
+                if not client.get('/props',timeout=5).raise_for_status().json().get('modalities',{}).get('vision'):
+                    raise ValueError('Сервер не подтвердил поддержку изображений. Снимок не передан.')
+                return describe(client,image,question)
+        except Exception as exc:
+            vision.close()
+            engine.vision = None
+            if isinstance(exc,httpx.HTTPError):
+                raise ValueError('Модель зрения не смогла обработать кадр.') from exc
+            raise
