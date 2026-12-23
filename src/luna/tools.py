@@ -239,6 +239,8 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         if tool=='proofread':
             path = correct(engine,client,path,progress,cancelled)
             engine.last_files[key] = path
+            engine.receipts[key] = engine.receipt
+            engine.selections.pop(key,None)
             emit('Исправленный текст записан и сверен с файлом · '+path)
             return 'Локальные файлы'
         if tool=='trash_file':
@@ -273,7 +275,12 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             or tool=='write_file' and 'конец' in lower)
         if tool=='read_file' and path not in question and path!=last:
             raise ValueError('Укажи имя документа или прикрепи его к сообщению.')
-        result = run_file(engine,tool,path,value,cancelled,progress,review=review)
+        observed = []
+        result = run_file(engine,tool,path,value,cancelled,progress,review=review,observed=observed.append)
+        if observed:
+            engine.receipts[key] = observed[0]
+        if tool in ('create_file','write_file','append_file','move_file','rename_file','trash_file'):
+            engine.selections.pop(key,None)
     except InterruptedError:
         raise
     except FileExistsError:
@@ -284,7 +291,7 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         raise ValueError('Нет доступа к пути. Проверь разрешения и отсутствие ссылок.')
     if tool in ('create_file','read_file','append_file','write_file'):
         engine.last_files[key] = path
-        if engine.receipt:
+        if tool!='read_file' and engine.receipt:
             engine.receipts[key] = engine.receipt
     if tool in ('move_file','rename_file'):
         engine.last_files[key] = result.rsplit(' → ',1)[-1]

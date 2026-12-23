@@ -2,8 +2,7 @@
 import os
 from pathlib import Path
 import re
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QProcess
 from .file_tools import components, directory, directory_root, regular, stamp, Receipt, TEXT
 from .documents import FORMATS
 
@@ -31,7 +30,8 @@ def checked(engine, item, preview=False):
 
 def open_document(engine,item):
     checked(engine,item)
-    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(item.root/item.path))):
+    started,_ = QProcess.startDetached('/usr/bin/xdg-open',[str(item.root/item.path)])
+    if not started:
         raise ValueError('Не удалось передать файл приложению. Проверь приложение по умолчанию.')
     return 'Запрос на открытие передан · '+item.path
 

@@ -58,7 +58,7 @@ with TemporaryDirectory() as tmp:
         assert len(w.view.buttons)==1 and poem.splitlines()[0] in w.view.toPlainText()
         ask('Замени его содержимое на «ГОТОВО».')
         assert path.read_bytes()=='ГОТОВО'.encode()
-        with patch('luna.cards.QDesktopServices.openUrl',return_value=True) as handler:
+        with patch('luna.cards.QProcess.startDetached',return_value=(True,1)) as handler:
             ask('Добавь отдельной строкой «Проверено», но пока не открывай.')
             handler.assert_not_called()
             assert path.read_bytes()=='ГОТОВО\nПроверено'.encode()
@@ -66,10 +66,10 @@ with TemporaryDirectory() as tmp:
             button = w.view.buttons[0][1]
             assert button.isVisible() and w.view.viewport().rect().contains(button.geometry())
             QTest.mouseClick(button,Qt.LeftButton)
-            assert handler.call_count==1 and handler.call_args.args[0].toLocalFile()==str(path)
+            assert handler.call_count==1 and handler.call_args.args==('/usr/bin/xdg-open',[str(path)])
             ask('Теперь открой его.')
-            assert handler.call_count==2 and handler.call_args.args[0].toLocalFile()==str(path)
-            handler.return_value = False
+            assert handler.call_count==2 and handler.call_args.args==('/usr/bin/xdg-open',[str(path)])
+            handler.return_value = (False,0)
             QTest.mouseClick(w.view.buttons[0][1],Qt.LeftButton)
             assert 'Не удалось' in w.notice.text()
         w.engine.access.settings().setValue('folder',str(root))
@@ -79,7 +79,7 @@ with TemporaryDirectory() as tmp:
         wait()
         assert len(w.view.buttons)==1
         assert path.read_bytes()=='ГОТОВО\nПроверено'.encode()
-        with patch('luna.cards.QDesktopServices.openUrl') as handler:
+        with patch('luna.cards.QProcess.startDetached') as handler:
             path.write_text('изменено')
             QTest.mouseClick(w.view.buttons[0][1],Qt.LeftButton)
             handler.assert_not_called()

@@ -212,7 +212,7 @@ def publish(fd, name, data, previous):
             pass
 
 
-def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None, *, revision=None, line=False, verified=None):
+def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None, *, revision=None, line=False, verified=None, observed=None):
     if tool not in ACTIONS or not isinstance(path,str) or not isinstance(value,str) or len(value)>8192:
         raise ValueError('Некорректные параметры инструмента.')
     root = validate_root(root)
@@ -266,6 +266,8 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
             raise ValueError('Документ изменился после чтения. Запись отменена.')
         if tool=='read_file':
             data = snapshot(fd,name,info)
+            if observed:
+                observed(Receipt(root,path,stamp(info)))
             if suffix in TEXT:
                 try:
                     return data.decode('utf-8')
