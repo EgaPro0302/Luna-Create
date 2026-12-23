@@ -48,6 +48,7 @@ with TemporaryDirectory() as tmp:
         assert 'a.txt' in ask('Какие файлы у меня на рабочем столе?')
         assert ask('Назови самый первый файл, только название.')=='a.txt'
         assert ask('А теперь первые три, каждый с новой строки.')=='a.txt\nb.txt\nc.txt'
+        assert 'a.txt\nb.txt\nc.txt' in w.view.toPlainText()
         summary = ask('Что во втором? Перескажи в двух предложениях. Не открывай в редакторе.')
         assert 'яблок' in summary and 'пирог' in summary
         path = root/'стих.txt'

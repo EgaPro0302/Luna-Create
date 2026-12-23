@@ -25,9 +25,12 @@ def follow(engine,key,question,cancelled,progress,policy,default):
     reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
     if not (rank or count) or not (reading or re.fullmatch(
             r'(?:(?:не открывай,? |просто |а |теперь |назови |покажи |перечисли |самый )*)'
-            r'(?:первые?\w*|втор\w*|трет\w*|четверт\w*|пят\w*)(?: \w+)?(?: файл\w*| из них)?'
+            r'(?:(?:'+'|'.join(ORDINALS)+r')(?:ый|ой|ий|ом|ем|его|ого|ую|юю)|первы[ех] (?:\d+|'
+            +'|'.join(NUMBERS)+r'))(?: файл\w*| из них)?'
             r'(?:,? (?:только названия?|только название|каждый с новой строки|по одному на строке))?',q)):
         return
+    if count==0:
+        raise ValueError('Укажи положительное число файлов.')
     entries = engine.selections.get(key)
     if not entries:
         if not re.search(r'файл|из них|названи|во втором|в первом',q):

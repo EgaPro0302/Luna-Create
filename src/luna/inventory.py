@@ -41,6 +41,8 @@ class DesktopInventory:
         search = None if overview else (folder or term)
         needle = search[1].strip(' «»"?!') if search else ''
         recursive = bool(ext or search) and not overview
+        if term and 'подробн' in needle:
+            needle = re.sub(r',? подробн\w*$','',needle)
         detail = bool(re.search(r'подробн|размер|дата|метаданн',q))
         dirs = not overview and (folder or 'проект' in q or ('папки' in q and 'файл' not in q and not sub))
         files = not overview and not dirs and ('файл' in q and ('папк' not in q or sub) or ext or term)
@@ -107,6 +109,8 @@ class DesktopInventory:
                     try:
                         info = os.stat(name,dir_fd=fd,follow_symlinks=False)
                         is_dir = stat.S_ISDIR(info.st_mode)
+                        if is_dir and recursive and depth>=8:
+                            skipped = True
                         if is_dir and recursive and depth<8:
                             with directory(fd,[name]) as child:
                                 walk(child,prefix+name+'/',depth+1)
@@ -145,7 +149,17 @@ class DesktopInventory:
         else:
             title = ''
         if not title and not count and files and not skipped and 1<=len(labels)<=12 and 'только' not in q:
-            return f'На рабочем столе файлов — {len(labels)}. '+', '.join(labels)
+            n = len(labels)
+            if recursive or names:
+                title = 'Найдено'
+            else:
+                title = 'На рабочем столе'
+            unit = 'файл' if n==1 else 'файла' if n<=4 else 'файлов'
+            names_text = ', '.join(labels[:-1])+' и '+labels[-1] if n>1 else labels[0]
+            result = f'{title} {n} {unit} — '+names_text
+            if term and n>1:
+                result += '\nКакой файл нужен?'
+            return result
         result = title+('\n'.join(labels) or 'Совпадений нет.')
         if skipped or len(rows)>100 and (not count or count>100):
             result += '\nПоказана часть результатов.'

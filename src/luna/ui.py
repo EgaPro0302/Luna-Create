@@ -758,7 +758,8 @@ class Window(QWidget):
             name = 'Ты' if user else 'Luna'
             color = '#e2c6ff' if user else '#c9bedf'
             output = [f'<span style="color:{color};font-weight:600">{name}</span>']
-            if user:
+            file_text = source in ('Источник · Локальные файлы','Источник · Рабочий стол')
+            if user or file_text:
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
             else:
                 doc = QTextDocument()
@@ -797,7 +798,7 @@ class Window(QWidget):
                     title = html.escape(Path(path).name+' · '+label)
                     output.append(f'<p><a style="color:#ccaaff" href="source:{key}">{title}</a> '
                                   f'<span style="color:#a49bb4">{html.escape(body[:95])}</span></p>')
-            elif source:
+            elif source and not file_text:
                 output.append('<p style="color:#B6AFC4;font-size:13px">'+html.escape(source).replace('\n','<br>')+'</p>')
             longest = max((self.view.fontMetrics().horizontalAdvance(line[:180]) for line in text.splitlines()),default=0)
             ideal = 10000 if source or not user and ('|' in text or '```' in text) else max(255 if user else 160,longest+75)

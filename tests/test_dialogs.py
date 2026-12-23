@@ -132,3 +132,13 @@ class FileDialogue(unittest.TestCase):
             self.ask('Создай файл Цитата.txt и запиши дословно «Возьми и открой его»')
             self.assertEqual(start.call_count,1)
             self.assertEqual((self.root/'Цитата.txt').read_text(),'Возьми и открой его')
+
+    def test_search_context(self):
+        for name in ('report9.txt','Report2.md','unused.txt'):
+            (self.root/name).touch()
+        self.assertIn('Какой файл',self.ask('Найди файл report'))
+        self.assertEqual(self.ask('второй из них'),'report9.txt')
+        self.assertEqual(self.ask('Покажи первые пять'),'Report2.md\nreport9.txt')
+        self.assertEqual(self.ask('Найди файл пропавший'),'Совпадений нет.')
+        with self.assertRaises(ValueError):
+            self.ask('второй из них')
