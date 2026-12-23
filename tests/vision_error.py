@@ -19,7 +19,7 @@ try:
         path = Path(tmp)/'error.png'
         assert box.grab().save(str(path))
         box.close()
-        with patch('luna.vision.capture',lambda _:encode(path)):
+        with patch('luna.vision.capture',lambda *_:encode(path)):
             import time
             for run in range(2):
                 start = time.monotonic()

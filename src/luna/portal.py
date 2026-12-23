@@ -1,93 +1,164 @@
-"""Single requested frame, via ScreenCast and the portal-issued PipeWire fd."""
+"""System Python worker. One portal session and PipeWire pipeline per connection."""
+import json
 import os
 import secrets
+import select
 import sys
+import time
+
 import gi
-from gi.repository import Gio, GLib
+gi.require_version('Gst', '1.0')
+from gi.repository import Gio, GLib, Gst
 
 SERVICE = 'org.freedesktop.portal.Desktop'
 DESKTOP = '/org/freedesktop/portal/desktop'
 REQUEST = 'org.freedesktop.portal.Request'
+SESSION = 'org.freedesktop.portal.Session'
 CAST = 'org.freedesktop.portal.ScreenCast'
 
 
+def send(**event):
+    print(json.dumps(event), flush=True)
+
+
+def check():
+    context = GLib.MainContext.default()
+    while context.pending():
+        context.iteration(False)
+    # The parent closes stdin on stop or exit, even on a crash.
+    if select.select([sys.stdin], [], [], 0)[0]:
+        raise InterruptedError
+
+
+def close(bus, path, interface):
+    try:
+        bus.call_sync(SERVICE, path, interface, 'Close', None, None,
+                      Gio.DBusCallFlags.NONE, 1500, None)
+    except GLib.Error:
+        pass
+
+
 def request(bus, method, signature, args, **options):
-    loop = GLib.MainLoop()
     token = 'luna'+secrets.token_hex(12)
-    sender = bus.get_unique_name()[1:].replace('.','_')
+    sender = bus.get_unique_name()[1:].replace('.', '_')
     handle = f'{DESKTOP}/request/{sender}/{token}'
     response = []
 
     def received(connection, sender, path, interface, signal, parameters):
-        if path==handle:
+        if path == handle:
             response.append(parameters.unpack())
-            loop.quit()
 
-    subscription = bus.signal_subscribe(SERVICE,REQUEST,'Response',None,None,
-                                        Gio.DBusSignalFlags.NONE,received)
-    timer = GLib.timeout_add_seconds(90,loop.quit)
+    subscription = bus.signal_subscribe(SERVICE, REQUEST, 'Response', None, None,
+                                        Gio.DBusSignalFlags.NONE, received)
     try:
-        options['handle_token'] = GLib.Variant('s',token)
-        params = GLib.Variant('('+signature+'a{sv})',(*args,options))
-        handle, = bus.call_sync(SERVICE,DESKTOP,CAST,method,params,GLib.VariantType('(o)'),
-                                Gio.DBusCallFlags.NONE,10000,None).unpack()
-        loop.run()
-        if not response:
-            raise TimeoutError
-        status,results = response[0]
-        if status==1:
+        options['handle_token'] = GLib.Variant('s', token)
+        params = GLib.Variant('('+signature+'a{sv})', (*args, options))
+        handle, = bus.call_sync(SERVICE, DESKTOP, CAST, method, params, GLib.VariantType('(o)'),
+                                Gio.DBusCallFlags.NONE, 10000, None).unpack()
+        deadline = time.monotonic()+90
+        while not response:
+            check()
+            if time.monotonic() > deadline:
+                raise TimeoutError
+            time.sleep(.025)
+        status, results = response[0]
+        if status == 1:
             raise PermissionError
         if status:
             raise RuntimeError(method)
         return results
     finally:
-        if response:
-            GLib.source_remove(timer)
         bus.signal_unsubscribe(subscription)
+        if not response:
+            close(bus, handle, REQUEST)
 
 
-def frame(restore, remember):
-    gi.require_version('Gst','1.0')
-    from gi.repository import Gst
-    Gst.init(None)
-    if not all(Gst.ElementFactory.find(x) for x in ('pipewiresrc','videoconvert','pngenc','appsink')):
-        raise RuntimeError('Missing GStreamer elements')
-    bus = Gio.bus_get_sync(Gio.BusType.SESSION,None)
-    version, = bus.call_sync(SERVICE,DESKTOP,'org.freedesktop.DBus.Properties','Get',
-                             GLib.Variant('(ss)',(CAST,'version')),None,Gio.DBusCallFlags.NONE,5000,None).unpack()
-    session = request(bus,'CreateSession','',(),session_handle_token=GLib.Variant('s','s'+secrets.token_hex(12)))['session_handle']
+def stream(fd, node, fps, width, closed):
+    pipeline = Gst.parse_launch(
+        f'pipewiresrc fd={fd} path={node} always-copy=true keepalive-time=500 ! video/x-raw,pixel-aspect-ratio=1/1 ! '
+        'videoscale name=scale ! videoconvert ! '
+        f'video/x-raw,format=RGB,width=(int)[1,{width}],height=(int)[1,{width*3//4}],pixel-aspect-ratio=1/1 ! '
+        'pngenc compression-level=1 ! appsink name=frame sync=false max-buffers=1 drop=true')
+    # Desktop streams can have irregular timestamps and a nominal rate of 0/1.
+    # Throttle before scaling and encoding using the local monotonic clock.
+    next_frame = 0.0
+
+    def throttle(pad, info):
+        nonlocal next_frame
+        now = time.monotonic()
+        if now < next_frame:
+            return Gst.PadProbeReturn.DROP
+        next_frame = now+1/fps
+        return Gst.PadProbeReturn.OK
+
+    pad = pipeline.get_by_name('scale').get_static_pad('sink')
+    probe = pad.add_probe(Gst.PadProbeType.BUFFER, throttle)
+    sink = pipeline.get_by_name('frame')
+    messages = pipeline.get_bus()
     try:
-        options = {'types':GLib.Variant('u',3)}
-        if remember and version>=4:
-            options['persist_mode'] = GLib.Variant('u',2)
-            if restore:
-                options['restore_token'] = GLib.Variant('s',restore)
-        request(bus,'SelectSources','o',(session,),**options)
-        result = request(bus,'Start','os',(session,''))
-        node = int(result['streams'][0][0])
-        reply,fds = bus.call_with_unix_fd_list_sync(SERVICE,DESKTOP,CAST,'OpenPipeWireRemote',
-                          GLib.Variant('(oa{sv})',(session,{})),None,Gio.DBusCallFlags.NONE,8000,None,None)
-        fd = fds.get(reply.unpack()[0])
-        pipeline = Gst.parse_launch(f'pipewiresrc fd={fd} path={node} always-copy=true ! videoconvert ! video/x-raw,format=RGB ! pngenc snapshot=true ! appsink name=frame sync=false max-buffers=1')
-        try:
-            pipeline.set_state(Gst.State.PLAYING)
-            sample = pipeline.get_by_name('frame').emit('try-pull-sample',12*Gst.SECOND)
+        pipeline.set_state(Gst.State.PLAYING)
+        deadline = time.monotonic()+12
+        while True:
+            check()
+            if closed or messages.pop_filtered(Gst.MessageType.ERROR | Gst.MessageType.EOS):
+                raise RuntimeError('Disconnected')
+            sample = sink.emit('try-pull-sample', Gst.SECOND//10)
             if sample is None:
-                raise RuntimeError('No PipeWire frame')
+                if time.monotonic() > deadline:
+                    raise TimeoutError
+                continue
+            deadline = time.monotonic()+5
             buf = sample.get_buffer()
-            return result.get('restore_token',''),buf.extract_dup(0,buf.get_size())
-        finally:
-            pipeline.set_state(Gst.State.NULL)
+            size = buf.get_size()
+            send(size=size)
+            sys.stdout.buffer.write(buf.extract_dup(0, size))
+            sys.stdout.buffer.flush()
     finally:
-        bus.call_sync(SERVICE,session,'org.freedesktop.portal.Session','Close',None,None,Gio.DBusCallFlags.NONE,3000,None)
+        pipeline.set_state(Gst.State.NULL)
+        pad.remove_probe(probe)
 
 
-if __name__=='__main__':
+def run(remember, restore, fps, width):
+    Gst.init(None)
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    version, = bus.call_sync(SERVICE, DESKTOP, 'org.freedesktop.DBus.Properties', 'Get',
+                             GLib.Variant('(ss)', (CAST, 'version')), None, Gio.DBusCallFlags.NONE, 5000, None).unpack()
+    session = request(bus, 'CreateSession', '', (),
+                      session_handle_token=GLib.Variant('s', 's'+secrets.token_hex(12)))['session_handle']
+    closed = []
+    sub = bus.signal_subscribe(SERVICE, SESSION, 'Closed', session, None,
+                               Gio.DBusSignalFlags.NONE, lambda *_: closed.append(True))
     try:
-        token,data = frame(sys.stdin.readline().strip(),'--remember' in sys.argv)
-        sys.stdout.buffer.write(token.encode()+b'\n'+data)
+        options = {'types': GLib.Variant('u', 3)}
+        if remember and version >= 4:
+            options['persist_mode'] = GLib.Variant('u', 2)
+            if restore:
+                options['restore_token'] = GLib.Variant('s', restore)
+        send(waiting=True)
+        request(bus, 'SelectSources', 'o', (session,), **options)
+        result = request(bus, 'Start', 'os', (session, ''))
+        node = int(result['streams'][0][0])
+        send(token=result.get('restore_token', ''), persistent=remember and version >= 4)
+        reply, fds = bus.call_with_unix_fd_list_sync(SERVICE, DESKTOP, CAST, 'OpenPipeWireRemote',
+                          GLib.Variant('(oa{sv})', (session, {})), None, Gio.DBusCallFlags.NONE, 8000, None, None)
+        fd = fds.get(reply.unpack()[0])
+        try:
+            stream(fd, node, fps, width, closed)
+        finally:
+            os.close(fd)
+    finally:
+        bus.signal_unsubscribe(sub)
+        close(bus, session, SESSION)
+
+
+if __name__ == '__main__':
+    try:
+        run(**json.loads(sys.stdin.readline()))
+    except InterruptedError:
+        pass
     except PermissionError:
-        sys.exit(2)
-    except Exception as exc:
-        print(str(exc),file=sys.stderr)
-        sys.exit(1)
+        send(error='Показ экрана отклонён в KDE.')
+    except TimeoutError:
+        send(error='Истекло время ожидания KDE или кадра PipeWire.')
+    except Exception:
+        send(error='Соединение с экраном потеряно. Проверь KDE, PipeWire и GStreamer.')

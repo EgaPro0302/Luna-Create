@@ -1,4 +1,5 @@
 from pathlib import Path
+import io
 import os
 import subprocess
 import sys
@@ -11,7 +12,8 @@ from luna.engine import Engine
 from luna.file_tools import execute
 from luna.tools import perform
 from luna.structure import shape,render
-from luna.vision import capture,inspect_screen
+from luna.vision import inspect_screen
+from luna.capture import ScreenCaptureManager
 
 
 class Desktop(unittest.TestCase):
@@ -82,12 +84,9 @@ class Desktop(unittest.TestCase):
             self.assertEqual(shape('Напиши '+text),(kind,5,1) if kind!='verse' else (kind,1,5))
 
     def test_no_pipewire(self):
-        with patch('luna.vision.subprocess.Popen') as popen:
-            proc = popen.return_value.__enter__.return_value
-            proc.communicate.return_value = (b'',None)
-            proc.returncode=1
-            with self.assertRaisesRegex(ValueError,'PipeWire'):
-                capture(lambda:False)
+        manager = ScreenCaptureManager(self.engine.access)
+        with self.assertRaisesRegex(RuntimeError,'PipeWire'):
+            manager._read(io.BytesIO(b'{"error":"PipeWire"}\n'), manager.stop_event, self.engine.access.settings())
 
     def test_reuse(self):
         self.engine.approve.return_value = True

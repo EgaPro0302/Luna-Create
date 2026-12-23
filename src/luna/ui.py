@@ -177,6 +177,23 @@ class Window(QWidget):
         self.engine.threads = max(1,min(16,prefs.value('threads',6,type=int)))
         self.access = button('☰    Инструменты' if self.engine.tool_root else 'Автовыбор · выкл.',self.permissions,'nav')
         nav.addWidget(self.access)
+        from .capture import ScreenCaptureManager
+        manager = self.engine.screen = ScreenCaptureManager(self.engine.access)
+        self.screen_status = button('',lambda: self.permissions(True),'nav')
+        nav.addWidget(self.screen_status)
+        self.stop_screen = button('■  Остановить наблюдение',lambda: manager.stop())
+        nav.addWidget(self.stop_screen)
+
+        def update_screen():
+            active = manager.state in ('Активно','Подключение','Ожидание разрешения')
+            self.screen_status.setText('● Экран · '+manager.state)
+            self.screen_status.setToolTip(manager.error or 'Управление захватом KDE')
+            self.stop_screen.setVisible(active)
+
+        self.screen_timer = QTimer(self,interval=150)
+        self.screen_timer.timeout.connect(update_screen)
+        self.screen_timer.start()
+        update_screen()
         self.files = button('▤    Файлы',self.attach,'nav')
         nav.addWidget(self.files)
         self.library = button('▥    Библиотека',self.browse,'nav')
@@ -268,7 +285,7 @@ class Window(QWidget):
         tools.addWidget(self.add)
         self.sources = QComboBox()
         self.sources.addItems(['Авто','Все файлы','Без файлов','Экран'])
-        self.sources.setToolTip('Экран — один снимок через KDE без вложений')
+        self.sources.setToolTip('Экран — захват через KDE до остановки')
         tools.addWidget(self.sources)
         self.chip = button('Фрагменты',self.excerpts)
         self.chip.hide()
@@ -291,7 +308,7 @@ class Window(QWidget):
         self.entrance.extend((choices.itemAt(i).widget(),5.76+i*.095) for i in range(1,4))
         self.start(None)
 
-    def permissions(self):
+    def permissions(self, show_screen=False):
         if self.job:
             return
         dialog = QDialog(self,windowTitle='Инструменты')
@@ -342,12 +359,56 @@ class Window(QWidget):
         state = 'запущена' if active and active.process and active.process.poll() is None else (
             'готова к загрузке' if all(p.is_file() for p,_ in WEIGHTS) else 'нужна установка')
         view.addWidget(label(NAME+' · '+state))
-        remember = QCheckBox('Запомнить доступ к экрану для запросов зрения')
-        remember.setChecked(prefs.value('screen',False,type=bool))
+        if show_screen:
+            tabs.setCurrentWidget(screen)
+        manager = self.engine.screen
+        indicator = label('')
+        indicator.setWordWrap(True)
+        view.addWidget(indicator)
+        def refresh():
+            indicator.setText('● '+manager.state+'  '+manager.error)
+        timer = QTimer(dialog,interval=150)
+        timer.timeout.connect(refresh)
+        timer.start()
+        refresh()
+        view.addWidget(label('После выбора в KDE захват идёт до остановки или выхода.'))
+        remember = QCheckBox('Запомнить доступ KDE между сеансами')
+        remember.setChecked(prefs.value('screen',True,type=bool))
         view.addWidget(remember)
-        view.addWidget(label('Один кадр за запрос. KDE может повторно запросить выбор окна.'))
-        view.addWidget(label('KDE выдал разрешение на повторный выбор источника.' if prefs.value('restore','')
-                             else 'Сохранённого разрешения KDE нет.'))
+        fps, width = QSpinBox(), QSpinBox()
+        for field,key,title,low,high,default in (
+                (fps,'fps','Кадров в секунду · ',1,8,2),
+                (width,'width','Максимальная ширина · ',480,1024,1024)):
+            field.setRange(low,high)
+            field.setPrefix(title)
+            field.setValue(prefs.value(key,default,type=int))
+            view.addWidget(field)
+        eco = QCheckBox('Экономия · 1 кадр/с, до 640 × 480')
+        eco.setChecked(prefs.value('eco',False,type=bool))
+        view.addWidget(eco)
+        def save_screen():
+            prefs.setValue('screen',remember.isChecked())
+            prefs.setValue('fps',fps.value())
+            prefs.setValue('width',width.value())
+            prefs.setValue('eco',eco.isChecked())
+            if not remember.isChecked():
+                prefs.remove('restore')
+            prefs.sync()
+        def connect_screen(retry):
+            save_screen()
+            if retry:
+                manager.reconnect()
+            else:
+                manager.start(retry=True)
+        def revoke():
+            remember.setChecked(False)
+            manager.stop(revoke=True)
+        view.addWidget(label('Параметры захвата применяются при подключении.'))
+        controls = row(view)
+        controls.addWidget(button('Начать наблюдение',lambda: connect_screen(False)))
+        controls.addWidget(button('Остановить',lambda: manager.stop()))
+        controls.addWidget(button('Подключиться снова',lambda: connect_screen(True)))
+        view.addWidget(button('Отозвать сохранённое разрешение',revoke))
         threads = QSpinBox()
         threads.setRange(1,16)
         threads.setValue(self.engine.threads)
@@ -371,10 +432,7 @@ class Window(QWidget):
                 return
             prefs.setValue('folder',root or '')
             prefs.setValue('threads',threads.value())
-            prefs.setValue('screen',remember.isChecked())
-            if not remember.isChecked():
-                prefs.remove('restore')
-            prefs.sync()
+            save_screen()
             self.engine.tool_root = root
             self.engine.threads = threads.value()
             self.engine.last_files.clear()
@@ -1080,6 +1138,7 @@ class Window(QWidget):
             self.close()
 
     def closeEvent(self,event):
+        self.engine.screen.stop()
         if self.intro:
             self.intro.finish(True)
         self.sound.shutdown()

@@ -5,7 +5,7 @@ from time import monotonic,sleep
 from unittest.mock import patch
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication,QPlainTextEdit,QPushButton
+from PySide6.QtWidgets import QApplication,QTabWidget,QPushButton
 from luna.ui import Window,ASSETS
 
 app = QApplication([])
@@ -28,29 +28,28 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
     window = Window(Path(tmp))
     window.show()
     wait()
-    seen = []
-
-    def deny():
-        dialog = app.activeModalWidget()
-        if dialog:
-            seen.append(dialog.findChild(QPlainTextEdit).toPlainText())
-            default = next(b for b in dialog.findChildren(QPushButton) if b.isDefault())
-            assert default.text()=='Отмена'
-            default.click()
-
-    timer = QTimer(interval=25)
-    timer.timeout.connect(deny)
-    timer.start()
     try:
+        capture.side_effect = ValueError('Показ экрана отклонён в KDE.')
         window.sources.setCurrentText('Экран')
         window.input.setPlainText('Объясни ошибку')
         window.send()
         wait()
-        assert len(seen)==1 and 'KDE' in seen[0]
         assert window.sources.currentText()=='Авто'
-        assert 'отменён' in window.notice.text()
+        assert 'отклонён' in window.notice.text()
         assert window.input.toPlainText()=='Объясни ошибку'
-        capture.assert_not_called()
-        print('Screen denial OK')
+        capture.assert_called_once()
+        prefs = window.engine.access.settings()
+        prefs.setValue('restore','old')
+        def revoke():
+            dialog = app.activeModalWidget()
+            tabs = dialog.findChild(QTabWidget)
+            assert tabs.tabText(tabs.currentIndex())=='Экран'
+            next(b for b in dialog.findChildren(QPushButton) if b.text().startswith('Отозвать')).click()
+            dialog.reject()
+        QTimer.singleShot(100,revoke)
+        window.screen_status.click()
+        assert not prefs.contains('restore')
+        assert window.engine.screen.state=='Остановлено'
+        print('Screen denial and revoke OK')
     finally:
         window.close()

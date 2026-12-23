@@ -1,4 +1,4 @@
-"""Manual end-to-end test. An explicit confirmation and the KDE portal are required."""
+"""Manual end-to-end test. Requires permission in KDE."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
@@ -22,11 +22,21 @@ with TemporaryDirectory() as tmp:
 
     try:
         wait()
-        window.input.setPlainText('Посмотри на экран и объясни, что произошло')
+        for i, question in enumerate(('Что у меня на рабочем столе?', 'Что изменилось?')):
+            window.input.setPlainText(question)
+            window.send()
+            wait()
+            role,text,source = window.history[-1]
+            assert role=='assistant' and text and 'Qwen3-VL' in source
+            if i:
+                assert worker is window.engine.screen.worker and pid==window.engine.vision.process.pid
+            worker = window.engine.screen.worker
+            pid = window.engine.vision.process.pid
+            print('Анализ завершён. Длина ответа',len(text))
+        window.input.setPlainText('Останови наблюдение')
         window.send()
         wait()
-        role,text,source = window.history[-1]
-        assert role=='assistant' and text and 'Qwen3-VL' in source
-        print('Снимок проанализирован. Длина ответа',len(text))
+        worker.join(5)
+        assert not worker.is_alive()
     finally:
         window.close()

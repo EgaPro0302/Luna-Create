@@ -14,7 +14,7 @@ class Engine:
         self.output = output if output in ANSWER_LIMITS else OUTPUT
         self.tool_root = self.approve = None
         self.last_files = {}
-        self.vision = self.access = None
+        self.screen = self.vision = self.access = None
         self.threads = 6
         self.verified = None
         self.folder = folder
@@ -104,6 +104,8 @@ class Engine:
                 self.process.wait()
 
     def close(self):
+        if self.screen:
+            self.screen.stop(shutdown=True)
         if self.vision:
             self.vision.close()
             self.vision = None
@@ -124,12 +126,19 @@ class Engine:
         self.evidence = None
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
+        from .vision import screen_intent, screen_answer
+        intent = screen_intent(question)
+        if intent == 'stop':
+            if self.screen:
+                self.screen.stop()
+            self.intent = 'Экран'
+            emit('Наблюдение остановлено.')
+            return 'Экран'
+        if mode=='Экран' or (mode=='Авто' and intent):
+            return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)
         if request.reset:
             self.last_files.pop((self.folder,chat,self.tool_root),None)
-        if mode=='Экран':
-            from .vision import screen_answer
-            return screen_answer(self,question,emit,progress,cancelled)
         paths = request.paths
         self.intent = request.intent
         try:

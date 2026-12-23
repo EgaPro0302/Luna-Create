@@ -42,7 +42,7 @@ proofread найти, прочитать и исправить ошибки до
 """
 
 
-def complete(client, model, messages, tokens, **options):
+def complete(client, model, messages, tokens, *, allow_partial=False, **options):
     result = client.post('/v1/chat/completions',json=dict(model=model,messages=messages,
                          temperature=options.pop('temperature',0), max_tokens=tokens, **options)).raise_for_status().json()
     try:
@@ -51,6 +51,8 @@ def complete(client, model, messages, tokens, **options):
             raise ValueError
     except (IndexError,KeyError,TypeError,ValueError) as exc:
         raise ValueError('Неполный ответ локальной модели.') from exc
+    if allow_partial and choice['finish_reason']=='length' and choice['message']['content'].strip():
+        return choice['message']['content'].strip()+'… (достигнут предел ответа)'
     if choice['finish_reason']!='stop' or not choice['message'].get('content'):
         raise ValueError('Модель не завершила ответ. Сократи запрос.')
     return choice['message']['content'].strip()
@@ -145,6 +147,9 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         raise InterruptedError
     if tool=='get_desktop_screenshot':
         from .vision import screen_answer
+        # A model guess alone must never activate persistent capture.
+        if not engine.approve('Экран','KDE','Передать изображение локальной модели и начать наблюдение до остановки?'):
+            raise ValueError('Захват отменён.')
         return screen_answer(engine,question,emit,progress,cancelled)
     path,value = call['path'],call['value']
     lower = question.casefold()
