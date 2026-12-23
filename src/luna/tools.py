@@ -114,14 +114,15 @@ def export_notes(folder):
     return '\n\n'.join(chunks)
 
 
-def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=False):
+def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=False,**options):
     access = engine.access
     progress('',ACTIONS[tool])
     status = 'Не завершено'
     try:
         trusted = access and access.allows(engine.tool_root,tool) and not review
         result = execute(engine.tool_root,tool,path,value,
-                         (lambda *_:True) if trusted else engine.approve,cancelled,expected)
+                         (lambda *_:access.allows(engine.tool_root,tool)) if trusted else engine.approve,
+                         cancelled,expected,verified=lambda r:setattr(engine,'receipt',r),**options)
         status = 'Выполнено'
         return result
     finally:
@@ -171,13 +172,35 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
     progress('', 'Анализ запроса')
     key = (engine.folder,chat,engine.tool_root)
     read = re.fullmatch(r'(?:прочитай|открой|покажи) (?:файл )?([\w-]+\.(?:txt|md|csv|log|json|pdf|docx|xlsx))',question,re.I)
-    create = re.fullmatch(r'создай (?:на рабочем столе )?файл ([\w-]+\.(?:txt|md)) и запиши туда ([^\n]+)',question,re.I)
+    from .writing import explicit, prepare
+    from .file_tools import inspect
+    last = engine.last_files.get(key,'')
+    operation = explicit(question,last)
+    if operation:
+        tool,path,operand = operation
+        prior = engine.receipts.get(key)
+        revision = None
+        if tool!='create_file':
+            if path==last and prior and prior.path==path:
+                revision = prior.revision
+            elif engine.access and engine.access.allows(engine.tool_root,tool):
+                revision = inspect(engine.tool_root,path)
+        value = prepare(client,engine.model,operand,cancelled)
+        if not value:
+            raise ValueError('Укажи непустой текст.')
+        try:
+            run_file(engine,tool,path,value,cancelled,progress,revision=revision,line=tool=='append_file')
+        except FileExistsError:
+            raise ValueError('Такое имя уже занято. Файл не изменён.')
+        engine.last_files[key] = path
+        engine.receipts[key] = engine.receipt
+        engine.selections.pop(key,None)
+        emit('Сохранено и проверено · '+path)
+        return 'Локальные файлы'
     if read:
         call = dict(tool='read_file',path=read[1],value='')
-    elif create and not re.search(r'мои заметки|экспорт|содержимое|скопируй',create[2],re.I):
-        call = dict(tool='create_file',path=create[1],value=create[2])
     else:
-        call = plan(client,engine.model,question,engine.last_files.get(key,''))
+        call = plan(client,engine.model,question,last)
     tool = call['tool']
     if cancelled():
         raise InterruptedError
@@ -233,7 +256,7 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         if tool in ('create_file','write_file','append_file'):
             literal = re.search(r'(?i)(?:запиши туда|запиши в него|текстом|содержимым)\s*:?\s+(.+)',question,re.S)
             if literal:
-                value = literal[1].strip('«»"')
+                value = prepare(client,engine.model,literal[1],cancelled)
         verbs = {
             'write_file':'перезапиши|замени|запиши',
             'append_file':'добавь|допиши|дополни',
@@ -261,6 +284,8 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         raise ValueError('Нет доступа к пути. Проверь разрешения и отсутствие ссылок.')
     if tool in ('create_file','read_file','append_file','write_file'):
         engine.last_files[key] = path
+        if engine.receipt:
+            engine.receipts[key] = engine.receipt
     if tool in ('move_file','rename_file'):
         engine.last_files[key] = result.rsplit(' → ',1)[-1]
     if tool=='trash_file':

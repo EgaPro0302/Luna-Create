@@ -25,6 +25,9 @@ class Engine:
         self.output = output if output in ANSWER_LIMITS else OUTPUT
         self.tool_root = self.approve = None
         self.last_files = {}
+        self.receipts = {}
+        self.receipt = None
+        self.selections = {}
         self.screen = self.vision = self.access = None
         self.preview = self.desktop = self.resources = None
         self.serving = False
@@ -161,6 +164,7 @@ class Engine:
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
         self.excerpts = ""
         self.evidence = None
+        self.receipt = None
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer

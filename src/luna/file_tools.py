@@ -1,5 +1,6 @@
 """One explicit directory capability per request. Linux dir_fd operations only."""
 import codecs
+from dataclasses import dataclass
 import ctypes
 import fnmatch
 import os
@@ -165,11 +166,32 @@ def browse(fd, pattern, cancelled, needle=''):
     return '\n'.join(sorted(rows)) or 'Нет результатов'
 
 
+@dataclass(frozen=True)
+class Receipt:
+    root: Path
+    path: str
+    revision: tuple
+
+
+def inspect(root, path):
+    items = components(path)
+    with directory_root(validate_root(root)) as base, directory(base,items[:-1]) as fd:
+        return stamp(regular(fd,items[-1]))
+
+
 def publish(fd, name, data, previous):
     temp = '.luna-'+secrets.token_hex(12)
     handle = os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600,dir_fd=fd)
     try:
         with os.fdopen(handle,'wb') as stream:
+            if previous:
+                if previous.st_uid!=os.getuid() or previous.st_mode & 0o7000:
+                    raise ValueError('Нельзя безопасно сохранить владельца или специальные права.')
+                with os.fdopen(os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=fd),'rb') as old:
+                    if stamp(os.fstat(old.fileno()))!=stamp(previous) or set(os.listxattr(old.fileno()))-{'security.selinux'}:
+                        raise ValueError('Файл изменился или содержит дополнительные атрибуты.')
+                os.fchown(handle,-1,previous.st_gid)
+                os.fchmod(handle,stat.S_IMODE(previous.st_mode))
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
@@ -187,7 +209,7 @@ def publish(fd, name, data, previous):
             pass
 
 
-def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None):
+def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None, *, revision=None, line=False, verified=None):
     if tool not in ACTIONS or not isinstance(path,str) or not isinstance(value,str) or len(value)>8192:
         raise ValueError('Некорректные параметры инструмента.')
     root = validate_root(root)
@@ -201,6 +223,8 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
         info = None
         if tool in ('read_file','write_file','append_file','move_file','rename_file','trash_file'):
             info = regular(fd,name)
+            if revision is not None and stamp(info)!=revision:
+                raise ValueError('Версия документа изменилась. Прочитай его заново.')
         if not listing and tool!='create_directory':
             if suffix not in (FORMATS if tool in ('read_file','move_file','rename_file','trash_file') else TEXT):
                 raise ValueError('Неподдерживаемый тип документа. Для записи выбери TXT, MD, CSV, LOG или JSON.')
@@ -273,13 +297,26 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
             if tool=='append_file':
                 original = snapshot(fd,name,info)
                 original.decode('utf-8')
+                if line and original and not original.endswith((b'\n',b'\r')):
+                    data = (b'\r\n' if b'\r\n' in original else b'\n')+data
                 data = original+data
             if len(data)>20*1024**2:
                 raise ValueError('Превышен размер файла.')
+            if cancelled():
+                raise InterruptedError
             publish(fd,name,data,info)
-            os.fsync(fd)
-            if snapshot(fd,name,regular(fd,name))!=data:
-                raise ValueError('Проверка записи не прошла. Проверь содержимое файла.')
+            try:
+                os.fsync(fd)
+                with directory_root(root) as current, directory(current,items[:-1]) as check:
+                    if not os.path.samestat(os.fstat(fd),os.fstat(check)):
+                        raise ValueError
+                    actual = regular(check,name)
+                    if snapshot(check,name,actual)!=data or stamp(actual)!=stamp(regular(check,name)):
+                        raise ValueError
+                    if verified:
+                        verified(Receipt(root,path,stamp(actual)))
+            except (OSError,ValueError) as exc:
+                raise ValueError('Проверка записи не завершена после публикации. Проверь его перед повтором.') from exc
         return f'{ACTIONS[tool]} · {path} · готово'
 
 
