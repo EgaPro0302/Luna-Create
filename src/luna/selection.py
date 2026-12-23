@@ -15,9 +15,45 @@ class NamesOnly:
     generation: int
 
 
+def positive(value):
+    if len(value)>5 or not 1<=int(value)<=5000:
+        raise ValueError('Укажи номер от 1 до 5000.')
+    return int(value)
+
+
+def numbered(q):
+    # Singular digit forms indicate a position. Plural forms request a quantity.
+    if re.search(r'\b(?:по названию|с именем|под названием)\b',q):
+        return
+    suffix = r'(?:[-‑– ]?(?:й|ый|ой|ий|я|ая|го|ого|му|ом|ю))?'
+    if match:=re.search(r'\bномер(?:ом|а)?\s+('+'|'.join(NUMBERS)+r')\b',q):
+        n=NUMBERS[match[1]]
+        return slice(n-1,n)
+    if span:=re.search(r'\bс\s+(\d+)'+suffix+r'\s+по\s+(\d+)'+suffix+r'\b',q):
+        first,last = map(positive,span.groups())
+        if last<first or last-first>=100:
+            raise ValueError('Укажи диапазон по возрастанию, не более 100 элементов.')
+        return slice(first-1,last)
+    if re.search(r'\bпредпоследн\w*\b',q):
+        return slice(-2,-1)
+    if quantity:=re.search(r'\b(\d+|'+'|'.join(NUMBERS)+r')\s+(?:файлов|файла|папок|папки)\b',q):
+        word = quantity[1]
+        n = positive(word) if word.isdigit() else NUMBERS[word]
+        if n>100:
+            raise ValueError('За один раз можно показать до 100 элементов.')
+        return slice(-n,None) if 'с конца' in q else slice(0,n)
+    match = (re.search(r'(?:№|#|\bномер(?:ом|а)?)\s*(\d+)\b',q)
+             or re.search(r'\b(\d+)'+suffix+r'\s+(?:по счету |с конца )?(?:файл|папка|папку|из них|с конца)\b',q)
+             or re.search(r'\b(?:файл|папка|папку)\s+(\d+)\b(?!\.\w)',q)
+             or re.fullmatch(r'(?:(?:а|и|теперь|назови|покажи|как называется) )*(\d+)'+suffix+r'(?: с конца)?',q))
+    if match:
+        n = positive(match[1])
+        return slice(-n,1-n or None) if 'с конца' in q else slice(n-1,n)
+
+
 def position(text):
     """Return a slice of the ordered result, never the directory iteration order."""
-    q = text.casefold().replace('ё','е')
+    q = ' '.join(text.casefold().replace('ё','е').split()).strip(' !?.')
     number = r'(\d{1,4}|'+'|'.join(NUMBERS)+r')'
     side = r'(перв|последн)(?:ые|ие|ых|их)'
     match = re.search(r'\b'+side+r'\s+'+number+r'\b',q)
@@ -26,12 +62,16 @@ def position(text):
     elif match:=re.search(r'\b'+number+r'\s+'+side+r'\b',q):
         word,direction = match.groups()
     else:
+        if result:=numbered(q):
+            return result
         if re.search(r'\bпоследн(?:ий|ее|юю|ем|его|яя)\b',q):
             return slice(-1,None)
         rank = re.search(r'\b('+'|'.join(ORDINALS)+r')(?:ый|ой|ий|ом|ем|его|ого|ю|юю|ую|ая|яя)\b',q)
         if not rank:
             return
         index = ORDINALS.index(rank[1])
+        if 'с конца' in q:
+            return slice(-index-1,-index or None)
         return slice(index,index+1)
     n = int(word) if word.isdigit() else NUMBERS[word]
     if not 1<=n<=100:
@@ -49,7 +89,8 @@ def order_question(q):
              rf'(?:{number} )?{rank}(?: {number})?'
              r'(?:,? (?:каждый с новой строки|только названия?|пожалуйста))?')
     reference = re.search(r'\b(?:файл\w*|папк\w*|из них|названи\w*)\b',q)
-    return bool(reference or re.fullmatch(short,q)) and position(q) is not None
+    numeric = re.fullmatch(r'(?:(?:а|и|теперь|покажи|назови|как называется) )*(?:с |№\s*|номер )?\d+[\dа-я ‑–-]*',q)
+    return bool(reference or re.fullmatch(short,q) or numeric or 'предпоследн' in q) and position(q) is not None
 
 
 def snapshot(inventory):
@@ -69,7 +110,7 @@ def previous_desktop_list(history):
         if reply[2]=='Источник · Рабочий стол':
             return (route(q)==('inventory','') and 'файл' in q and
                     bool(re.search(r'\bстол(?:е)?\b',q)) and
-                    not re.search(r'найди|папк|по названию|с именем|измен|[a-z0-9][- ]файл',q))
+                    not re.search(r'найди|папк|по названию|с именем|измен|[a-z][- ]файл',q))
         if not order_question(q):
             return False
     return False
@@ -87,9 +128,11 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             raise ValueError('Файл изменился. Запроси список заново.')
         return item.display_name
     reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
-    if not (reading or order_question(q)):
+    count = re.fullmatch(r'(?:а )?сколько (?:их|всего|там)(?: всего| файлов)?',q)
+    all_names = re.fullmatch(r'(?:а )?(?:покажи|назови|перечисли)(?: теперь)? (?:все|все имена|весь список)',q)
+    if not (count or all_names or reading or order_question(q)):
         return
-    pick = position(q)
+    pick = slice(0,100) if count or all_names else position(q)
     if pick is None or 'измен' in q or 'папк' in q:
         return
     entries = engine.selections.get(key)
@@ -98,9 +141,17 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         inventory = engine.desktop.inventory
         inventory.list('Какие файлы на рабочем столе?',cancelled)
         entries = engine.selections[key] = snapshot(inventory)
+    def format_names(names,total):
+        result='\n'.join(names)
+        if all_names and total>100:
+            result+=f'\nПоказаны первые 100 из {total}. Можно запросить следующий диапазон.'
+        return result
+
     if isinstance(entries,NamesOnly):
         if reading or engine.access.generation!=entries.generation or engine.access.preset!='custom':
             raise ValueError('Для этого действия нужен доступ к файлам. Запроси список заново.')
+        if count:
+            return str(len(entries.names))
         chosen = entries.names[pick]
         if not chosen:
             raise ValueError('Такого номера в списке нет.')
@@ -108,13 +159,17 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             raise InterruptedError
         engine.receipts.pop(key,None)
         engine.last_files.pop(key,None)
-        return '\n'.join(chosen)
+        return format_names(chosen,len(entries.names))
     if not entries:
+        if re.search(r'\d',q) and 'файл' in q and not reading:
+            return
         if not re.search(r'файл|из них|названи|во втором|в первом',q):
             return
         raise ValueError('Уточни список файлов и папку.')
     if not engine.access.allows(engine.tool_root,'list_directory'):
         raise ValueError('Нет разрешения на список файлов.')
+    if count:
+        return str(len(entries))
     chosen = entries[pick]
     if not chosen:
         raise ValueError('Такого номера в списке нет.')
@@ -128,7 +183,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         else:
             engine.last_files.pop(key,None)
             engine.receipts.pop(key,None)
-        return '\n'.join(item.path for item in chosen)
+        return format_names((item.path for item in chosen),len(entries))
     if len(chosen)!=1 or not engine.access.allows(engine.tool_root,'read_file'):
         raise ValueError('Нужны один файл и разрешение на чтение.')
     item = chosen[0]

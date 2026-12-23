@@ -40,13 +40,15 @@ class DesktopInventory:
         folder = re.search(r'\b(?:есть ли (?:у меня )?папка|найди папку)\s+(.+)',q)
         ext = None if overview else re.search(r'\b([a-z][a-z0-9]{0,9})[- ]файл',q)
         term = re.search(r'\b(?:по названию|с именем|найди файл(?: по названию| с именем)?)\s+(.+)',q)
+        if term and re.fullmatch(r'(?:№|номер)\s*\d+',term[1].strip(' !?.')):
+            term = None
         search = None if overview else (folder or term)
         needle = search[1].strip(' «»"?!') if search else ''
         recursive = bool(ext or search) and not overview
         if term and 'подробн' in needle:
             needle = re.sub(r',? подробн\w*$','',needle)
         detail = bool(re.search(r'подробн|размер|дата|метаданн',q))
-        dirs = not overview and (folder or 'проект' in q or ('папки' in q and 'файл' not in q and not sub))
+        dirs = not overview and (folder or 'проект' in q or ('папк' in q and 'файл' not in q and not sub or 'папок' in q))
         files = not overview and not dirs and ('файл' in q and ('папк' not in q or sub) or ext or term)
         action = 'search_files' if recursive else 'list_directory'
         if e.access.preset in ('read','deny') and not e.access.allows(root,action):
@@ -136,6 +138,18 @@ class DesktopInventory:
         e.access.record('Список рабочего стола',str(root),'Выполнено')
         from .selection import position
         rows.sort(key=lambda row:(row[0].casefold(),row[0]))
+        if overview and not re.search(r'какие файлы|какие папки|список|перечисли|подробн|все файлы',q):
+            if skipped:
+                return 'Не удалось проверить весь рабочий стол.'
+            folders = sum(bool(row[1]) for row in rows)
+            result = f'На рабочем столе файлов — {len(rows)-folders}, папок — {folders}.'
+            if len(rows)==1:
+                result += ' '+rows[0][0]
+            return result
+        if not overview and re.search(r'\b(?:сколько|количество)\b',q):
+            if skipped:
+                return 'Обход неполный. Точное количество неизвестно.'
+            return str(len(rows))
         if 'измен' in q and 'последн' in q:
             rows.sort(key=lambda row:-row[2][3])
             pick = slice(0,1)
@@ -144,9 +158,13 @@ class DesktopInventory:
         self.pick = pick
         if pick and skipped:
             return 'Обход неполный. Не могу подтвердить порядок.'
-        shown = rows[pick] if pick else rows[:100]
+        compact = not (overview or detail or search or re.search(r'\b(?:все|весь|полный|перечисли|список|только)\b',q))
+        limit = 5 if compact and len(rows)>12 else 100
+        shown = rows[pick] if pick else rows[:limit]
         if not skipped and not overview and all(not row[1] for row in rows):
             self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
+        if pick and not shown:
+            return f'Такого номера нет. Всего в списке — {len(rows)}.'
         labels = [name+('/' if folder else '')+suffix for name,folder,_,suffix in shown]
         if overview or detail:
             title = 'Файловая система · '+str(root.joinpath(*names))+'\n'
@@ -167,6 +185,8 @@ class DesktopInventory:
                 result += '\nКакой файл нужен?'
             return result
         result = title+('\n'.join(labels) or 'Совпадений нет.')
+        if not skipped and limit==5 and not pick:
+            return f'Всего — {len(rows)}. Первые пять по имени\n'+result+'\nДля полного списка скажи «Покажи все файлы на рабочем столе».'
         if skipped or len(rows)>100 and not pick:
             result += '\nПоказана часть результатов.'
         return result

@@ -365,3 +365,28 @@ e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,Fal
                 with self.assertRaises(ValueError):
                     self.ask('как называются два последних?')
         self.assertEqual(len(prompts),1)
+
+    def test_numeric_desktop(self):
+        for i in range(1,105):
+            (self.root/f'Снимок {i:03}.png').touch()
+        (self.root/'000').mkdir()
+        with patch.object(self.e,'start',side_effect=AssertionError),patch.object(self.e.desktop,'monitor',side_effect=AssertionError):
+            for q,expected in [
+                ('как называется 5 файл на рабочем столе?', [5]),
+                ('Файл под номером семь', [7]), ('А 7-й?', [7]),('А 6?', [6]),('как называется 11-й файл?', [11]),
+                ('А файл № 102?', [102]), ('файл номер 3 на раб столе', [3]),
+                ('назови 5 файлов на рабочем столе',[1,2,3,4,5]),
+                ('с 3 по 5',[3,4,5]),('А последние 3?', [102,103,104]),
+                ('Как называется предпоследний файл?', [103]),
+                ('Как называется 2-й с конца файл?', [103]),
+                ('Покажи файлы с 99 по 101 на рабочем столе',[99,100,101])]:
+                with self.subTest(q=q):
+                    self.assertEqual(self.ask(q),'\n'.join(f'Снимок {i:03}.png' for i in expected))
+            self.assertEqual(self.ask('А сколько их всего?'),'104')
+            self.assertIn('100 из 104',self.ask('Покажи весь список'))
+            self.assertIn('104',self.ask('Сколько файлов на рабочем столе?'))
+            self.assertNotIn('.png',self.ask('Сколько файлов на рабочем столе?'))
+            self.assertNotIn('.png',self.ask('Как называется 105 файл на рабочем столе?'))
+            for q in ('файл №0','с 8 по 2','файл 9999999','покажи 500 файлов'):
+                with self.assertRaises(ValueError,msg=q):
+                    self.ask(q)
