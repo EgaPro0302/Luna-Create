@@ -105,7 +105,7 @@ class Control(QDialog):
         self.buttons[1].setEnabled(bool(running and not self.host.job))
         self.buttons[3].setEnabled(bool(size))
         self.buttons[4].setEnabled(not LARGER_FILE.exists())
-        self.buttons[5].setEnabled(LARGER_FILE.exists() and e.model!=LARGER_MODEL and
+        self.buttons[5].setEnabled(larger and LARGER_FILE.exists() and e.model!=LARGER_MODEL and
                                    self.host.settings.value('model',MODEL)!=LARGER_MODEL and
                                    (RUNTIME/'qwen.gguf').is_file())
 
