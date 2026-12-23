@@ -1,8 +1,7 @@
 """Session-only references to entries in the last displayed order."""
 import re
-from pathlib import Path
 
-from .file_tools import inspect, Receipt
+from .file_tools import inspect
 from .structure import NUMBERS
 from .tools import run_file, complete
 
@@ -17,7 +16,7 @@ def limit(q):
         return 1
 
 
-def follow(engine,key,question,cancelled,progress):
+def follow(engine,key,question,cancelled,progress,policy,default):
     q = question.casefold().replace('ё','е').strip(' .!?')
     if 'рабоч' in q or 'экран' in q:
         return
@@ -31,6 +30,8 @@ def follow(engine,key,question,cancelled,progress):
         return
     entries = engine.selections.get(key)
     if not entries:
+        if not re.search(r'файл|из них|названи|во втором|в первом',q):
+            return
         raise ValueError('Уточни список файлов и папку.')
     if not engine.access.allows(engine.tool_root,'list_directory'):
         raise ValueError('Нет разрешения на список файлов.')
@@ -42,6 +43,12 @@ def follow(engine,key,question,cancelled,progress):
         if inspect(engine.tool_root,item.path)!=item.revision:
             raise ValueError('Файл изменился. Запроси список заново.')
     if not reading:
+        if len(chosen)==1:
+            engine.last_files[key] = chosen[0].path
+            engine.receipts[key] = chosen[0]
+        else:
+            engine.last_files.pop(key,None)
+            engine.receipts.pop(key,None)
         return '\n'.join(item.path for item in chosen)
     if len(chosen)!=1 or not engine.access.allows(engine.tool_root,'read_file'):
         raise ValueError('Нужны один файл и разрешение на чтение.')
@@ -52,6 +59,8 @@ def follow(engine,key,question,cancelled,progress):
     if 'перескаж' in q:
         if len(text)>3500 or '[Показано начало документа]' in text:
             raise ValueError('Для полного пересказа прикрепи документ.')
+        from .core import route,analyze
+        engine.model = route(analyze(question,[],[]),policy,default)
         engine.start(cancelled)
         from .engine import serving
         with serving(engine) as c:

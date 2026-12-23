@@ -73,3 +73,48 @@ class FileDialogue(unittest.TestCase):
         self.e.access.revoke()
         with self.assertRaises(ValueError):
             self.ask('Назови первый файл')
+
+    def test_distinct_requests(self):
+        self.act('Создай файл run.txt и запиши туда «Старт»')
+        def append(key):
+            self.e.answer([],'Добавь отдельной строкой «ещё»',[],(1,False),lambda _:None,
+                          lambda _:None,lambda:False,request_id=key)
+        with patch.object(self.e,'start',side_effect=AssertionError):
+            append('one')
+            with self.assertRaisesRegex(ValueError,'принят'):
+                append('one')
+            append('two')
+        self.assertEqual((self.root/'run.txt').read_text(),'Старт\nещё\nещё')
+
+    def test_safe_text(self):
+        path = self.root/'Проект 7.txt'
+        self.act('Создай файл Проект 7.txt и запиши туда «Привет\r\nмир»')
+        self.act('Добавь строку «Салют»')
+        self.assertEqual(path.read_bytes(),'Привет\r\nмир\r\nСалют'.encode())
+        path.chmod(0o640)
+        self.act('Прочитай Проект 7.txt')
+        self.act('Замени его содержимое на «Тест».')
+        self.assertEqual(path.stat().st_mode & 0o777,0o640)
+        self.e.access.revoke()
+        with self.assertRaises(ValueError):
+            self.act('Добавь строку «нет»')
+        self.assertEqual(path.read_text(),'Тест')
+
+    def test_card_denial(self):
+        from luna.cards import checked,open_document
+        self.act('Создай файл пример.txt и запиши туда «'+('а'*300)+'»')
+        item = self.e.receipt
+        self.assertEqual(len(checked(self.e,item,True)),241)
+        self.e.access.grant(self.root,['write'])
+        with self.assertRaises(ValueError):
+            checked(self.e,item,True)
+        with patch('luna.cards.QProcess.startDetached') as start:
+            with self.assertRaises(ValueError):
+                open_document(self.e,item)
+            start.assert_not_called()
+
+    def test_no_overwrite(self):
+        self.act('Создай файл abc.txt и запиши туда «Запись»')
+        with self.assertRaises(ValueError):
+            self.act('Создай файл abc.txt и запиши туда «Другое»')
+        self.assertEqual((self.root/'abc.txt').read_text(),'Запись')

@@ -28,6 +28,8 @@ class Engine:
         self.receipts = {}
         self.receipt = None
         self.selections = {}
+        self.request_id = ''
+        self.seen_requests = set()
         self.screen = self.vision = self.access = None
         self.preview = self.desktop = self.resources = None
         self.serving = False
@@ -188,10 +190,18 @@ class Engine:
             self.interrupted = process
             process.kill()
 
-    def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None):
+    def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None, *, request_id=None):
         self.excerpts = ""
         self.evidence = None
         self.receipt = None
+        import uuid
+        self.request_id = request_id or uuid.uuid4().hex
+        if request_id:
+            if request_id in self.seen_requests:
+                raise ValueError('Этот запрос уже был принят. Проверь результат перед повтором.')
+            self.seen_requests.add(request_id)
+        if cancelled():
+            raise InterruptedError
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer
@@ -209,8 +219,15 @@ class Engine:
             if opened:
                 emit(opened)
                 return 'Локальные файлы'
+            if self.tool_root and self.approve and len(question)<=1200:
+                from .writing import explicit,creative
+                operation = explicit(question,self.last_files.get(key,''))
+                if operation and not creative(operation[2]):
+                    from .tools import perform
+                    self.intent = 'Локальные файлы'
+                    return perform(self,None,question,chat,emit,progress,cancelled)
             from .selection import follow
-            answer = follow(self,key,question,cancelled,progress)
+            answer = follow(self,key,question,cancelled,progress,policy,default)
             if answer is not None:
                 emit(answer)
                 return 'Локальные файлы'

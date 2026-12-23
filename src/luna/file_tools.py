@@ -141,6 +141,8 @@ def browse(fd, pattern, cancelled, needle=''):
                         except PermissionError:
                             continue
                 elif item.is_file(follow_symlinks=False) and fnmatch.fnmatchcase(name.casefold(),pattern.casefold() or '*'):
+                    if item.stat(follow_symlinks=False).st_nlink!=1:
+                        continue
                     if needle:
                         if Path(name).suffix.lower() not in TEXT:
                             continue
@@ -174,6 +176,20 @@ class Receipt:
     root: Path
     path: str
     revision: tuple
+    operation: str = 'read_file'
+    request_id: str = ''
+
+    @property
+    def size(self):
+        return self.revision[2]
+
+    @property
+    def display_name(self):
+        return Path(self.path).name
+
+    @property
+    def trusted_path(self):
+        return self.root/self.path
 
 
 def inspect(root, path):
@@ -212,7 +228,7 @@ def publish(fd, name, data, previous):
             pass
 
 
-def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None, *, revision=None, line=False, verified=None, observed=None):
+def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None, *, revision=None, line=False, verified=None, observed=None, request_id="", recheck=None):
     if tool not in ACTIONS or not isinstance(path,str) or not isinstance(value,str) or len(value)>8192:
         raise ValueError('Некорректные параметры инструмента.')
     root = validate_root(root)
@@ -296,6 +312,8 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
                     raise OSError(err,os.strerror(err))
                 if not os.path.samestat(info,regular(dest,target[-1])) or os.path.lexists(root/path):
                     raise ValueError('Не удалось подтвердить перенос.')
+                if observed:
+                    observed(Receipt(root,value,stamp(regular(dest,target[-1])),tool,request_id))
             return f'{path} → {value}'
         else:
             data = value.encode()
@@ -309,6 +327,9 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
                 raise ValueError('Превышен размер файла.')
             if cancelled():
                 raise InterruptedError
+            with directory_root(root) as current, directory(current,items[:-1]) as check:
+                if not os.path.samestat(os.fstat(fd),os.fstat(check)) or recheck and not recheck():
+                    raise ValueError('Папка или разрешение изменились. Запись отменена.')
             publish(fd,name,data,info)
             try:
                 os.fsync(fd)
@@ -319,7 +340,7 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
                     if snapshot(check,name,actual)!=data or stamp(actual)!=stamp(regular(check,name)):
                         raise ValueError
                     if verified:
-                        verified(Receipt(root,path,stamp(actual)))
+                        verified(Receipt(root,path,stamp(actual),tool,request_id))
             except (OSError,ValueError) as exc:
                 raise ValueError('Проверка записи не завершена после публикации. Проверь его перед повтором.') from exc
         return f'{ACTIONS[tool]} · {path} · готово'

@@ -21,7 +21,7 @@ def prepare(client, model, operand, cancelled):
         return operand[1:end]
     if literal:
         return operand
-    if not re.match(r'(?:сочини|придумай|составь|напиши|стих\w*|рассказ|эссе|письмо|историю|список|план)\b',operand,re.I):
+    if not creative(operand):
         return operand
     spec = structure.shape('Напиши '+operand)
     if not spec:
@@ -61,3 +61,7 @@ def explicit(question,last):
             if tool=='create_file' and re.search(r'мои заметки|экспорт|содержимое|скопируй',match[2],re.I):
                 return
             return tool,match[1] or last,match[2]
+
+
+def creative(operand):
+    return bool(re.match(r'(?:сочини|придумай|составь|напиши|стих\w*|рассказ|эссе|письмо|историю|список|план)\b',operand,re.I))

@@ -58,6 +58,8 @@ class Job(QThread):
     progress = Signal(str,str)
     def __init__(self,engine,args=None):
         super().__init__()
+        import uuid
+        self.request_id = uuid.uuid4().hex
         self.engine,self.args = engine,args
         self.error = self.source = ''
         self.cancelled = False
@@ -77,7 +79,7 @@ class Job(QThread):
             else:
                 self.engine.preview = self.preview.emit
                 self.engine.approve = self.ask
-                self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit)
+                self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit,request_id=self.request_id)
         except InterruptedError:
             self.cancelled = True
         except Exception as exc:

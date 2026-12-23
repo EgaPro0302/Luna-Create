@@ -138,7 +138,9 @@ def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=Fals
         trusted = access and access.allows(engine.tool_root,tool) and not review
         result = execute(engine.tool_root,tool,path,value,
                          (lambda *_:access.allows(engine.tool_root,tool)) if trusted else engine.approve,
-                         cancelled,expected,verified=lambda r:setattr(engine,'receipt',r),**options)
+                         cancelled,expected,request_id=engine.request_id,
+                         recheck=(lambda:access.allows(engine.tool_root,tool)) if trusted else None,
+                         verified=lambda r:setattr(engine,'receipt',r),**options)
         status = 'Выполнено'
         return result
     finally:
@@ -155,7 +157,8 @@ def correct(engine,client,path,progress,cancelled):
         if len(matches)!=1 or matches[0].split('/')[-1].casefold()!=path.casefold():
             raise ValueError('Нет однозначного совпадения. Укажи путь к документу.')
         path = matches[0]
-    original = run_file(engine,'read_file',path,'',cancelled,progress)
+    observed = []
+    original = run_file(engine,'read_file',path,'',cancelled,progress,observed=observed.append)
     if not original.strip() or len(original)>1800:
         raise ValueError('Для исправления нужен непустой документ до 1800 символов.')
     progress('', 'Проверка текста')
@@ -169,7 +172,7 @@ def correct(engine,client,path,progress,cancelled):
     if (SequenceMatcher(None,original,edited,autojunk=False).ratio()<.65 or
             re.findall(r'\d+',original)!=re.findall(r'\d+',edited)):
         raise ValueError('Предложенная правка сильно меняет документ или числа. Запись отменена.')
-    run_file(engine,'write_file',path,edited,cancelled,progress,original.encode())
+    run_file(engine,'write_file',path,edited,cancelled,progress,original.encode(),revision=observed[0].revision)
     return path
 
 
@@ -187,14 +190,19 @@ def needs_planner(question):
 def perform(engine, client, question, chat, emit, progress, cancelled):
     progress('', 'Анализ запроса')
     key = (engine.folder,chat,engine.tool_root)
-    read = re.fullmatch(r'(?:прочитай|открой|покажи) (?:файл )?([\w-]+\.(?:txt|md|csv|log|json|pdf|docx|xlsx))',question,re.I)
+    read = re.fullmatch(r'(?:прочитай|покажи) (?:файл )?([\w-]+(?: [\w-]+)*\.(?:txt|md|csv|log|json|pdf|docx|xlsx))',question,re.I)
     from .writing import explicit, prepare
     from .file_tools import inspect
     last = engine.last_files.get(key,'')
     operation = explicit(question,last)
+    if operation and 'на рабочем столе' in question.casefold().split(' и ')[0] and engine.desktop:
+        if Path(engine.tool_root)!=engine.desktop.inventory.root:
+            raise ValueError('Выбери рабочий стол в разрешениях файлов.')
     if operation:
         tool,path,operand = operation
         prior = engine.receipts.get(key)
+        if tool!='create_file' and path not in question and not (prior and prior.path==path):
+            raise ValueError('Укажи актуальный документ.')
         revision = None
         if tool!='create_file':
             if path==last and prior and prior.path==path:
@@ -242,6 +250,11 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             not re.match(r'^(?:пожалуйста[, ]+)?(?:найди|прочитай|исправь|поправь|отредактируй)\b',lower)
             or re.search(r'\bне\s+(?:сохраняй|изменяй|записывай|исправляй)',lower)):
         raise ValueError('Уточни, нужно ли исправить документ.')
+    if tool in ('create_file','write_file','append_file','create_directory','move_file','rename_file','trash_file','proofread'):
+        if re.search(r'\bне\s+(?:нужно |надо |стоит )?(?:созда|пиш|запис|запиш|сохран|меня|измен|замен|удал|добав|допис|перемещ|перенос|исправ|переимен)',lower):
+            raise ValueError('В запросе есть запрет на изменение. Уточни действие.')
+        if tool=='write_file' and re.search(r'\bсозда[йт]',lower):
+            raise ValueError('Создание не разрешает замену файла.')
     if tool=='chat':
         progress('', 'Подготовка ответа')
         return ''
@@ -292,7 +305,11 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         if tool=='read_file' and path not in question and path!=last:
             raise ValueError('Укажи имя документа или прикрепи его к сообщению.')
         observed = []
-        result = run_file(engine,tool,path,value,cancelled,progress,review=review,observed=observed.append)
+        prior = engine.receipts.get(key)
+        revision = prior.revision if prior and path==prior.path and tool in (
+            'write_file','append_file','move_file','rename_file','trash_file') else None
+        result = run_file(engine,tool,path,value,cancelled,progress,review=review,
+                          observed=observed.append,revision=revision)
         if observed:
             engine.receipts[key] = observed[0]
         if tool in ('create_file','write_file','append_file','move_file','rename_file','trash_file'):
@@ -310,9 +327,10 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         if tool!='read_file' and engine.receipt:
             engine.receipts[key] = engine.receipt
     if tool in ('move_file','rename_file'):
-        engine.last_files[key] = result.rsplit(' → ',1)[-1]
+        engine.last_files[key] = observed[0].path
     if tool=='trash_file':
         engine.last_files.pop(key,None)
+        engine.receipts.pop(key,None)
         emit(result)
         return 'Корзина'
     if tool in ('list_directory','search_files','search_content'):
