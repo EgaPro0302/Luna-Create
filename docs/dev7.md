@@ -42,6 +42,8 @@ bash install-4b.sh
 export PYTHONPATH=src QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python tests/dialog_live.py
+.venv/bin/python tests/dialog_live.py --four
+.venv/bin/python tests/thinking_live.py
 .venv/bin/python tests/assistant_live.py
 .venv/bin/python tests/compare_gui.py
 .venv/bin/python tests/profile_live.py

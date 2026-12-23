@@ -1,5 +1,5 @@
 """Real Qt chat and local inference. Only the system handoff is intercepted by default."""
-import os
+import sys
 import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -38,6 +38,14 @@ with TemporaryDirectory() as tmp:
     (root/'00_Папка').mkdir()
     for name in 'dcba':
         (root/(name+'.txt')).write_text('Елена купила три яблока. Она испекла пирог.' if name=='b' else name)
+    if '--four' in sys.argv:
+        from PySide6.QtCore import QSettings
+        from luna.qwen35 import PROFILE
+        from luna.config import available_models
+        assert PROFILE in available_models()
+        prefs = QSettings(str(folder/'window.ini'),QSettings.IniFormat)
+        prefs.setValue('model',PROFILE)
+        prefs.sync()
     w = Window(folder)
     w.show()
     try:
