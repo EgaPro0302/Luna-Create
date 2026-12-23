@@ -221,3 +221,53 @@ e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,Fal
                 ('Как называется последний файл?','яблоко.txt'),
                 ('Покажи первые 3 файла на рабочем столе','Апрель.txt\nЗима.txt\nкарта.txt')]:
                 self.assertEqual(self.ask(q),answer,q)
+
+    def test_presets(self):
+        from luna.selection import order_question
+        from luna.tools import run_file
+        from luna.vision import screen_intent
+        self.assertFalse(order_question('кто первый полетел в космос'))
+        self.assertEqual(screen_intent('Что ты видишь?'),'single')
+        (self.root/'щит.txt').write_text('Щит')
+        self.e.approve=lambda *_:self.fail('unexpected prompt')
+        prefs=self.e.access.settings()
+        for mode in ('read','deny'):
+            prefs.setValue('preset',mode)
+            if mode=='read':
+                self.assertIn('щит.txt',self.ask('Какие файлы на рабочем столе?'))
+            else:
+                for q in ('Какие файлы на рабочем столе?', 'Что на экране?', 'Покажи открытые окна'):
+                    with self.assertRaises(ValueError):
+                        self.ask(q)
+            for tool in ('write_file','append_file','trash_file'):
+                with self.assertRaises(ValueError):
+                    run_file(self.e,tool,'щит.txt','Сбой',lambda:False,lambda *_:None)
+            with self.assertRaises(ValueError),self.e.desktop.controller.action('test',lambda:False):
+                self.fail('control permitted')
+            self.assertEqual((self.root/'щит.txt').read_text(),'Щит')
+
+    def test_after_publish(self):
+        from luna import file_tools,cards
+        original=file_tools.publish
+        done=[]
+        def save(*args):
+            original(*args)
+            done.append(True)
+        out=[]
+        with patch.object(file_tools,'publish',save),patch('luna.cards.QProcess.startDetached') as launch:
+            self.e.answer([],'Создай файл Волна.txt и запиши туда «Вода», а затем открой его.',[],
+                          (1,False),out.append,lambda _:None,lambda:bool(done))
+            self.assertIn('Открытие отменено',''.join(out))
+            f=self.root/'Волна.txt'
+            self.assertEqual(f.read_text(),'Вода')
+            f.rename(self.root/'Прилив.txt')
+            with self.assertRaises(ValueError):
+                cards.open_document(self.e,self.e.receipt)
+            launch.assert_not_called()
+
+    def test_storage_failure(self):
+        with patch('luna.file_tools.publish',side_effect=OSError('нет места')):
+            with self.assertRaises((ValueError,OSError)):
+                self.ask('Создай файл Сосна.txt и запиши туда «Ель»')
+        self.assertFalse((self.root/'Сосна.txt').exists())
+        self.assertIsNone(self.e.receipt)

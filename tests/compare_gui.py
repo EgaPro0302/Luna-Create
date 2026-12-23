@@ -30,13 +30,28 @@ with TemporaryDirectory() as tmp:
         models = available_models()
         if PROFILE in models:
             assert w.engine.model==PROFILE
-        for model in reversed(models):
-            if w.engine.model!=model:
+        root=Path(tmp)/'Desktop'
+        root.mkdir()
+        for name in ('Роза','Бук','Лён','Мята'):
+            (root/(name+'.txt')).touch()
+        w.engine.tool_root=str(root)
+        w.engine.access.grant(root)
+        w.engine.desktop.inventory.root=root
+        turns=[('Как называется первый файл на рабочем столе?','Бук.txt'),
+               ('А второй?', 'Лён.txt'), ('Назови два последних файла','Мята.txt\nРоза.txt')]
+        for n,model in enumerate(reversed(models)):
+            if w.model_picker.currentData()!=model:
                 prev = w.engine.process
                 w.model_picker.setCurrentIndex(w.model_picker.findData(model))
                 w.model_picker.activated.emit(w.model_picker.currentIndex())
                 wait()
                 assert prev.poll() is not None
+            q,expected=turns[n]
+            w.input.setPlainText(q)
+            w.send()
+            wait()
+            assert w.history[-1][1]==expected,w.history[-1][1]
+            print(q,repr(expected),flush=True)
             w.input.setPlainText('Столица Италии? Ответь одним словом.')
             w.send()
             wait()
@@ -49,7 +64,7 @@ with TemporaryDirectory() as tmp:
         w.close()
         w = Window(Path(tmp))
         wait()
-        assert w.engine.model==MODEL and len(w.history)==2*len(models)
+        assert w.engine.model==MODEL and len(w.history)==4*len(models)
         print('restart OK')
     finally:
         w.close()

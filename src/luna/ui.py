@@ -6,7 +6,7 @@ from pathlib import Path
 from PySide6.QtWidgets import *
 from PySide6.QtCore import QSize, Qt, QThread, Signal, QTimer, QStandardPaths, QSettings
 from PySide6.QtGui import QIcon, QTextDocument, QTextOption, QDesktopServices, QTextCursor
-from .visuals import Orbit, Shortcut, fade, constellation, MotionButton
+from .visuals import Orbit, fade, constellation, MotionButton
 from .export import ExportJob
 from .library import Library
 from .projects import Board
@@ -118,10 +118,15 @@ class Window(QWidget):
             self.restoreGeometry(geo)
         self.folder = folder
         limit = self.settings.value('context',DEFAULT_CONTEXT,type=int)
-        from .qwen35 import PROFILE
         self.comparing = os.getenv('LUNA_COMPARE')=='1'
-        default = PROFILE if self.comparing and PROFILE in available_models() else MODEL
+        default = available_models()[-1]
         model = self.settings.value('model',default)
+        if not self.settings.contains('model'):
+            self.settings.setValue('model',default)
+            self.settings.setValue('route/'+folder.name,'Авто')
+        if model not in available_models():
+            model = default
+            self.settings.setValue('model',model)
         if self.comparing:
             self.setWindowTitle(f'Luna {VERSION} · Сравнение моделей')
             self.settings.setValue('model',model if model in available_models() else MODEL)
@@ -185,12 +190,17 @@ class Window(QWidget):
         self.engine.access = Access(self.root)
         prefs = self.engine.access.settings()
         from .vision import NAME
-        self.engine.vision_model = prefs.value('visionModel',NAME)
+        from .qwen35 import VISION,PROJECTOR,MODEL as four
+        self.vision_choices = {NAME:'Qwen3-VL · 2B'}
+        if all(c.path.is_file() and c.path.stat().st_size==c.size for c in (four,PROJECTOR)):
+            self.vision_choices[VISION]='Luna-1.5 (тест) · 4B'
+        self.engine.vision_model = prefs.value('visionModel',list(self.vision_choices)[-1])
+        if self.engine.vision_model not in self.vision_choices:
+            self.engine.vision_model = NAME
         self.engine.tool_root = prefs.value('folder',self.desktop) or None
         self.engine.threads = (4 if prefs.value('autoThreads',True,type=bool)
                                else max(1,min(16,prefs.value('threads',6,type=int))))
-        self.access = button('☰    Инструменты' if self.engine.tool_root else 'Автовыбор · выкл.',self.permissions,'nav')
-        nav.addWidget(self.access)
+        self.access = button('⚙    Настройки',self.permissions,'nav')
         from .capture import ScreenCaptureManager
         manager = self.engine.screen = ScreenCaptureManager(self.engine.access)
         from .desktop import DesktopAgent
@@ -204,7 +214,7 @@ class Window(QWidget):
         nav.addWidget(self.control_stop)
         self.screen_status = button('',lambda: self.permissions(True),'nav')
         nav.addWidget(self.screen_status)
-        self.stop_screen = button('■  Остановить наблюдение',lambda: manager.stop())
+        self.stop_screen = button('■  Остановить наблюдение',self.stop_observation)
         nav.addWidget(self.stop_screen)
 
         def update_screen():
@@ -219,20 +229,7 @@ class Window(QWidget):
         self.screen_timer.timeout.connect(update_screen)
         self.screen_timer.start()
         update_screen()
-        self.files = button('▤    Файлы',self.attach,'nav')
-        nav.addWidget(self.files)
-        self.library = button('▥    Библиотека',self.browse,'nav')
-        nav.addWidget(self.library)
-        nav.addWidget(button('◇    Память',self.memory,'nav'))
-        if self.comparing:
-            self.model_picker = QComboBox()
-            self.model_picker.setAccessibleName('Модель для сравнения')
-            self.model_picker.setToolTip('Выбор загружает модель и меняет её для текущего проекта. Для чистого сравнения начни новый чат.')
-            self.sync_picker()
-            self.model_picker.activated.connect(self.switch_model)
-            nav.addWidget(self.model_picker)
-        nav.addWidget(button('◉    Модель',self.model,'nav'))
-        nav.addWidget(button('⚙    Настройки',self.options,'nav'))
+        nav.addWidget(self.access)
         workspace = QFrame(objectName='workspace')
         main = QVBoxLayout(workspace)
         root.addWidget(workspace,1)
@@ -269,12 +266,6 @@ class Window(QWidget):
         hero.addWidget(label('С чего начнём?','hero'),0,Qt.AlignCenter)
         hero.addWidget(label('Диалоги, документы и память хранятся на этом компьютере.'),0,Qt.AlignCenter)
         hero.addSpacing(12)
-        choices = row(hero)
-        choices.addStretch()
-        choices.addWidget(Shortcut('Документы','Открыть библиотеку',self.browse))
-        choices.addWidget(Shortcut('Заметки и задачи','К проектам',self.board))
-        choices.addWidget(Shortcut('Новый план','Наметить шаги',self.plan))
-        choices.addStretch()
         hero.addStretch()
         self.stack.addWidget(welcome)
         self.count = 60
@@ -315,15 +306,27 @@ class Window(QWidget):
         tools = row(compose)
         self.add = button('＋  Вложение',self.attach)
         tools.addWidget(self.add)
-        self.sources = QComboBox()
-        self.sources.addItems(['Авто','Все файлы','Без файлов','Экран'])
-        self.sources.setToolTip('Экран — захват через KDE до остановки')
-        tools.addWidget(self.sources)
+        self.model_picker = QComboBox()
+        self.model_picker.setAccessibleName('Модель чата')
+        self.model_picker.setSizePolicy(QSizePolicy.Preferred,QSizePolicy.Fixed)
+        self.model_picker.setMinimumWidth(125)
+        self.model_picker.setToolTip('Модель для текущего чата и новых запросов')
+        self.sync_picker()
+        self.model_picker.activated.connect(self.switch_model)
+        tools.addWidget(self.model_picker)
+        self.vision_picker = QComboBox()
+        self.vision_picker.setAccessibleName('Модель зрения')
+        self.vision_picker.setToolTip('Модель для анализа изображения экрана')
+        for code,name in self.vision_choices.items():
+            self.vision_picker.addItem('Зрение · '+name.split(' · ')[-1],code)
+            self.vision_picker.setItemData(self.vision_picker.count()-1,name,Qt.ToolTipRole)
+        self.vision_picker.setCurrentIndex(self.vision_picker.findData(self.engine.vision_model))
+        self.vision_picker.activated.connect(self.switch_vision)
+        tools.addWidget(self.vision_picker)
         self.chip = button('Фрагменты',self.excerpts)
         self.chip.hide()
         tools.addWidget(self.chip)
         tools.addStretch()
-        tools.addWidget(button('◇  Заметки',self.board,'nav'))
         self.go = button('Отправить  ↑',self.action,'primary')
         tools.addWidget(self.go)
         foot = row(main)
@@ -337,25 +340,42 @@ class Window(QWidget):
         self.entrance=[(foot.itemAt(0).widget(),5.99),(self.copy,5.99),(self.export_btn,5.6),(side,5.31),(self.title,5.4),(self.state,5.44),(self.usage,5.48),
                        (self.meter,5.52),(hero.itemAt(3).widget(),5.79),(hero.itemAt(4).widget(),5.87),
                        (panel,5.87),(self.view,5.53)]
-        self.entrance.extend((choices.itemAt(i).widget(),5.76+i*.095) for i in range(1,4))
         self.start(None)
 
     def permissions(self, show_screen=False):
         if self.job:
             return
-        dialog = QDialog(self,windowTitle='Инструменты')
+        dialog = QDialog(self,windowTitle='Настройки Luna')
         from .vision import NAME, WEIGHTS
         from .file_tools import validate_root
         access = self.engine.access
         prefs = access.settings()
         dialog.setMinimumWidth(560)
         layout = QVBoxLayout(dialog)
-        layout.addWidget(label('Разрешения и инструменты','heading'))
+        layout.addWidget(label('Настройки','heading'))
         tabs = QTabWidget()
         layout.addWidget(tabs)
+        general = QWidget()
+        tabs.addTab(general,'Общие')
+        sections = QVBoxLayout(general)
+        for title,callback in [('Чат и оформление',self.options),('Модели и диагностика',self.model),
+                               ('Библиотека',self.browse),('Память',self.memory),('Проекты и заметки',self.board),
+                               ('Документы',self.attach),('Новый план',self.plan)]:
+            def navigate(checked=False,fn=callback):
+                dialog.reject()
+                QTimer.singleShot(0,fn)
+            sections.addWidget(button(title,navigate))
+        sections.addStretch()
         files = QWidget()
-        tabs.addTab(files,'Файлы')
+        tabs.addTab(files,'Доступ')
         box = QVBoxLayout(files)
+        preset = QComboBox(objectName='permissionPreset')
+        for code,text in [('custom','Настроить вручную'),('all','Разрешить всё в выбранной папке, экран и управление'),
+                          ('read','Только просмотр файлов и экрана'),('deny','Запретить инструменты')]:
+            preset.addItem(text,code)
+        preset.setCurrentIndex(max(0,preset.findData(prefs.value('preset','custom'))))
+        box.addWidget(preset)
+        box.addWidget(label('Корзина и системные разрешения KDE подтверждаются отдельно.'))
         root = self.engine.tool_root
         current = label(root or 'Автовыбор выключен')
         current.setWordWrap(True)
@@ -370,14 +390,19 @@ class Window(QWidget):
         box.addWidget(label('Отметь разрешения без повторного подтверждения.'))
         box.addWidget(label('Перенос в корзину всегда требует согласия.'))
 
-        def choose(path):
+        def choose(path,existing=False):
             nonlocal root
             root = path
             current.setText(path or 'Автовыбор выключен')
             for field,tool in groups.values():
                 field.setEnabled(bool(path))
                 field.setChecked(access.allows(path,tool))
-        choose(root)
+                code = preset.currentData()
+                if code!='custom' and not existing:
+                    field.setChecked(bool(path) and (code=='all' or code=='read' and tool!='write_file'))
+                    field.setEnabled(False)
+        choose(root,existing=True)
+        initial = {key:field.isChecked() for key,(field,_) in groups.items()}
 
         def select():
             path = QFileDialog.getExistingDirectory(dialog,'Выбрать папку',self.desktop)
@@ -387,13 +412,17 @@ class Window(QWidget):
         box.addWidget(button('Рабочий стол',lambda:choose(self.desktop)))
         box.addWidget(button('Выбрать папку…',select))
         box.addWidget(button('Отключить автовыбор и отозвать доступ к файлам',lambda:choose(None)))
-        screen = QWidget()
+        screen = QScrollArea()
+        screen.setWidgetResizable(True)
+        screen.setFrameShape(QFrame.NoFrame)
+        contents = QWidget()
+        screen.setWidget(contents)
         tabs.addTab(screen,'Экран')
-        view = QVBoxLayout(screen)
+        view = QVBoxLayout(contents)
         active = self.engine.vision
         state = 'запущена' if active and active.process and active.process.poll() is None else (
             'готова к загрузке' if all(p.is_file() for p,_ in WEIGHTS) else 'нужна установка')
-        view.addWidget(label(NAME+' · '+state))
+        view.addWidget(label('Зрение · '+self.vision_choices[self.engine.vision_model]))
         if show_screen:
             tabs.setCurrentWidget(screen)
         manager = self.engine.screen
@@ -416,6 +445,9 @@ class Window(QWidget):
         remember = QCheckBox('Запомнить доступ KDE между сеансами')
         remember.setChecked(prefs.value('screen',True,type=bool))
         view.addWidget(remember)
+        observe = QCheckBox('Подключать экран при запуске Luna')
+        observe.setChecked(prefs.value('observeOnStart',True,type=bool))
+        view.addWidget(observe)
         fps, width = QSpinBox(), QSpinBox()
         for field,key,title,low,high,default in (
                 (fps,'fps','Кадров в секунду · ',1,8,2),
@@ -432,12 +464,15 @@ class Window(QWidget):
         vision_choice = QComboBox()
         vision_choice.addItem(NAME,NAME)
         if all(c.path.is_file() and c.path.stat().st_size==c.size for c in (four,PROJECTOR)):
-            vision_choice.addItem('Luna-1.5 Vision (тестовая)',VISION)
+            vision_choice.addItem('Luna-1.5 (тест) · Qwen3.5-4B',VISION)
         vision_choice.setCurrentIndex(max(0,vision_choice.findData(self.engine.vision_model)))
         view.addWidget(vision_choice)
         def save_screen():
             prefs.setValue('visionModel',vision_choice.currentData())
-            self.engine.vision_model = vision_choice.currentData()
+            prefs.setValue('observeOnStart',observe.isChecked())
+            index = self.vision_picker.findData(vision_choice.currentData())
+            self.vision_picker.setCurrentIndex(index)
+            self.switch_vision(index)
             prefs.setValue('source',source.currentIndex()+1)
             prefs.setValue('screen',remember.isChecked())
             prefs.setValue('fps',fps.value())
@@ -447,6 +482,9 @@ class Window(QWidget):
                 prefs.remove('restore')
             prefs.sync()
         def connect_screen(retry,choose_new=False):
+            if access.preset=='deny' or preset.currentData()=='deny':
+                indicator.setText('Сначала разреши экран в разделе «Доступ» и сохрани настройки.')
+                return
             save_screen()
             if retry:
                 manager.reconnect(choose_new)
@@ -454,11 +492,13 @@ class Window(QWidget):
                 manager.start(retry=True)
         def revoke():
             remember.setChecked(False)
+            observe.setChecked(False)
+            self.stop_observation()
             manager.stop(revoke=True)
         view.addWidget(label('Параметры захвата применяются при подключении.'))
         controls = row(view)
         controls.addWidget(button('Начать наблюдение',lambda: connect_screen(False)))
-        controls.addWidget(button('Остановить',lambda: manager.stop()))
+        controls.addWidget(button('Остановить',lambda: (observe.setChecked(False),self.stop_observation())))
         controls.addWidget(button('Подключиться снова',lambda: connect_screen(True)))
         view.addWidget(button('Отозвать сохранённое разрешение',revoke))
         threads = QSpinBox()
@@ -500,19 +540,52 @@ class Window(QWidget):
         journal.setPlainText('\n'.join(reversed(prefs.value('journal',[],type=list))) or 'Действий пока нет')
         tabs.addTab(journal,'Журнал')
 
+        def apply_preset():
+            code = preset.currentData()
+            if code!='custom':
+                for key,(field,_) in groups.items():
+                    field.setChecked(bool(root) and (code=='all' or code=='read' and key!='write'))
+                allow_control.setChecked(code=='all')
+                observe.setChecked(code!='deny')
+                remember.setChecked(code!='deny')
+            else:
+                choose(root)
+                allow_control.setChecked(prefs.value('control',False,type=bool))
+                observe.setChecked(prefs.value('observeOnStart',True,type=bool))
+                remember.setChecked(prefs.value('screen',True,type=bool))
+            for field,_ in groups.values():
+                field.setEnabled(bool(root) and code=='custom')
+            allow_control.setEnabled(code=='custom')
+            observe.setEnabled(code!='deny')
+        preset.currentIndexChanged.connect(apply_preset)
+        if preset.currentData()!='custom':
+            observe.setEnabled(preset.currentData()!='deny')
+            for field,_ in groups.values():
+                field.setEnabled(False)
+            allow_control.setEnabled(False)
         def save():
+            code = preset.currentData()
+            changed = code!=access.preset or root!=self.engine.tool_root or any(
+                initial[k]!=field.isChecked() for k,(field,_) in groups.items())
+            connect = not prefs.value('observeOnStart',True,type=bool) or code!=access.preset
             try:
-                if root:
+                if root and code!='deny':
                     validate_root(root)
                 allowed = [key for key,(field,_) in groups.items() if field.isChecked()]
-                if allowed and root:
-                    access.grant(root,allowed)
-                else:
-                    access.revoke()
+                if changed or code=='deny':
+                    if allowed and root and code!='deny':
+                        access.grant(root,allowed)
+                    else:
+                        access.revoke()
             except (OSError,ValueError):
                 QMessageBox.warning(dialog,'Доступ','Выбери доступную личную папку без ссылок.')
                 return
-            prefs.setValue('control',allow_control.isChecked())
+            prefs.setValue('preset',code)
+            prefs.setValue('control',allow_control.isChecked() and code not in ('deny','read'))
+            if code=='deny':
+                revoke()
+            elif code=='read':
+                revoke_control()
             prefs.setValue('folder',root or '')
             prefs.setValue('cpuProfile',profile.currentData())
             prefs.setValue('autoThreads',profile.currentData()==4)
@@ -520,11 +593,13 @@ class Window(QWidget):
             save_screen()
             self.engine.tool_root = root
             self.engine.threads = threads.value()
-            self.engine.last_files.clear()
-            self.engine.receipts.clear()
-            self.engine.selections.clear()
+            if changed:
+                self.engine.last_files.clear()
+                self.engine.receipts.clear()
+                self.engine.selections.clear()
             self.draw()
-            self.access.setText('☰    Инструменты' if root else 'Автовыбор · выкл.')
+            if connect and observe.isChecked() and code!='deny' and not manager.source:
+                manager.start(retry=True)
             dialog.accept()
 
         layout.addWidget(button('Сохранить',save,'primary'))
@@ -533,6 +608,8 @@ class Window(QWidget):
 
     def authorize(self, request):
         try:
+            if self.engine.access.preset in ('deny','read'):
+                return
             if self.sender()!=self.job or self.closing or self.job.cancelled:
                 return
             dialog = QDialog(self,windowTitle='Разрешение Luna')
@@ -678,7 +755,6 @@ class Window(QWidget):
             return
         key = item.data(Qt.UserRole)
         if self.chat!=key:
-            self.sources.setCurrentIndex(0)
             self.count = 60
             self.save_draft()
             self.path = [r[0] for r in self.db.execute('SELECT path FROM attachments WHERE chat=? ORDER BY rowid',(key,))]
@@ -1042,19 +1118,54 @@ class Window(QWidget):
         dialog.exec()
         dialog.deleteLater()
 
+    def stop_observation(self):
+        prefs = self.engine.access.settings()
+        prefs.setValue('observeOnStart',False)
+        self.engine.screen.stop()
+
+    def observe_on_start(self):
+        prefs = self.engine.access.settings()
+        if (prefs.value('observeOnStart',True,type=bool) and
+                prefs.value('preset','custom')!='deny' and not self.closing):
+            self.engine.screen.start()
+
+    def switch_vision(self,index):
+        if self.job or index<0:
+            return
+        model = self.vision_picker.itemData(index)
+        self.engine.access.settings().setValue('visionModel',model)
+        if self.engine.vision_model!=model:
+            self.engine.vision_model=model
+            self.engine.screen.analysis=None
+            if self.engine.vision:
+                self.engine.vision.close()
+                self.engine.vision=None
+
     def sync_picker(self):
         from .qwen35 import PROFILE
         from .config import LARGER_MODEL
         names = {MODEL:'Qwen2.5 · 1.5B', LARGER_MODEL:'Qwen2.5 · 3B',PROFILE:'Luna-1.5 · 4B (тест)'}
         self.model_picker.clear()
+        self.model_picker.addItem('По задаче · '+names.get(self.engine.model,'Локально'),'Авто')
         for name in available_models():
             self.model_picker.addItem(names[name],name)
-        self.model_picker.setCurrentIndex(self.model_picker.findData(self.engine.model))
+            self.model_picker.setItemData(self.model_picker.count()-1,
+                'Qwen3.5-4B · Q4_K_M' if name==PROFILE else name,Qt.ToolTipRole)
+        route = self.settings.value('route/'+self.folder.name,'')
+        index = self.model_picker.findData(route or self.settings.value('model',self.engine.model))
+        if index<0:
+            self.settings.setValue('route/'+self.folder.name,'Авто')
+            index = 0
+        self.model_picker.setCurrentIndex(index)
 
     def switch_model(self,index):
         if self.job or index<0:
             return
         model = self.model_picker.itemData(index)
+        if model=='Авто':
+            self.settings.setValue('route/'+self.folder.name,'Авто')
+            self.settings.sync()
+            return
         self.settings.setValue('model',model)
         self.settings.setValue('route/'+self.folder.name,'')
         self.settings.sync()
@@ -1066,6 +1177,7 @@ class Window(QWidget):
         from .control import Control
         dialog = Control(self)
         dialog.exec()
+        self.sync_picker()
         dialog.deleteLater()
 
     def options(self):
@@ -1090,6 +1202,12 @@ class Window(QWidget):
             self.settings.setValue('memory',dialog.memory.isChecked())
             self.settings.setValue('notes',dialog.notes.isChecked())
             self.settings.sync()
+            self.sync_picker()
+            chosen = self.model_picker.currentData()
+            if chosen!='Авто' and chosen!=self.engine.model:
+                self.engine.interrupt()
+                self.engine.model=chosen
+                self.start(None)
             self.view.setStyleSheet(f'font-size:{size}pt')
             self.draw()
         dialog.deleteLater()
@@ -1153,11 +1271,9 @@ class Window(QWidget):
             self.notice.setStyleSheet('color:#9bc9b7')
             return
         scope = (self.chat,self.settings.value('previous',True,type=bool) and not self.title.toolTip().startswith('Ветка · '))
-        scope += (self.sources.currentText(), self.settings.value('route/'+self.folder.name,''),
+        scope += ('Авто', self.settings.value('route/'+self.folder.name,''),
                   self.settings.value('model',MODEL),self.settings.value('memory',True,type=bool),
                   self.settings.value('notes',True,type=bool))
-        if scope[2]=='Экран':
-            self.sources.setCurrentIndex(0)
         args = (history_for(self.db,self.chat),q,self.paths(),scope)
         from .core import analyze
         active = analyze(q,self.paths(),args[0],scope[2])
@@ -1176,11 +1292,10 @@ class Window(QWidget):
         self.start(args)
 
     def start(self,args):
-        if self.comparing:
-            self.model_picker.setEnabled(False)
+        self.model_picker.setEnabled(False)
         self.notice.clear()
         self.project.setEnabled(False)
-        self.sources.setEnabled(False)
+        self.vision_picker.setEnabled(False)
         self.export_btn.setEnabled(False)
         self.activity('thinking')
         if args:
@@ -1204,7 +1319,7 @@ class Window(QWidget):
         if args is not None:
             self.go.setText('Остановить')
             self.state.setText('◌   Luna отвечает…')
-            for w in (self.project,self.list,self.new,self.files,self.library,self.add,self.tray,self.chip):
+            for w in (self.project,self.list,self.new,self.add,self.tray,self.chip):
                 w.setEnabled(False)
         self.job.start()
 
@@ -1226,13 +1341,12 @@ class Window(QWidget):
 
     def done(self):
         self.engine.resources.finish()
-        if self.comparing:
-            self.sync_picker()
-            self.model_picker.setEnabled(True)
+        self.sync_picker()
+        self.model_picker.setEnabled(True)
         job,self.job = self.job,None
         self.access.setEnabled(True)
         self.export_btn.setEnabled(not self.export_job)
-        self.sources.setEnabled(True)
+        self.vision_picker.setEnabled(True)
         self.pulse.stop()
         self.draw_timer.stop()
         self.set_usage(getattr(self,'used',0))
@@ -1294,7 +1408,7 @@ class Window(QWidget):
                         self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
                 self.show_files()
         self.go.setText('Отправить  ↑')
-        for w in (self.project,self.list,self.new,self.files,self.library,self.add,self.tray,self.chip,self.go):
+        for w in (self.project,self.list,self.new,self.add,self.tray,self.chip,self.go):
             w.setEnabled(True)
         if not self.intro:
             self.input.setFocus()
@@ -1356,6 +1470,7 @@ def main():
         instance.bind(window)
         window.launch()
         window.show()
+        QTimer.singleShot(500,window.observe_on_start)
         result = app.exec()
     finally:
         instance.close()

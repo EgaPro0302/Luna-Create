@@ -182,6 +182,7 @@ class Control(QDialog):
             return
         model=self.combo.currentText()
         self.host.settings.setValue('model',model)
+        self.host.settings.setValue('route/'+self.host.folder.name,'')
         self.engine.interrupt()
         self.engine.model=model
         self.host.start(None)

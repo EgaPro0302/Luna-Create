@@ -234,10 +234,24 @@ class Engine:
         if intent == 'stop':
             if self.screen:
                 self.screen.stop()
+                if self.access:
+                    self.access.settings().setValue('observeOnStart',False)
             self.intent = 'Экран'
             emit('Наблюдение остановлено.')
             return 'Экран'
         key = (self.folder,chat,self.tool_root)
+        if self.access and self.access.preset=='deny':
+            from .desktop import route as desktop_route
+            action = desktop_route(question)
+            if action and action[0]=='revoke':
+                self.desktop.controller.revoke()
+                emit('Управление остановлено.')
+                return 'Рабочий стол'
+            if paths or action or intent or mode=='Экран' or re.search(
+                    r'^(?:луна,? )?(?:открой|удали|прочитай|запиши|сохрани|замени|переименуй|перемести|создай файл|добавь в файл)\b',
+                    question.strip(),re.I):
+                raise ValueError('Инструменты запрещены в настройках доступа.')
+            mode = 'Без файлов'
         if mode=='Авто' and not paths:
             from .cards import opening
             opened = opening(self,key,question,cancelled)
@@ -275,8 +289,7 @@ class Engine:
                     raise InterruptedError
                 if action[0]=='inventory':
                     self.selections[key] = self.desktop.inventory.selection
-                    from .selection import position
-                    if self.selections[key] and (pick:=position(question)):
+                    if self.selections[key] and (pick:=self.desktop.inventory.pick):
                         selected_items = self.selections[key][pick]
                         if len(selected_items)==1:
                             self.receipts[key] = selected_items[0]

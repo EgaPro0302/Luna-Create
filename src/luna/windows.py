@@ -115,6 +115,8 @@ class DesktopController:
             if cancelled() or self.stop.is_set():
                 raise InterruptedError
         e = self.engine
+        if e.access.preset in ('deny','read'):
+            raise ValueError('Управление запрещено в настройках доступа.')
         if not e.access.settings().value('control',False,type=bool) and not e.approve(
                 'Управление компьютером',title,'Разрешить одно действие? Захват экрана и файлы имеют отдельные разрешения.'):
             raise ValueError('Управление не разрешено.')

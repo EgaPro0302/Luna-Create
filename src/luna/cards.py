@@ -8,6 +8,13 @@ from .documents import FORMATS
 
 
 def checked(engine, item, preview=False):
+    try:
+        return _checked(engine,item,preview)
+    except OSError as exc:
+        raise ValueError('Документ недоступен. Проверь его имя и расположение.') from exc
+
+
+def _checked(engine,item,preview):
     if (not engine.tool_root or Path(engine.tool_root)!=item.root or not engine.access
             or not engine.access.allows(item.root,'read_file')):
         raise ValueError('Нет доступа к документу.')

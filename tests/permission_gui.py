@@ -30,13 +30,12 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
     wait()
     try:
         capture.side_effect = ValueError('Показ экрана отклонён в KDE.')
-        window.sources.setCurrentText('Экран')
-        window.input.setPlainText('Объясни ошибку')
+        window.input.setPlainText('Объясни ошибку на экране')
         window.send()
         wait()
-        assert window.sources.currentText()=='Авто'
+        assert not hasattr(window,'sources')
         assert 'отклонён' in window.notice.text()
-        assert window.input.toPlainText()=='Объясни ошибку'
+        assert window.input.toPlainText()=='Объясни ошибку на экране'
         capture.assert_called_once()
         prefs = window.engine.access.settings()
         prefs.setValue('restore','old')

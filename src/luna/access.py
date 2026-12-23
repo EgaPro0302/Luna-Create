@@ -28,7 +28,17 @@ class Access:
     def revoke(self):
         self.settings().remove('ordinary')
 
+    @property
+    def preset(self):
+        return self.settings().value('preset','custom')
+
+    def blocked(self,tool):
+        return self.preset=='deny' or (self.preset=='read' and tool not in
+            ('list_directory','search_files','read_file','search_content','get_desktop_screenshot'))
+
     def allows(self, root, tool):
+        if self.blocked(tool):
+            return False
         if not root or level(tool)!=1:
             return False
         try:

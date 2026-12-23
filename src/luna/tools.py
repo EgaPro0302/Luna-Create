@@ -132,6 +132,8 @@ def export_notes(folder):
 
 def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=False,**options):
     access = engine.access
+    if access and access.preset in ('deny','read') and not access.allows(engine.tool_root,tool):
+        raise ValueError('Действие запрещено в настройках доступа.')
     progress('',ACTIONS[tool])
     status = 'Не завершено'
     try:
@@ -249,7 +251,8 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
     if tool=='get_desktop_screenshot':
         from .vision import screen_answer
         # A model guess alone must never activate persistent capture.
-        if not engine.approve('Экран','KDE','Передать изображение локальной модели и начать наблюдение до остановки?'):
+        active = engine.screen and engine.screen.state=='Активно'
+        if not active and not engine.approve('Экран','KDE','Передать изображение локальной модели и начать наблюдение до остановки?'):
             raise ValueError('Захват отменён.')
         return screen_answer(engine,question,emit,progress,cancelled)
     path,value = call['path'],call['value']

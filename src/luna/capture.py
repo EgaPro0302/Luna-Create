@@ -43,6 +43,8 @@ class ScreenCaptureManager:
         return {1:'Монитор', 2:'Окно'}.get(self.source, 'Источник не определён')
 
     def start(self, retry=False, choose=False):
+        if self.access.settings().value('preset','custom')=='deny':
+            raise ValueError('Просмотр экрана запрещён в настройках доступа.')
         with self.condition:
             if self.closed:
                 raise InterruptedError

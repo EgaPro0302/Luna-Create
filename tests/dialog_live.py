@@ -38,6 +38,11 @@ with TemporaryDirectory() as tmp:
     (root/'00_Папка').mkdir()
     for name in 'dcba':
         (root/(name+'.txt')).write_text('Елена купила три яблока. Она испекла пирог.' if name=='b' else name)
+    from PySide6.QtCore import QSettings
+    from luna.config import MODEL
+    prefs = QSettings(str(folder/'window.ini'),QSettings.IniFormat)
+    prefs.setValue('model',MODEL)
+    prefs.sync()
     if '--four' in sys.argv:
         from PySide6.QtCore import QSettings
         from luna.qwen35 import PROFILE
@@ -59,6 +64,9 @@ with TemporaryDirectory() as tmp:
         assert 'a.txt\nb.txt\nc.txt' in w.view.toPlainText()
         summary = ask('Что во втором? Перескажи в двух предложениях. Не открывай в редакторе.')
         assert 'яблок' in summary and 'пирог' in summary
+        assert ask('Как называется мой первый файл на столе?')=='a.txt'
+        assert ask('Как называется второй файл на раб столе?')=='b.txt'
+        assert ask('Как называются два последних файла?')=='c.txt\nd.txt'
         path = root/'стих.txt'
         ask('Создай на рабочем столе файл стих.txt и запиши туда стихотворение из восьми строк о зиме.')
         poem = path.read_text()
@@ -93,6 +101,15 @@ with TemporaryDirectory() as tmp:
             QTest.mouseClick(w.view.buttons[0][1],Qt.LeftButton)
             handler.assert_not_called()
             assert not w.view.buttons
-        print('Qt dialogue, click and restart OK')
+        path = root/'Том.txt'
+        with path.open('wb') as stream:
+            stream.write('Большое начало\n'.encode())
+            stream.write(b'v'*1024**2)
+        original=path.read_bytes()
+        ask('Добавь в Том.txt отдельной строкой «Завершено».')
+        assert path.read_bytes()==original+'\nЗавершено'.encode()
+        assert len(w.view.buttons)==1 and 'Большое начало' in w.view.toPlainText()
+        assert 'v'*1100 not in w.view.toPlainText()
+        print('Qt dialogue, click, restart and bounded preview OK')
     finally:
         w.close()

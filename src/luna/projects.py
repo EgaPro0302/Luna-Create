@@ -51,6 +51,7 @@ def switch(window,folder):
     window.input.clear()
     window.settings.setValue('project',folder.name if folder!=window.root else '')
     window.refresh_project()
+    window.sync_picker()
     last = window.settings.value('chat/'+folder.name,0,type=int)
     window.reload(last if target.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
     if not window.effects['reduce']:

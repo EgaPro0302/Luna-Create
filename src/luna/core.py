@@ -52,6 +52,11 @@ def route(request, policy, default):
         if selected not in available_models():
             raise ValueError('Модель недоступна. Выбери установленную модель в настройках проекта.')
         return selected
+    from .qwen35 import PROFILE
+    if PROFILE in available_models():
+        from .resources import memory,GIB
+        if memory().get('MemAvailable',0)>=5*GIB:
+            return PROFILE
     heavy = request.intent in ('Сравнение','Несколько документов','Анализ')
     for p in request.paths:
         if Path(p).stat().st_size>500_000:

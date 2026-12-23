@@ -23,6 +23,7 @@ class DesktopInventory:
     def __init__(self, engine):
         self.engine = engine
         self.selection = ()
+        self.pick = None
         self.names = OrderedDict()
         self.root = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
 
@@ -30,7 +31,7 @@ class DesktopInventory:
         e = self.engine
         self.selection = ()
         if not e.tool_root or Path(e.tool_root) != self.root:
-            raise ValueError('Выбери «Рабочий стол» в разделе «Инструменты → Файлы».')
+            raise ValueError('Выбери «Рабочий стол» в разделе «Настройки → Доступ».')
         root = validate_root(self.root)
         sub = re.search(r'(?i)\b(?:в папке|из папки|содержимое папки|покажи папку)\s+(.+)', question)
         names = components(sub[1].strip(' «»"?!')) if sub and not overview else []
@@ -47,6 +48,8 @@ class DesktopInventory:
         dirs = not overview and (folder or 'проект' in q or ('папки' in q and 'файл' not in q and not sub))
         files = not overview and not dirs and ('файл' in q and ('папк' not in q or sub) or ext or term)
         action = 'search_files' if recursive else 'list_directory'
+        if e.access.preset in ('read','deny') and not e.access.allows(root,action):
+            raise ValueError('Нет разрешения на список файлов в этой папке.')
         with directory_root(root) as base:
             if not e.access.allows(root,action) and not e.approve(
                     'Список рабочего стола',str(root.joinpath(*names)),
@@ -136,6 +139,7 @@ class DesktopInventory:
             pick = slice(0,1)
         else:
             pick = position(q) if not overview and not search else None
+        self.pick = pick
         if pick and skipped:
             return 'Обход неполный. Не могу подтвердить порядок.'
         shown = rows[pick] if pick else rows[:100]

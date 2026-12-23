@@ -33,11 +33,14 @@ def position(text):
 
 
 def order_question(q):
-    return (not re.search(r'\b(?:создай|замени|исправь|удали|добавь|перемести|открой|запиши|экран|окно|прочитай|перескажи)\b',q)
-            and not re.search(r'\.[a-z]{2,5}\b',q)
-            and bool(re.search(r'\b(?:файл\w*|папк\w*|из них|названи\w*)\b',q)
-                     or re.fullmatch(r'(?:(?:а|теперь|назови|покажи|перечисли|самый) )*[\w ]{3,22}(?:, каждый с новой строки)?',q))
-            and position(q) is not None)
+    if re.search(r'\b(?:создай|замени|исправь|удали|добавь|перемести|открой|запиши|экран|окно|прочитай|перескажи)\b|\.[a-z]{2,5}\b',q):
+        return False
+    number = r'(?:\d+|'+'|'.join(NUMBERS)+')'
+    rank = r'(?:'+'|'.join(ORDINALS)+r'|последн)[а-я]+'
+    short = (r'(?:(?:а|теперь|назови|покажи|перечисли|самый) )*'
+             rf'(?:{number} )?{rank}(?: {number})?(?:, каждый с новой строки)?')
+    reference = re.search(r'\b(?:файл\w*|папк\w*|из них|названи\w*)\b',q)
+    return bool(reference or re.fullmatch(short,q)) and position(q) is not None
 
 
 def follow(engine,key,question,cancelled,progress,policy,default):
