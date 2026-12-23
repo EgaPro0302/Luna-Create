@@ -1,4 +1,4 @@
-import subprocess, tempfile, time, json
+import subprocess, tempfile, time, json, re
 from pathlib import Path
 from contextlib import contextmanager
 import httpx
@@ -202,6 +202,28 @@ class Engine:
             self.seen_requests.add(request_id)
         if cancelled():
             raise InterruptedError
+        # A second step can consume only the receipt issued during this turn.
+        last_step = re.search(r'(?:,? (?:а затем|затем|потом|и) |[.] )открой (?:его|этот файл|документ)[.!]?$',question,re.I)
+        if (last_step and not paths and (len(scope)==2 or scope[2]=='Авто')
+                and re.search(r'\b(?:создай|замени|исправь|добавь|запиши|сохрани)\b',question,re.I)
+                and not re.search(r'\b(?:не открывай|дословно)\b',question,re.I)):
+            first = question[:last_step.start()]
+            if first.count('«')==first.count('»') and first.count('"')%2==0:
+                source = self._answer(history,first,paths,scope,emit,status,cancelled,progress)
+                if self.receipt and self.receipt.request_id==self.request_id:
+                    from .cards import open_document
+                    try:
+                        outcome = ('Открытие отменено.' if cancelled()
+                                   else open_document(self,self.receipt))
+                    except (ValueError,OSError):
+                        outcome = 'Открытие не подтверждено. Проверь доступ и приложение.'
+                    emit('\n'+outcome)
+                else:
+                    emit('\nНет подтверждённой записи для открытия.')
+                return source
+        return self._answer(history,question,paths,scope,emit,status,cancelled,progress)
+
+    def _answer(self,history,question,paths,scope,emit,status,cancelled,progress):
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer

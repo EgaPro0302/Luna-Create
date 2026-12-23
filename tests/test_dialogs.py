@@ -118,3 +118,17 @@ class FileDialogue(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.act('Создай файл abc.txt и запиши туда «Другое»')
         self.assertEqual((self.root/'abc.txt').read_text(),'Запись')
+
+    def test_dependent_open(self):
+        with patch('luna.cards.QProcess.startDetached',return_value=(False,0)) as start:
+            result = self.ask('Создай файл Вывод.txt и запиши туда «Тест», а затем открой его.')
+            self.assertIn('Сохранено',result)
+            self.assertIn('не подтверждено',result)
+            start.assert_called_once_with('/usr/bin/xdg-open',[str(self.root/'Вывод.txt')])
+            self.assertEqual((self.root/'Вывод.txt').read_text(),'Тест')
+            with self.assertRaises(ValueError):
+                self.ask('Создай файл Вывод.txt и запиши туда «Поздно» и открой его')
+            self.assertEqual(start.call_count,1)
+            self.ask('Создай файл Цитата.txt и запиши дословно «Возьми и открой его»')
+            self.assertEqual(start.call_count,1)
+            self.assertEqual((self.root/'Цитата.txt').read_text(),'Возьми и открой его')

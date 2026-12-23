@@ -1177,6 +1177,8 @@ class Window(QWidget):
 
     def chunk(self,text,preview=False):
         # Replace the provisional VL stream with the final, attributed desktop reply.
+        if isinstance(self.sender(),Job) and self.sender()!=self.job:
+            return
         if self.previewing and not preview:
             self.partial = ''
         self.previewing = preview
@@ -1195,7 +1197,11 @@ class Window(QWidget):
         self.pulse.stop()
         self.draw_timer.stop()
         self.set_usage(getattr(self,'used',0))
-        stopped = job.cancelled
+        published = (job.args is not None and self.engine.receipt is not None and
+                     self.engine.receipt.request_id==job.request_id)
+        stopped = job.cancelled and not published
+        if published and job.cancelled:
+            self.partial = 'Сохранено и проверено · '+self.engine.receipt.path+'\nОстановка запрошена после записи.'
         if stopped:
             job.error = ''
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
@@ -1230,7 +1236,11 @@ class Window(QWidget):
                     if source and self.engine.evidence:
                         self.db.execute('INSERT INTO evidence VALUES(?,?)',(key,json.dumps(self.engine.evidence,ensure_ascii=False)))
                 self.history.append(('assistant',text,source))
-            elif not stopped and not job.error:
+            elif job.error and not stopped:
+                with self.db:
+                    self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,'')",(self.chat,job.error))
+                self.history.append(('assistant',job.error,''))
+            elif not stopped:
                 self.notice.setText('Модель вернула пустой ответ.')
             self.partial = ''
             self.draw()
