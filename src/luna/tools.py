@@ -60,7 +60,10 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
                 if not line.startswith('data:'):
                     continue
                 item = json.loads(line[5:])['choices'][0]
-                if piece:=visible.feed(item['delta'].get('content') or ''):
+                delta = item.get('delta')
+                if not isinstance(delta,dict) or delta.get('tool_calls') or delta.get('function_call'):
+                    raise ValueError('Неожиданный ответ модели. Действие отменено.')
+                if piece:=visible.feed(delta.get('content') or ''):
                     stream_piece(piece)
                     parts.append(piece)
                 reason = item.get('finish_reason') or reason

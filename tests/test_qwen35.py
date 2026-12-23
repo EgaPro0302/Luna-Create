@@ -41,3 +41,31 @@ class OptionalModel(unittest.TestCase):
                        '{"tool":"write_file","verified":true,"path":"t.txt","value":"bad"}'):
             with patch('luna.tools.complete',return_value=result),self.assertRaises(ValueError):
                 plan(None,'test','вопрос')
+
+    def test_tool_stream_and_recovery(self):
+        import httpx,json
+        from luna.tools import complete
+        steps=iter(['timeout','tool_calls','function_call','empty','ok'])
+        def handler(request):
+            step=next(steps)
+            if step=='timeout':
+                raise httpx.ReadTimeout('timed out')
+            delta={'content':'' if step=='empty' else 'ответ'}
+            if step.endswith(('calls','call')):
+                delta[step]=[{'name':'write_file'}]
+            packet=json.dumps({'choices':[{'delta':delta,'finish_reason':'stop'}]})
+            return httpx.Response(200,text='data: '+packet+'\n\ndata: [DONE]\n')
+        pieces=[]
+        with httpx.Client(transport=httpx.MockTransport(handler),base_url='http://localhost') as c:
+            def ask():
+                return complete(c,'test',[],8,stream_piece=pieces.append)
+            with self.assertRaises(httpx.ReadTimeout):
+                ask()
+            for _ in range(3):
+                with self.assertRaises(ValueError):
+                    ask()
+            self.assertEqual(pieces,[])
+            self.assertEqual(ask(),'ответ')
+        for raw in ('текст {"tool":"chat","path":"","value":""}','{"tool":"chat","path":"","value":""} мусор'):
+            with patch('luna.tools.complete',return_value=raw),self.assertRaises(ValueError):
+                plan(None,'test','вопрос')
