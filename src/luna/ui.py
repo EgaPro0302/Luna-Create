@@ -178,6 +178,8 @@ class Window(QWidget):
         from .access import Access
         self.engine.access = Access(self.root)
         prefs = self.engine.access.settings()
+        from .vision import NAME
+        self.engine.vision_model = prefs.value('visionModel',NAME)
         self.engine.tool_root = prefs.value('folder',self.desktop) or None
         self.engine.threads = (4 if prefs.value('autoThreads',True,type=bool)
                                else max(1,min(16,prefs.value('threads',6,type=int))))
@@ -412,7 +414,17 @@ class Window(QWidget):
         eco = QCheckBox('Экономия · 1 кадр/с, до 640 × 480')
         eco.setChecked(prefs.value('eco',False,type=bool))
         view.addWidget(eco)
+        from .vision import NAME
+        from .qwen35 import VISION,PROJECTOR,MODEL as four
+        vision_choice = QComboBox()
+        vision_choice.addItem(NAME,NAME)
+        if all(c.path.is_file() and c.path.stat().st_size==c.size for c in (four,PROJECTOR)):
+            vision_choice.addItem('Luna-1.5 Vision (тестовая)',VISION)
+        vision_choice.setCurrentIndex(max(0,vision_choice.findData(self.engine.vision_model)))
+        view.addWidget(vision_choice)
         def save_screen():
+            prefs.setValue('visionModel',vision_choice.currentData())
+            self.engine.vision_model = vision_choice.currentData()
             prefs.setValue('source',source.currentIndex()+1)
             prefs.setValue('screen',remember.isChecked())
             prefs.setValue('fps',fps.value())
@@ -438,12 +450,19 @@ class Window(QWidget):
         view.addWidget(button('Отозвать сохранённое разрешение',revoke))
         threads = QSpinBox()
         threads.setRange(1,16)
-        automatic = QCheckBox('Экономичный профиль CPU · 4 потока')
-        automatic.setChecked(prefs.value('autoThreads',True,type=bool))
-        view.addWidget(automatic)
+        profile = QComboBox()
+        for title,n in [('Экономичный',4),('Сбалансированный',6),('Производительный',8),('Вручную',0)]:
+            profile.addItem(title+(f' · {n} пот.' if n else ''),n)
+        profile.setCurrentIndex(max(0,profile.findData(prefs.value('cpuProfile',
+            4 if prefs.value('autoThreads',True,type=bool) else 0,type=int))))
+        view.addWidget(profile)
         threads.setValue(prefs.value('threads',6,type=int))
-        threads.setDisabled(automatic.isChecked())
-        automatic.toggled.connect(threads.setDisabled)
+        def select_threads():
+            threads.setDisabled(bool(profile.currentData()))
+            if profile.currentData():
+                threads.setValue(profile.currentData())
+        select_threads()
+        profile.currentIndexChanged.connect(select_threads)
         threads.setPrefix('Потоки CPU при следующей загрузке моделей  ·  ')
         view.addWidget(threads)
         view.addStretch()
@@ -482,11 +501,12 @@ class Window(QWidget):
                 return
             prefs.setValue('control',allow_control.isChecked())
             prefs.setValue('folder',root or '')
-            prefs.setValue('autoThreads',automatic.isChecked())
+            prefs.setValue('cpuProfile',profile.currentData())
+            prefs.setValue('autoThreads',profile.currentData()==4)
             prefs.setValue('threads',threads.value())
             save_screen()
             self.engine.tool_root = root
-            self.engine.threads = 4 if automatic.isChecked() else threads.value()
+            self.engine.threads = threads.value()
             self.engine.last_files.clear()
             self.engine.receipts.clear()
             self.engine.selections.clear()

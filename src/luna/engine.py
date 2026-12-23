@@ -251,7 +251,8 @@ class Engine:
                 if action[0]=='inventory':
                     self.selections[key] = self.desktop.inventory.selection
                 emit(result)
-                return 'Рабочий стол' + (' · Qwen3-VL' if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
+                from .vision import selected
+                return 'Рабочий стол' + (' · '+selected(self) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
         if mode=='Экран' or (mode=='Авто' and intent):
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)
