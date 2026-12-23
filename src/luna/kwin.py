@@ -20,6 +20,7 @@ const items = windows.map(w => ({
     app: String(w.desktopFileName || w.resourceClass), resource: String(w.resourceClass),
     active: w === workspace.activeWindow, minimized: w.minimized,
     fullscreen: w.fullScreen, maximized: w.maximized, output: w.output ? w.output.name : '',
+    rect: [w.frameGeometry.x, w.frameGeometry.y, w.frameGeometry.width, w.frameGeometry.height],
     cx: w.frameGeometry.x + w.frameGeometry.width/2, cy: w.frameGeometry.y + w.frameGeometry.height/2, pid: w.pid
 }));
 callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", JSON.stringify(items));

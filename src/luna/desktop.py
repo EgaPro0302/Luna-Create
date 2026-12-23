@@ -30,10 +30,15 @@ def route(question):
     named = re.fullmatch(r'в каком окне открыт[ао]? (.+)',text,re.I)
     if named:
         return 'named',named[1]
+    from .screen_detail import visual_request
+    if visual_request(q):
+        return None
     from .selection import order_question
-    if ('файл' in q or 'папк' in q) and order_question(q) and not re.search(r'приложени|программ|слева|справа',q):
+    if ('файл' in q or 'папк' in q or 'папок' in q) and order_question(q) and not re.search(r'приложени|программ|слева|справа',q):
         return 'inventory',''
-    desk = re.search(r'рабоч(?:ем|ий) стол',q)
+    desk = re.search(r'\b(?:рабоч(?:ем|ий)|раб\.?) стол|\bна столе\b',q)
+    if desk and re.search(r'сколько|количество',q) and re.search('файл|папк|папок',q):
+        return 'inventory',''
     if desk and re.search(r'первы\w* .*файл|последн\w* измен',q) and 'экран' not in q:
         return 'inventory',''
     if desk and re.search(r'(?:какие|покажи|перечисли|найди|что за) (?:у меня )?(?:файлы|папки|проекты)',q) and not re.search(r'открыт|программ|приложени|окна|целиком|что у меня (?:сейчас )?на рабочем',q):
@@ -108,10 +113,18 @@ class DesktopAgent:
         if kind=='overview':
             sections = []
             def files():
+                if not trusted and not re.search(r'файл|папк|папок|проект',question,re.I):
+                    return 'Нет разрешения на список файлов.'
                 return self.inventory.list(question,cancelled,True)
 
             def windows():
-                return self.windows.format(self.windows.list(),compact=True)
+                items = self.windows.list()
+                if re.search(r'программ|приложени|окна|окон|подробн',question,re.I):
+                    return self.windows.format(items,compact=True)
+                active = self.windows.active(items)
+                if not active:
+                    return f'Открытых окон — {len(items)}.'
+                return f"Сейчас активно {active['app']} · {active['title'][:88]}. Окон — {len(items)}."
 
             # A cold portal or a one-shot file grant may need a modal dialog.
             # Never race those prompts or query KWin while its picker has focus.

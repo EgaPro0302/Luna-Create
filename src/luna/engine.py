@@ -253,6 +253,9 @@ class Engine:
                 raise ValueError('Инструменты запрещены в настройках доступа.')
             mode = 'Без файлов'
         if mode=='Авто' and not paths:
+            from .screen_detail import follow_region,visual_request
+            if (intent and visual_request(question)) or follow_region(question,history):
+                return screen_answer(self,question,emit,progress,cancelled)
             from .cards import opening
             opened = opening(self,key,question,cancelled)
             if opened:

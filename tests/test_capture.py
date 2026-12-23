@@ -107,3 +107,12 @@ class Capture(unittest.TestCase):
             self.assertEqual([item['image_url']['url'] for item in content[:-1]], images)
             with self.assertRaises(ValueError):
                 describe(None, images*2, '?')
+
+    def test_region_language(self):
+        from luna.screen_detail import region,local_question,follow_region,digit_length
+        self.assertEqual(region('справа сверху'),(1,-1))
+        self.assertEqual(region('Слева и справа'),(0,0))
+        self.assertEqual(region('по центру'),(2,2))
+        self.assertEqual(local_question('Прочитай номер в правом верхнем углу экрана.'),'Прочитай номер.')
+        self.assertEqual(digit_length('Только шесть цифр.'),6)
+        self.assertFalse(follow_region('А слева?', []))

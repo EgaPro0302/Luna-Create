@@ -451,7 +451,7 @@ class Window(QWidget):
         fps, width = QSpinBox(), QSpinBox()
         for field,key,title,low,high,default in (
                 (fps,'fps','Кадров в секунду · ',1,8,2),
-                (width,'width','Максимальная ширина · ',480,1024,1024)):
+                (width,'width','Максимальная ширина · ',480,1920,1920)):
             field.setRange(low,high)
             field.setPrefix(title)
             field.setValue(prefs.value(key,default,type=int))

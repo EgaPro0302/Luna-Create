@@ -95,7 +95,7 @@ class ScreenCaptureManager:
         restore = not choose and remember and prefs.value('restoreSource',1,type=int)==source
         options = dict(remember=remember, source=source, restore=prefs.value('restore', '') if restore else '',
                        fps=1 if eco else max(1, min(8, prefs.value('fps', 2, type=int))),
-                       width=640 if eco else max(480, min(1024, prefs.value('width', 1024, type=int))))
+                       width=640 if eco else max(480, min(1920, prefs.value('width', 1920, type=int))))
         try:
             with subprocess.Popen(['/usr/bin/python3', '-I', str(Path(__file__).with_name('portal.py'))],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
@@ -144,7 +144,7 @@ class ScreenCaptureManager:
             event = json.loads(line)
             data = None
             if 'size' in event:
-                if not 0 < event['size'] <= 3*1024**2:
+                if not 0 < event['size'] <= 9*1024**2:
                     raise RuntimeError('Слишком большой кадр.')
                 data = pipe.read(event['size'])
                 if len(data) != event['size']:

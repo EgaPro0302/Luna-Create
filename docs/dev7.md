@@ -1,4 +1,4 @@
-# Luna 0.3.0.dev8 · проверка локальной сборки
+# Luna 0.3.0.dev10 · проверка локальной сборки
 
 ## Установка и возврат
 
@@ -50,6 +50,9 @@ export PYTHONPATH=src QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
 .venv/bin/python tests/vision_switch_live.py
 .venv/bin/python tests/constraints_live.py
 .venv/bin/python tests/chain_gui.py
+.venv/bin/python tests/number_gui.py
+.venv/bin/python tests/detail_gui.py
+.venv/bin/python tests/region_live.py
 .venv/bin/python tests/recovery_gui.py
 .venv/bin/python tests/image_data_live.py
 .venv/bin/python tests/profile_live.py
@@ -65,3 +68,5 @@ QT_QPA_PLATFORM=wayland .venv/bin/python tests/kate_live.py "/tmp/Luna-$(date +%
 Два последних теста требуют живого KDE. Для первого выбери только тестовое окно. Второй оставляет контрольный TXT открытым в Kate. Для отдельной ручной проверки монитора запусти `QT_QPA_PLATFORM=wayland .venv/bin/python tests/vision_live.py` с тестовыми данными на экране и штатным согласием KDE.
 
 Для проверки смены фокуса и возврата запусти `QT_QPA_PLATFORM=wayland .venv/bin/python tests/monitor_live.py`. Закрой личные окна и выбери монитор в KDE. Тест проверяет цвет меток на двух собственных окнах, затем останавливает поток и очищает буфер.
+
+Для проверки OCR через Portal используй `QT_QPA_PLATFORM=wayland .venv/bin/python tests/detail_gui.py --portal` и выбери только тестовое окно «Luna · Два номера». При запуске без флага используются отрисованные в памяти кадры.
