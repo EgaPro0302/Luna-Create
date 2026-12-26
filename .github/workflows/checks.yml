@@ -37,6 +37,7 @@ jobs:
           .venv/bin/python -m unittest discover -s tests -v
           .venv/bin/python tests/desk_gui.py
           .venv/bin/python tests/bubbles.py
+          .venv/bin/python tests/layout_gui.py
           .venv/bin/python tests/intro_gui.py
           .venv/bin/python tests/permission_gui.py
           .venv/bin/python tests/large_txt.py

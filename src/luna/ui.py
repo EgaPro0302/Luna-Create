@@ -15,6 +15,7 @@ from .projects import Board
 from .transcript import Transcript
 from .startup import Intro, preferences
 from .audio import Sound
+from .icons import icon
 from .engine import Engine
 from .instance import Instance
 from .router import ASSETS
@@ -151,8 +152,8 @@ class Window(QWidget):
         root = QHBoxLayout(self)
         root.setContentsMargins(0,0,0,0)
         root.setSpacing(0)
-        side = QFrame(objectName='sidebar')
-        side.setFixedWidth(256)
+        self.sidebar = side = QFrame(objectName='sidebar')
+        side.setFixedWidth(248)
         root.addWidget(side)
         nav = QVBoxLayout(side)
         nav.setContentsMargins(14,15,14,12)
@@ -166,12 +167,16 @@ class Window(QWidget):
         titles.addWidget(label('Luna','brand'))
         titles.addWidget(label('Локальный помощник'))
         self.project = button('',self.board,'project')
+        self.project.setIcon(icon('project'))
         self.refresh_project()
         nav.addWidget(self.project)
-        finder = button('⌕    Поиск                  Ctrl+K',self.find_all,'nav')
+        finder = button('  Поиск      Ctrl+K',self.find_all,'nav')
+        finder.setIcon(icon('search'))
         finder.setShortcut('Ctrl+K')
         nav.addWidget(finder)
-        self.new = button('＋   Новый диалог',self.create,'primary')
+        self.new = button(' Новый диалог',self.create,'primary')
+        self.new.setIcon(icon('new',True))
+        self.new.setShortcut('Ctrl+N')
         nav.addWidget(self.new)
         nav.addSpacing(3)
         nav.addWidget(label('   ИСТОРИЯ','tag'))
@@ -205,7 +210,8 @@ class Window(QWidget):
         self.engine.tool_root = prefs.value('folder',self.desktop) or None
         self.engine.threads = (4 if prefs.value('autoThreads',True,type=bool)
                                else max(1,min(16,prefs.value('threads',6,type=int))))
-        self.access = button('⚙    Настройки',self.permissions,'nav')
+        self.access = button('  Настройки',self.permissions,'nav')
+        self.access.setIcon(icon('settings'))
         from .capture import ScreenCaptureManager
         manager = self.engine.screen = ScreenCaptureManager(self.engine.access)
         from .desktop import DesktopAgent
@@ -218,6 +224,7 @@ class Window(QWidget):
         self.control_stop.setStyleSheet('background:#812638;color:white;padding:8px')
         nav.addWidget(self.control_stop)
         self.screen_status = button('',lambda: self.permissions(True),'nav')
+        self.screen_status.setIcon(icon('screen'))
         nav.addWidget(self.screen_status)
         self.stop_screen = button('■  Остановить наблюдение',self.stop_observation)
         nav.addWidget(self.stop_screen)
@@ -225,8 +232,10 @@ class Window(QWidget):
         def update_screen():
             active = manager.state in ('Активно','Подключение','Ожидание разрешения')
             self.control_stop.setToolTip(controller.busy)
+            if (controller.busy or active) and side.isHidden():
+                side.show()
             self.control_stop.setVisible(bool(controller.busy))
-            self.screen_status.setText('● '+(manager.source_name if manager.source else 'Экран')+' · '+manager.state)
+            self.screen_status.setText('  '+(manager.source_name if manager.source else 'Экран')+' · '+manager.state)
             self.screen_status.setToolTip(manager.error or 'Управление захватом KDE')
             self.stop_screen.setVisible(active)
 
@@ -238,20 +247,31 @@ class Window(QWidget):
         workspace = QFrame(objectName='workspace')
         main = QVBoxLayout(workspace)
         root.addWidget(workspace,1)
-        main.setContentsMargins(26,24,32,14)
+        self.workspace = main
+        main.setContentsMargins(32,18,32,12)
         header = row(main)
+        self.toggle = button('',self.toggle_sidebar,'quiet')
+        self.toggle.setIcon(icon('sidebar'))
+        self.toggle.setShortcut('Ctrl+B')
+        self.toggle.setToolTip('Боковая панель · Ctrl+B')
+        self.toggle.setAccessibleName('Боковая панель')
+        header.addWidget(self.toggle)
         self.title = label('Новый диалог','heading')
         self.title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         header.addWidget(self.title,1)
         self.state = label('◌   Загрузка модели')
-        self.state.setMinimumWidth(145)
+        self.state.setMinimumWidth(170)
+        self.state.setMaximumWidth(275)
+        self.state.setWordWrap(True)
         header.addWidget(self.state)
         self.usage = label('0 %')
         self.usage.setMinimumWidth(144)
         self.usage.setToolTip('Доля контекста, занятая последним запросом')
         header.addWidget(self.usage)
         self.export_job = None
-        self.export_btn = button('Экспорт',self.export_chat)
+        self.export_btn = button('',self.export_chat,'quiet')
+        self.export_btn.setIcon(icon('export'))
+        self.export_btn.setAccessibleName('Экспорт')
         self.export_btn.setToolTip('Сохранить весь диалог в Markdown или PDF')
         header.addWidget(self.export_btn)
         self.meter = QProgressBar()
@@ -271,6 +291,14 @@ class Window(QWidget):
         hero.addWidget(label('С чего начнём?','hero'),0,Qt.AlignCenter)
         hero.addWidget(label('Диалоги, документы и память хранятся на этом компьютере.'),0,Qt.AlignCenter)
         hero.addSpacing(12)
+        quick = row(hero)
+        quick.addStretch()
+        for title,symbol,action in [('Документ','file',self.attach),('Проекты','project',self.board),
+                                    ('Окна KDE','screen',self.window_prompt)]:
+            shortcut = button(' '+title,action,'quick')
+            shortcut.setIcon(icon(symbol))
+            quick.addWidget(shortcut)
+        quick.addStretch()
         hero.addStretch()
         self.stack.addWidget(welcome)
         self.count = 60
@@ -309,17 +337,23 @@ class Window(QWidget):
         self.input.submit.connect(self.send)
         compose.addWidget(self.input)
         tools = row(compose)
-        self.add = button('＋  Вложение',self.attach)
+        self.add = button('',self.attach,'quiet')
+        self.add.setIcon(icon('attach'))
+        self.add.setAccessibleName('Вложение')
+        self.add.setToolTip('Прикрепить файлы')
         tools.addWidget(self.add)
         self.model_picker = QComboBox()
         self.model_picker.setAccessibleName('Модель чата')
         self.model_picker.setSizePolicy(QSizePolicy.Preferred,QSizePolicy.Fixed)
-        self.model_picker.setMinimumWidth(125)
+        self.model_picker.setMinimumWidth(120)
+        self.model_picker.setSizeAdjustPolicy(QComboBox.AdjustToContents)
         self.model_picker.setToolTip('Модель для текущего чата и новых запросов')
         self.sync_picker()
         self.model_picker.activated.connect(self.switch_model)
         tools.addWidget(self.model_picker)
         self.vision_picker = QComboBox()
+        self.vision_picker.setMinimumWidth(112)
+        self.vision_picker.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Fixed)
         self.vision_picker.setAccessibleName('Модель зрения')
         self.vision_picker.setToolTip('Модель для анализа изображения экрана')
         for code,name in self.vision_choices.items():
@@ -327,17 +361,20 @@ class Window(QWidget):
             self.vision_picker.setItemData(self.vision_picker.count()-1,name,Qt.ToolTipRole)
         self.vision_picker.setCurrentIndex(self.vision_picker.findData(self.engine.vision_model))
         self.vision_picker.activated.connect(self.switch_vision)
-        tools.addWidget(self.vision_picker)
+        tools.addWidget(self.vision_picker,1)
+        self.vision_picker.setMaximumWidth(195)
         self.chip = button('Фрагменты',self.excerpts)
         self.chip.hide()
         tools.addWidget(self.chip)
-        tools.addStretch()
+        tools.addStretch(1)
         self.go = button('Отправить  ↑',self.action,'primary')
         tools.addWidget(self.go)
         foot = row(main)
         foot.addWidget(label('Enter — отправить     ·     Shift + Enter — новая строка'))
         foot.addStretch()
-        self.copy = button('Копировать ответ',self.copy_last,'nav')
+        self.copy = button(' Ответ',self.copy_last,'quiet')
+        self.copy.setIcon(icon('copy'))
+        self.copy.setToolTip('Копировать последний ответ')
         foot.addWidget(self.copy)
         last = self.settings.value('chat/'+folder.name,self.settings.value('chat',0,type=int) if folder==self.root else 0,type=int)
         self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
@@ -346,6 +383,20 @@ class Window(QWidget):
                        (self.meter,5.52),(hero.itemAt(3).widget(),5.79),(hero.itemAt(4).widget(),5.87),
                        (panel,5.87),(self.view,5.53)]
         self.start(None)
+
+    def toggle_sidebar(self):
+        if self.engine.desktop.controller.busy or self.engine.screen.state=='Активно':
+            self.sidebar.show()
+            return
+        self.sidebar.setVisible(self.sidebar.isHidden())
+        if not self.effects['reduce'] and self.sidebar.isVisible():
+            fade(self.sidebar)
+        self.fit_hero()
+
+    def window_prompt(self):
+        if not self.input.toPlainText():
+            self.input.setPlainText('Какие окна сейчас открыты?')
+        self.input.setFocus()
 
     def permissions(self, show_screen=False):
         if self.job:
@@ -665,7 +716,22 @@ class Window(QWidget):
 
     def fit_hero(self):
         height = self.height() - (self.tray.height() if self.paths() else 0)
-        self.moon.setVisible(height>=680)
+        self.moon.setVisible(height>=700)
+        narrow = self.width()<1090 and not self.sidebar.isHidden()
+        edge = 16 if narrow else max(32,(self.width()-1250)//2)
+        self.workspace.setContentsMargins(edge,16,edge,10)
+        if hasattr(self,'vision_picker'):
+            for i,key in enumerate(self.vision_choices):
+                text = public_name(key)
+                if narrow:
+                    text = 'Зрение · '+('Max' if text=='Luna Max' else 'База')
+                else:
+                    text = 'Зрение · '+text if text=='Luna Max' else text
+                self.vision_picker.setItemText(i,text)
+            self.vision_picker.setFixedWidth(140 if narrow else 181)
+            self.usage.setVisible(not narrow)
+            self.chip.setText('Текст' if narrow else 'Фрагменты')
+            self.chip.setToolTip('Показать фрагменты документов')
 
     def dragEnterEvent(self,event):
         urls = event.mimeData().urls()
@@ -720,15 +786,17 @@ class Window(QWidget):
     def reload(self,active=None):
         self.list.blockSignals(True)
         self.list.clear()
-        for key,title,date in self.db.execute('SELECT * FROM chats ORDER BY id IN (SELECT chat FROM pins) DESC,updated DESC,id DESC'):
+        for key,title,date,pinned in self.db.execute(
+                'SELECT id,title,updated,id IN (SELECT chat FROM pins) AS pinned FROM chats '
+                'ORDER BY pinned DESC,updated DESC,id DESC'):
             item = QListWidgetItem(self.list.fontMetrics().elidedText(title,Qt.ElideRight,196))
             item.setData(Qt.UserRole,key)
             item.setData(Qt.UserRole+1,title)
             item.setToolTip(title+' · '+date)
             self.list.addItem(item)
-            if self.db.execute('SELECT 1 FROM pins WHERE chat=?',(key,)).fetchone():
+            if pinned:
                 item.setText('◆ '+item.text())
-            item.setText(item.text()+"\n"+date[:16])
+            item.setIcon(icon("file"))
             if key==active:
                 self.list.setCurrentItem(item)
         self.list.blockSignals(False)
@@ -852,7 +920,7 @@ class Window(QWidget):
             user = role=='user'
             name = 'Ты' if user else 'Luna'
             color = '#e2c6ff' if user else '#c9bedf'
-            output = [f'<span style="color:{color};font-weight:600">{name}</span>']
+            output = [f'<span style="color:{color};font-size:13px;font-weight:600">{name}</span>']
             file_text = source in ('Источник · Локальные файлы','Источник · Рабочий стол')
             if user or file_text:
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
@@ -863,8 +931,8 @@ class Window(QWidget):
                 output.append(doc.toHtml().split('<body',1)[1].split('>',1)[1].split('</body>')[0])
             if user:
                 self.actions[mid] = text
-                output.append(f'<p><a style="color:#bb9ade" href="edit:{mid}">Изменить</a> · '
-                              f'<a style="color:#bb9ade" href="retry:{mid}">Повторить</a></p>')
+                output.append(f'<p><a style="color:#b3a7ca;font-size:12px;text-decoration:none" href="edit:{mid}">Изменить</a> · '
+                              f'<a style="color:#b3a7ca;font-size:12px;text-decoration:none" href="retry:{mid}">Повторить</a></p>')
             else:
                 import re
                 for block in re.findall(r"```[^\n]*\n(.*?)```",text,re.S):
@@ -1103,7 +1171,7 @@ class Window(QWidget):
         from .projects import projects
         for path,name,desc in projects(self.root):
             if path==self.folder:
-                self.project.setText('◈    '+name[:16]+'     /    Проекты')
+                self.project.setText('  '+self.project.fontMetrics().elidedText(name,Qt.ElideRight,155))
                 self.project.setToolTip('Проекты, заметки и задачи · '+desc)
 
     def find_all(self):
@@ -1321,6 +1389,7 @@ class Window(QWidget):
         self.usage.clear()
         self.access.setEnabled(False)
         self.engine.resources.begin('Запрос' if args else 'Загрузка')
+        self.state.setStyleSheet('color:#c8b5ff')
         self.job = Job(self.engine,args)
         if started is not None:
             self.job.trace.start = started
@@ -1379,7 +1448,8 @@ class Window(QWidget):
         if stopped:
             job.error = ''
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
-        self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   Нет связи'))
+        idle = 'Ошибка загрузки' if job.error and not job.args else 'Модель остановлена'
+        self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   '+idle))
         if job.source and not self.engine.evidence and not stopped:
             self.usage.setText('Выполнено')
             self.usage.setToolTip(job.source)

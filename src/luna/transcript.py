@@ -85,8 +85,10 @@ class Transcript(QTextBrowser):
                 continue
             if rect.top()>self.verticalScrollBar().value()+self.viewport().height():
                 break
-            paint.setBrush(QColor('#202126' if left else '#302c3c'))
-            paint.setPen(QPen(QColor('#32333b' if left else '#494256'),1))
+            if left:
+                continue
+            paint.setBrush(QColor('#2b2935'))
+            paint.setPen(QPen(QColor('#3c394a'),1))
             paint.drawRoundedRect(rect.adjusted(.5,.5,-.5,-.5),8,8)
         paint.end()
         super().paintEvent(event)

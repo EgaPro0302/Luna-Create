@@ -51,3 +51,25 @@ QTabWidget::pane {border:1px solid #35363e;border-radius:6px}
 QTabBar::tab {padding:8px 14px;color:#b3b3bd;background:transparent}
 QTabBar::tab:selected {color:#ebe5ff;border-bottom:2px solid #baa3ea}
 QHeaderView::section {background:#25262c;padding:6px;border:0}
+
+/* Navigation, transcript and keyboard focus */
+QFrame#sidebar {background:#131418;border-right:1px solid #292a30}
+QFrame#sidebar QListWidget {padding:0;outline:none}
+QFrame#sidebar QListWidget::item {padding:10px 8px;margin:1px 0;color:#b8bac6}
+QFrame#sidebar QListWidget::item:selected {background:#2c2b36;color:#f0ecfa}
+QFrame#sidebar QLineEdit {background:#191a1f;border:1px solid #303138;padding:8px}
+QFrame#sidebar QLineEdit:focus {border-color:#9986c4}
+QFrame#composer {background:#212228;border:1px solid #43434e;border-radius:12px}
+QFrame#composer QComboBox {background:#292a32;border:1px solid #383944;font-size:13px;padding:6px}
+QFrame#composer QComboBox:hover {border-color:#79728c}
+QFrame#composer QComboBox::drop-down {width:18px;border:0}
+QPushButton#quiet {background:transparent;border:1px solid transparent;padding:7px;color:#bbbaca}
+QPushButton#quiet:hover,QPushButton#quiet:focus {background:#303038;border-color:#45444e}
+QPushButton#quick {background:#202126;color:#d5d2dd;border-color:#363740;padding:9px 14px}
+QPushButton#quick:hover,QPushButton#quick:focus {background:#2d2a38;border-color:#81729e}
+QLabel#heading {font-size:16px}
+QLabel#hero {font-size:28px;font-weight:600}
+QPushButton#project {background:#1f1f27;border-color:#35343e}
+QPushButton#project:hover {background:#2b2935}
+QPushButton#primary:focus {border-color:#f0e6ff}
+QPushButton#primary:disabled {background:#474450;color:#bfbacb;border-color:#575366}
