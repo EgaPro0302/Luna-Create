@@ -30,6 +30,20 @@ def png(x):
 
 
 class Performance(unittest.TestCase):
+    def test_disconnect_keeps_server(self):
+        import socket
+        from luna.engine import serving
+        e = self.engine
+        left,right = socket.socketpair()
+        with left,right,patch.object(e,'_kill') as kill:
+            with serving(e):
+                e.stream_socket = left
+                e.cancel_request()
+                right.settimeout(.5)
+                self.assertEqual(right.recv(1),b'')
+            self.assertIsNone(e.stream_socket)
+            kill.assert_not_called()
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

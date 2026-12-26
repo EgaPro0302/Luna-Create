@@ -84,6 +84,8 @@ class Job(QThread):
 
     def run(self):
         token = current.set(self.trace)
+        self.trace.request_id = self.request_id
+        self.trace.queued = perf_counter()-self.trace.start
         try:
             if self.args is None:
                 self.engine.start(self.isInterruptionRequested)
@@ -95,11 +97,11 @@ class Job(QThread):
             self.cancelled = True
         except Exception as exc:
             import httpx
+            if self.cancelled:
+                return
             if isinstance(exc,httpx.HTTPError):
                 self.engine.stop()
                 self.error = 'Сбой локальной модели. Проверь журнал действий перед повтором.'
-                return
-            if self.cancelled:
                 return
             logging.warning('Request failed: %s',type(exc).__name__)
             self.error = str(exc) if isinstance(exc,(ValueError,RuntimeError)) else 'Нет ответа от модели. Повторите запрос или запустите bash setup.sh для восстановления.'
@@ -145,7 +147,7 @@ class Window(QWidget):
         self.engine = Engine(folder,limit if limit in CONTEXTS else DEFAULT_CONTEXT,
                              model if model in available_models() else MODEL,
                              self.settings.value('output',OUTPUT,type=int))
-        self.draw_timer = QTimer(self,interval=90,singleShot=True)
+        self.draw_timer = QTimer(self,interval=40,singleShot=True)
         self.draw_timer.timeout.connect(self.draw)
         self.pulse = QTimer(self,interval=320)
         self.pulse.timeout.connect(self.animate)
@@ -781,6 +783,8 @@ class Window(QWidget):
         if self.partial:
             messages.append((True,'<b style="color:#c9bedf">Luna</b><!--stream-->',10000))
         self.stream_cursor = self.view.render(messages,self.partial,cards)
+        if self.partial and self.job and self.job.trace.first_draw is None:
+            self.job.trace.first_draw = perf_counter()-self.job.trace.start
         self.kit.requests.refresh()
         if self.partial:
             self.stream_key = (self.chat,len(self.history),self.count,self.view.font().pointSize())
@@ -1254,12 +1258,15 @@ class Window(QWidget):
         if self.previewing and not preview:
             self.partial = ''
         self.previewing = preview
-        if not self.partial:
+        if self.job and self.job.cancelled:
+            return
+        first = not self.partial
+        if first:
             self.activity('generating')
         self.partial += text
         self.kit.loader.hide()
         if not self.draw_timer.isActive():
-            self.draw_timer.start()
+            self.draw_timer.start(0 if first else 40)
 
     def done(self):
         job = self.job

@@ -12,12 +12,14 @@ from .metrics import current as active_trace, timed
 
 @contextmanager
 def serving(engine):
+    engine.stream_socket = None
     engine.serving = True
     try:
         with engine.client() as client:
             yield client
     finally:
         engine.serving = False
+        engine.stream_socket = None
 
 
 class Engine:
@@ -39,6 +41,7 @@ class Engine:
         self.screen = self.vision = self.access = None
         self.preview = self.desktop = self.resources = None
         self.serving = False
+        self.stream_socket = None
         self.running_threads = None
         self.threads = 4
         self.identity = None
@@ -220,7 +223,16 @@ class Engine:
         # Indexing and portal waits cancel cooperatively. Only a blocking model
         # request needs its own process interrupted.
         if self.serving:
-            self._kill()
+            # Close only this request's Unix stream. The next Job owns a new client.
+            stream = self.stream_socket
+            if stream is not None:
+                import socket
+                try:
+                    stream.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    self._kill()
+            else:
+                self._kill()
         if (vision:=self.vision) and vision.serving:
             vision._kill()
 
@@ -597,6 +609,9 @@ class Engine:
             progress('', 'Генерация ответа')
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
+                network = response.extensions.get('network_stream')
+                if network is not None:
+                    self.stream_socket = network.get_extra_info('socket')
                 for line in response.iter_lines():
                     if cancelled():
                         break
