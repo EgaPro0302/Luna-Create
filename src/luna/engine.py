@@ -82,7 +82,8 @@ class Engine:
         Path(self.sock).unlink(missing_ok=True)
         model = paths[self.model][0]
         from .resources import memory,GIB
-        minimum = {q.PROFILE:5, q.VISION:5, NAME:3, LARGER_MODEL:4, MODEL:1.5}[self.model]
+        from .config import profiles
+        minimum = 3 if self.model==NAME else profiles()[q.PROFILE if self.model==q.VISION else self.model].ram
 
         def check_memory():
             available = memory().get('MemAvailable')
@@ -110,7 +111,7 @@ class Engine:
             import hashlib
             model = LARGER_FILE
             if not model.is_file() or model.stat().st_size!=LARGER_SIZE:
-                raise ValueError('Модель 3B недоступна. Выбери 1.5B в настройках.')
+                raise ValueError('Luna Medium недоступна. Выбери Luna Lite в настройках.')
             if verifying:
                 checksum = hashlib.sha256()
                 with model.open('rb') as stream:
@@ -119,7 +120,7 @@ class Engine:
                             raise InterruptedError
                         checksum.update(block)
                 if checksum.hexdigest()!=LARGER_SHA:
-                    raise ValueError('Не совпадает SHA-256 модели 3B. Выбери 1.5B в настройках.')
+                    raise ValueError('Не совпадает SHA-256 Luna Medium. Выбери Luna Lite в настройках.')
                 self.verified = current
         elif not model.exists() or model.stat().st_size != 1117320736:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
@@ -323,7 +324,8 @@ class Engine:
                             self.last_files[key] = selected_items[0].path
                 emit(result)
                 from .vision import selected
-                return 'Рабочий стол' + (' · '+selected(self) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
+                from .config import public_name
+                return 'Рабочий стол' + (' · '+public_name(selected(self)) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
         if mode=='Экран' or (mode=='Авто' and intent):
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)
@@ -345,7 +347,8 @@ class Engine:
         if missing:
             emit("В выбранных фрагментах не нашла "+", ".join(missing)+". Уточни код или выбери другой файл.")
             return ""
-        model = route(request,policy,default)
+        warm = self.model if self.process and self.process.poll() is None else None
+        model = route(request,policy,default,warm)
         if self.model!=model:
             self.stop()
             self.model = model

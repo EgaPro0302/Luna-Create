@@ -19,7 +19,7 @@ from .router import ASSETS
 from .storage import database
 from .dialogs import Memory, Files, Settings
 from .config import DEFAULT_CONTEXT, CONTEXTS, MODEL, MAX_FILES
-from .config import available_models, OUTPUT
+from .config import available_models, OUTPUT, public_name
 from .documents import FORMATS
 from .memory import COMMAND, remember
 
@@ -191,9 +191,9 @@ class Window(QWidget):
         prefs = self.engine.access.settings()
         from .vision import NAME
         from .qwen35 import VISION,PROJECTOR,MODEL as four
-        self.vision_choices = {NAME:'Qwen3-VL · 2B'}
+        self.vision_choices = {NAME:public_name(NAME)}
         if all(c.path.is_file() and c.path.stat().st_size==c.size for c in (four,PROJECTOR)):
-            self.vision_choices[VISION]='Luna-1.5 (тест) · 4B'
+            self.vision_choices[VISION]=public_name(VISION)
         self.engine.vision_model = prefs.value('visionModel',list(self.vision_choices)[-1])
         if self.engine.vision_model not in self.vision_choices:
             self.engine.vision_model = NAME
@@ -462,9 +462,9 @@ class Window(QWidget):
         from .vision import NAME
         from .qwen35 import VISION,PROJECTOR,MODEL as four
         vision_choice = QComboBox()
-        vision_choice.addItem(NAME,NAME)
+        vision_choice.addItem(public_name(NAME),NAME)
         if all(c.path.is_file() and c.path.stat().st_size==c.size for c in (four,PROJECTOR)):
-            vision_choice.addItem('Luna-1.5 (тест) · Qwen3.5-4B',VISION)
+            vision_choice.addItem(public_name(VISION),VISION)
         vision_choice.setCurrentIndex(max(0,vision_choice.findData(self.engine.vision_model)))
         view.addWidget(vision_choice)
         def save_screen():
@@ -1142,15 +1142,13 @@ class Window(QWidget):
                 self.engine.vision=None
 
     def sync_picker(self):
-        from .qwen35 import PROFILE
-        from .config import LARGER_MODEL
-        names = {MODEL:'Qwen2.5 · 1.5B', LARGER_MODEL:'Qwen2.5 · 3B',PROFILE:'Luna-1.5 · 4B (тест)'}
+        names = {key:public_name(key) for key in available_models()}
         self.model_picker.clear()
         self.model_picker.addItem('По задаче · '+names.get(self.engine.model,'Локально'),'Авто')
-        for name in available_models():
+        for name in names:
             self.model_picker.addItem(names[name],name)
             self.model_picker.setItemData(self.model_picker.count()-1,
-                'Qwen3.5-4B · Q4_K_M' if name==PROFILE else name,Qt.ToolTipRole)
+                names[name],Qt.ToolTipRole)
         route = self.settings.value('route/'+self.folder.name,'')
         index = self.model_picker.findData(route or self.settings.value('model',self.engine.model))
         if index<0:
@@ -1194,7 +1192,7 @@ class Window(QWidget):
             self.activity('idle')
             size = dialog.size.value()
             self.settings.setValue('size',size)
-            self.settings.setValue('model',dialog.model.currentText())
+            self.settings.setValue('model',dialog.model.currentData())
             self.settings.setValue('output',int(dialog.output.currentText()))
             self.settings.setValue('context',int(dialog.context.currentText()))
             self.settings.setValue('previous',dialog.previous.isChecked())
@@ -1219,7 +1217,7 @@ class Window(QWidget):
 
     def set_usage(self,n):
         if self.job and self.job.args:
-            self.usage.setToolTip(self.engine.intent+' · '+self.engine.model)
+            self.usage.setToolTip(self.engine.intent+' · '+public_name(self.engine.model))
         self.used = n
         limit = self.engine.limit
         self.usage.setText(f'{n} / {limit}  ·  {n/limit:.0%}')
@@ -1363,7 +1361,7 @@ class Window(QWidget):
             self.usage.setText('Выполнено')
             self.usage.setToolTip(job.source)
             self.meter.setValue(0)
-        self.state.setToolTip(self.engine.model)
+        self.state.setToolTip(public_name(self.engine.model))
         if (job.error or stopped) and not self.intro and not self.effects['reduce']:
             fade(self.notice)
         self.state.setStyleSheet('color:#9bc9b7' if ready else 'color:#e396a1')

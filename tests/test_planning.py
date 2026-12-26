@@ -32,6 +32,18 @@ class Planning(unittest.TestCase):
             self.assertEqual(route(analyze('Обоснуй',[],[]),'Авто',MODEL),LARGER_MODEL)
             self.assertEqual(route(analyze('Привет',[],[]),'Авто',LARGER_MODEL),MODEL)
 
+    def test_auto_warm(self):
+        from luna.qwen35 import PROFILE
+        from luna.config import public_name
+        names = [MODEL,LARGER_MODEL,PROFILE]
+        self.assertEqual(list(map(public_name,names)),['Luna Lite','Luna Medium','Luna Max'])
+        with patch('luna.core.available_models',return_value=names), patch('luna.resources.memory') as ram:
+            ram.return_value = {'MemAvailable':8*1024**3}
+            self.assertEqual(route(analyze('Привет',[],[]),'Авто',MODEL,LARGER_MODEL),LARGER_MODEL)
+            self.assertEqual(route(analyze('Обоснуй',[],[]),'Авто',MODEL,MODEL),PROFILE)
+            ram.return_value = {'MemAvailable':2*1024**3}
+            self.assertEqual(route(analyze('Обоснуй',[],[]),'Авто',MODEL,PROFILE),MODEL)
+
     def test_checks(self):
         meta = dict(paths=['a.pdf','b.txt'],extracts=[[0,'стр. 1','Цена: 10'],[1,'строка 2','Цена: 20']])
         for word in ('цитата','страница','источник','значения'):

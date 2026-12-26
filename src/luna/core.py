@@ -46,26 +46,25 @@ def analyze(question, paths, history, mode='Авто'):
     return Request(intent,tuple(chosen),reset)
 
 
-def route(request, policy, default):
+def route(request, policy, default, warm=None):
     if policy!='Авто':
         selected = policy or default
         if selected not in available_models():
             raise ValueError('Модель недоступна. Выбери установленную модель в настройках проекта.')
         return selected
-    from .qwen35 import PROFILE
-    if PROFILE in available_models():
-        from .resources import memory,GIB
-        if memory().get('MemAvailable',0)>=5*GIB:
-            return PROFILE
-    heavy = request.intent in ('Сравнение','Несколько документов','Анализ')
-    for p in request.paths:
-        if Path(p).stat().st_size>500_000:
-            heavy = True
-    if heavy and LARGER_MODEL in available_models():
-        for line in Path('/proc/meminfo').read_text().splitlines():
-            if line.startswith('MemAvailable:') and int(line.split()[1])>=4*1024**2:
-                return LARGER_MODEL
-    return MODEL
+    from .config import profiles
+    from .resources import memory,GIB
+    choices = available_models()
+    catalog = profiles()
+    available = memory().get('MemAvailable',0)
+    heavy = request.intent in ('Сравнение','Несколько документов','Анализ') or any(
+        Path(p).stat().st_size>500_000 for p in request.paths)
+    candidates = [m for m in choices if available>=catalog[m].ram*GIB]
+    if not candidates:
+        return choices[0]  # Engine.start checks RAM again and reports the minimum.
+    if not heavy and warm in candidates:
+        return warm
+    return candidates[-1] if heavy else candidates[0]
 
 
 def context(folder, request, history, files, question, chat, previous, memory=True, notes=True):

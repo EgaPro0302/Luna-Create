@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButto
     QMessageBox,QPlainTextEdit)
 from .backups import backup
 from . import qwen35 as q
-from .config import ROOT,RUNTIME,MODEL,LARGER_MODEL,LARGER_FILE,LARGER_SHA,FLASH,available_models
+from .config import public_name,ROOT,RUNTIME,MODEL,LARGER_MODEL,LARGER_FILE,LARGER_SHA,FLASH,available_models
 
 
 class Diagnostic(QThread):
@@ -35,8 +35,9 @@ class Control(QDialog):
         self.box.setContentsMargins(24,22,24,22)
         self.box.addWidget(QLabel('Модели и диагностика',objectName='brand'))
         self.combo = QComboBox()
-        self.combo.addItems([MODEL,LARGER_MODEL,q.PROFILE])
-        self.combo.setCurrentText(self.engine.model)
+        for key in (MODEL,LARGER_MODEL,q.PROFILE):
+            self.combo.addItem(public_name(key),key)
+        self.combo.setCurrentIndex(self.combo.findData(self.engine.model))
         self.box.addWidget(self.combo)
         self.details = QPlainTextEdit(readOnly=True)
         self.box.addWidget(self.details)
@@ -54,9 +55,9 @@ class Control(QDialog):
         self.buttons = []
         for items in [[('Загрузить',self.load),('Остановить',self.stop),('Настройки',parent.options),
                        ('Проверить SHA-256',self.verify)],
-                      [('Установить 3B',self.install),('Убрать 3B',self.remove),
+                      [('Установить Luna Medium',self.install),('Убрать Luna Medium',self.remove),
                        ('Проверить БД и создать копию',self.snapshot),('Закрыть',self.accept)],
-                      [('Установить Luna-1.5 (тестовая)',self.install_four)]]:
+                      [('Установить Luna Max',self.install_four)]]:
             line = QHBoxLayout()
             self.box.addLayout(line)
             for title,fn in items:
@@ -73,7 +74,7 @@ class Control(QDialog):
             self.resource_label.setText(self.engine.resources.summary())
 
     def refresh(self,*args):
-        model = self.combo.currentText()
+        model = self.combo.currentData()
         larger = model==LARGER_MODEL
         self.path = q.MODEL.path if model==q.PROFILE else LARGER_FILE if larger else RUNTIME/'qwen.gguf'
         size = self.path.stat().st_size/1e9 if self.path.is_file() else 0
@@ -130,7 +131,7 @@ class Control(QDialog):
                     from PySide6.QtCore import QFile
                     if not QFile(str(LARGER_FILE)).moveToTrash():
                         raise ValueError('Корзина недоступна')
-                    result = '3B перемещена в корзину'
+                    result = 'Luna Medium перемещена в корзину'
                 except (ValueError,OSError) as exc:
                     result = str(exc)
         worker.deleteLater()
@@ -156,15 +157,15 @@ class Control(QDialog):
         self.worker.closeWriteChannel()
 
     def install_four(self):
-        if QMessageBox.question(self,'Luna-1.5','Скачать Qwen3.5-4B (3,03 ГБ) с Hugging Face?')==QMessageBox.Yes:
+        if QMessageBox.question(self,'Luna Max','Скачать Luna Max (3,03 ГБ) с Hugging Face?')==QMessageBox.Yes:
             self.command(['bash','install-4b.sh'])
 
     def install(self):
-        if QMessageBox.question(self,'Установить 3B','Скачать 2,1 ГБ с Hugging Face? Для работы желательно 6 ГиБ свободной памяти.')==QMessageBox.Yes:
+        if QMessageBox.question(self,'Установить Luna Medium','Скачать 2,1 ГБ с Hugging Face? Для работы желательно 6 ГиБ свободной памяти.')==QMessageBox.Yes:
             self.command(['bash','install-3b.sh'])
 
     def remove(self):
-        if self.buttons[5].isEnabled() and QMessageBox.question(self,'Модель','Переместить 3B в корзину после проверки 1.5B?')==QMessageBox.Yes:
+        if self.buttons[5].isEnabled() and QMessageBox.question(self,'Модель','Переместить Luna Medium в корзину после проверки Luna Lite?')==QMessageBox.Yes:
             self.verify(move=True)
 
     def snapshot(self):
@@ -180,7 +181,7 @@ class Control(QDialog):
     def load(self):
         if self.host.job:
             return
-        model=self.combo.currentText()
+        model=self.combo.currentData()
         self.host.settings.setValue('model',model)
         self.host.settings.setValue('route/'+self.host.folder.name,'')
         self.engine.interrupt()

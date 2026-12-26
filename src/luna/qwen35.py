@@ -23,7 +23,7 @@ class Component:
 
     def verify(self,cancelled=lambda:False):
         if self.path.is_symlink() or not self.path.is_file() or self.path.stat().st_size!=self.size:
-            raise ValueError('Нет корректного файла '+self.name+'. Выбери прежнюю модель.')
+            raise ValueError('Нет корректного файла Luna Max. Выбери прежнюю модель.')
         digest = hashlib.sha256()
         with self.path.open('rb') as stream:
             while block:=stream.read(1024**2):
@@ -31,7 +31,7 @@ class Component:
                     raise InterruptedError
                 digest.update(block)
         if digest.hexdigest()!=self.sha:
-            raise ValueError('Не совпадает SHA-256 '+self.name+'. Выбери прежнюю модель.')
+            raise ValueError('Не совпадает SHA-256 Luna Max. Выбери прежнюю модель.')
         return digest.hexdigest()
 
 

@@ -8,7 +8,7 @@ import httpx
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImage
 
-from .config import ROOT
+from .config import ROOT,public_name
 from . import qwen35 as q35
 from .tools import complete
 
@@ -31,7 +31,7 @@ def prepare(engine,cancelled):
         if model==q35.VISION:
             for part in (q35.MODEL,q35.PROJECTOR):
                 if not part.path.is_file() or part.path.stat().st_size!=part.size:
-                    raise ValueError('Нет весов Luna-1.5 Vision. Выбери Qwen3-VL или установи проектор.')
+                    raise ValueError('Нет весов Luna Max. Выбери базовое зрение или установи проектор.')
         else:
             verify(cancelled)
 
@@ -169,8 +169,8 @@ def screen_answer(engine, question, emit, progress, cancelled):
         status = 'Выполнено'
     finally:
         if engine.access:
-            engine.access.record('Анализ экрана','OCR' if engine.screen_ocr else selected(engine),status)
-    return 'Снимок экрана · '+('OCR' if engine.screen_ocr else selected(engine))
+            engine.access.record('Анализ экрана','OCR' if engine.screen_ocr else public_name(selected(engine)),status)
+    return 'Снимок экрана · '+('OCR' if engine.screen_ocr else public_name(selected(engine)))
 
 
 def inspect_screen(engine, question, progress, cancelled):

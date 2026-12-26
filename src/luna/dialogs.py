@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QFormLayout,QPush
     QMessageBox,QFileDialog,QAbstractItemView)
 from .memory import CATEGORIES, facts, save
 from .documents import FORMATS
-from .config import available_models, ANSWER_LIMITS, OUTPUT, MODEL
+from .config import public_name, available_models, ANSWER_LIMITS, OUTPUT, MODEL
 from .config import MAX_FILES, CONTEXTS, DEFAULT_CONTEXT
 
 
@@ -239,14 +239,15 @@ class Settings(Panel):
         self.size.setValue(s.value('size',12,type=int))
         form.addRow('Шрифт диалога, пт',self.size)
         self.model = QComboBox()
-        self.model.addItems(available_models())
-        self.model.setCurrentText(s.value('model',MODEL))
+        for key in available_models():
+            self.model.addItem(public_name(key),key)
+        self.model.setCurrentIndex(max(0,self.model.findData(s.value('model',MODEL))))
         form.addRow('Локальная модель',self.model)
         self.route = QComboBox()
         self.route.addItem('По умолчанию','')
         self.route.addItem('Авто · по задаче и памяти','Авто')
         for model in available_models():
-            self.route.addItem(model,model)
+            self.route.addItem(public_name(model),model)
         self.route.setCurrentIndex(max(0,self.route.findData(s.value('route/'+parent.folder.name,''))))
         form.addRow('В этом проекте',self.route)
         self.output = QComboBox()

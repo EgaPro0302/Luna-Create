@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 import tomllib
@@ -18,11 +19,46 @@ LARGER_SHA = '626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d'
 ANSWER_LIMITS = (256,512,1024,1536)
 
 
+
+
+@dataclass(frozen=True)
+class Profile:
+    title: str
+    path: Path
+    size: int
+    ram: float
+    projector: Path | None = None
+    quantization: str = 'Q4_K_M'
+
+    @property
+    def installed(self):
+        try:
+            return self.path.is_file() and self.path.stat().st_size == self.size and (
+                self.path == RUNTIME/'qwen.gguf' or not self.path.is_symlink())
+        except OSError:
+            return False
+
+
+def profiles():
+    from . import qwen35 as q
+    return {
+        MODEL: Profile('Luna Lite', RUNTIME/'qwen.gguf',1117320736,1.5),
+        LARGER_MODEL: Profile('Luna Medium',LARGER_FILE,LARGER_SIZE,4),
+        q.PROFILE: Profile('Luna Max',q.MODEL.path,q.MODEL.size,5,q.PROJECTOR.path),
+    }
+
+
+def public_name(model):
+    from .qwen35 import VISION, PROFILE
+    if model == VISION:
+        model = PROFILE
+    if model == 'Qwen3-VL-2B-Instruct':
+        return 'Базовое зрение'
+    profile = profiles().get(model)
+    return profile.title if profile else 'Luna'
+
+
 def available_models():
-    choices = [MODEL]
-    if LARGER_FILE.is_file() and LARGER_FILE.stat().st_size==LARGER_SIZE:
-        choices.append(LARGER_MODEL)
-    from .qwen35 import MODEL as four, PROFILE
-    if four.path.is_file() and not four.path.is_symlink() and four.path.stat().st_size==four.size:
-        choices.append(PROFILE)
-    return choices
+    installed = [key for key,profile in profiles().items() if profile.installed]
+    # Keep the recovery screen usable even on a source-only installation.
+    return installed or [MODEL]

@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory() as tmp:
         for name in available_models():
             panel=Control(w)
             panel.show()
-            panel.combo.setCurrentText(name)
+            panel.combo.setCurrentIndex(panel.combo.findData(name))
+            assert panel.combo.currentData()==name and 'Qwen' not in panel.combo.currentText()
             panel.verify()
             wait()
             assert panel.result.text()=='Готово',panel.result.text()
