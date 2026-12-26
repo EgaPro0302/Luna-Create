@@ -101,6 +101,7 @@ class Listing:
     query: str
     items: tuple
     shown: tuple = ()
+    generation: int = 0
 
 
 def fresh(engine,entries,cancelled,*,aggregate=False):
@@ -120,7 +121,7 @@ def fresh(engine,entries,cancelled,*,aggregate=False):
 def snapshot(inventory):
     if inventory.selection and inventory.once is not None:
         return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once,tuple(item.path for item in inventory.shown))
-    return Listing(inventory.query,inventory.selection,inventory.shown)
+    return Listing(inventory.query,inventory.selection,inventory.shown,inventory.engine.access.generation)
 
 
 def previous_desktop_list(history):
@@ -171,6 +172,26 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
                                      enumerate(current[start:pick.stop+1],start+1))
         return answer
     q = ' '.join(question.casefold().split()).replace('ё','е').strip(' .!?')
+    if re.fullmatch(r'(?:(?:а|назови|покажи) )*(?:[а-я]+|\d{1,4}(?:-й)?)(?: файл)? из (?:твоего|того|прошлого) списка',q):
+        pick = position(q.split(' из ')[0]+' из них')
+        listing = engine.selections.get(key)
+        if not pick or not isinstance(listing,(Listing,NamesOnly)) or listing.generation!=engine.access.generation:
+            raise ValueError('Уточни список и разреши просмотр заново.')
+        if isinstance(listing,Listing):
+            if not engine.access.allows(engine.tool_root,'list_directory'):
+                raise ValueError('Нет разрешения на список файлов.')
+            names = tuple(item.path for item in listing.items)
+        elif engine.access.preset=='custom':
+            names = listing.names
+        else:
+            raise ValueError('Запроси список заново.')
+        if cancelled():
+            raise InterruptedError
+        engine.receipts.pop(key,None)
+        engine.last_files.pop(key,None)
+        return '\n'.join(names[pick]) or f'Такого номера нет. Всего в списке — {len(names)}.'
+    if 'сейчас по имени' in q:
+        return
     if 'рабоч' in q or 'экран' in q or 'столе' in q:
         return
     if re.fullmatch(r'(?:не открывай,? )?(?:просто )?назови(?: его| название| имя файла)?',q):
@@ -199,17 +220,13 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         from .desk_query import parse
         if not isinstance(entries,Listing) or parse(entries.query).extension!=explicit[1]:
             raise ValueError('Уточни предыдущую выборку файлов.')
-    def format_names(names,total):
-        result='\n'.join(names)
-        return result
-
     referred = 'из них' in q or 'из показан' in q
     if isinstance(entries,Listing):
         original = entries
         shown = entries.shown
         entries = fresh(engine,entries,cancelled,aggregate=count or all_names)
         if all_names:
-            engine.selections[key] = Listing(original.query,entries,entries)
+            engine.selections[key] = Listing(original.query,entries,entries,engine.access.generation)
         if explicit and not entries[pick]:
             return f'Такого номера нет. Всего в списке — {len(entries)}.'
         if referred:
@@ -223,6 +240,8 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             raise ValueError('Для этого действия нужен доступ к файлам. Запроси список заново.')
         if count:
             return str(len(entries.names))
+        if all_names:
+            engine.selections[key] = NamesOnly(entries.names,entries.generation,entries.names)
         chosen = (entries.shown if referred else entries.names)[pick]
         if not chosen:
             raise ValueError('Такого номера в списке нет.')
@@ -230,7 +249,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             raise InterruptedError
         engine.receipts.pop(key,None)
         engine.last_files.pop(key,None)
-        return format_names(chosen,len(entries.names))
+        return '\n'.join(chosen)
     if not entries:
         if not reading and 'файл' in q and (engine.desktop and entries is None and q.startswith('как называется') or re.search(r'\d',q)):
             return
@@ -254,7 +273,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         else:
             engine.last_files.pop(key,None)
             engine.receipts.pop(key,None)
-        return format_names((item.path for item in chosen),len(entries))
+        return '\n'.join(item.path for item in chosen)
     if len(chosen)!=1 or not engine.access.allows(engine.tool_root,'read_file'):
         raise ValueError('Нужны один файл и разрешение на чтение.')
     item = chosen[0]

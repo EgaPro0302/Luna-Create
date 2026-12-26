@@ -9,6 +9,28 @@ from luna.selection import position
 PDF = '\n'.join(FILES[i] for i in (1,6,10))
 
 class Inventory(unittest.TestCase):
+    def test_explicit_snapshot(self):
+        for i in range(13,201):
+            (self.d/f'item{i}.pdf').touch()
+        lines = self.query('Покажи все PDF на рабочем столе').splitlines()
+        self.assertEqual(len(lines),191)
+        self.assertEqual(lines[-1],'item200.pdf')
+        self.query('Какие файлы на моём рабочем столе?')
+        self.assertEqual(self.query('седьмой из твоего списка'),FILES[6])
+        (self.d/'aaa.txt').touch()
+        self.assertEqual(self.query('седьмой из твоего списка'),FILES[6])
+        self.assertEqual(self.query('назови седьмой файл сейчас по имени'),FILES[5])
+        self.assertIn('расположени',self.query('назови седьмой значок слева направо по рядам'))
+
+    def test_expand_once(self):
+        (self.d/'item13').touch()
+        self.e.access.revoke()
+        self.e.approve.return_value = True
+        self.query('Какие файлы на рабочем столе?')
+        self.query('Покажи все')
+        self.assertEqual(self.query('седьмой из них'),FILES[6])
+        self.e.approve.assert_called_once()
+
     def test_dispute(self):
         (self.d/'Project 90 Day').mkdir()
         self.query(QUESTIONS[3])

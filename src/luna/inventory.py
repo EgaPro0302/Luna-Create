@@ -229,11 +229,12 @@ class DesktopInventory:
         trace['position'] = (pick.start,pick.stop) if pick else None
         compact = not (overview or detail or search or re.search(r'\b(?:все|весь|полный|перечисли|список|только)\b',q))
         full = re.search(r'\b(?:все (?:файлы|папки)|видишь|видите|можешь увидеть)\b',q)
-        limit = 5000 if full or spec.numbered or ext and 'только' in q else 5 if compact and len(rows)>12 else 100
+        limit = 5000 if full or spec.numbered or ext and re.search(r'\b(?:только|все)\b',q) else 5 if compact and len(rows)>12 else 100
         shown = rows[pick] if pick else rows[:limit]
         if not overview and all(not row[1] for row in rows):
             self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
             self.shown = self.selection[pick] if pick else self.selection[:limit]
+        trace.update(displayed=len(shown),limit=limit)
         if pick and not shown:
             return f'Такого номера нет. Всего в списке — {len(rows)}.'
         labels = [name+('/' if folder else '')+suffix for name,folder,_,suffix in shown]
@@ -245,7 +246,6 @@ class DesktopInventory:
             title = 'Папки (возможные проекты)\n'
         else:
             title = ''
-        trace.update(displayed=len(shown),limit=limit)
         if not pick and len(shown)<len(rows):
             trace['preview'] = True
             preview = '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
