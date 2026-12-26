@@ -226,7 +226,7 @@ class DesktopInventory:
         self.pick = pick
         trace['position'] = (pick.start,pick.stop) if pick else None
         compact = not (overview or detail or search or re.search(r'\b(?:все|весь|полный|перечисли|список|только)\b',q))
-        full = re.search(r'\bвсе (?:файлы|папки)\b',q)
+        full = re.search(r'\b(?:все (?:файлы|папки)|видишь|видите|можешь увидеть)\b',q)
         limit = 5000 if full or spec.numbered or ext and 'только' in q else 5 if compact and len(rows)>12 else 100
         shown = rows[pick] if pick else rows[:limit]
         if not overview and all(not row[1] for row in rows):

@@ -41,6 +41,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
                     for name in reversed(FILES):
                         (d/name).touch()
                 for q,answer in [
+                    ('какие файлы ты видишь на рабочем столе?', '\n'.join(FILES)),
                     (QUESTIONS[0],'\n'.join(FILES[i] for i in (1,6,10))),
                     (QUESTIONS[1],'4'),
                     (QUESTIONS[2],FILES[6] if reverse else 'Считать по имени или по расположению значков на экране?'),

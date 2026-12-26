@@ -31,7 +31,10 @@ def parse(text):
     visual = bool((ext or 'файл' in q or 'знач' in q) and
                   (spatial or re.search(r'\bвид(?:ен|на|но|ны|им\w*)\b',q)))
     desk = re.search(r'рабочем столе|на столе|в папке|в этой папке',q)
-    metadata = bool(not visual and (numbered or (ext and
+    listing = (desk and re.search(r'\b(?:файлы|файлов|папки|папок)\b',q)
+               and re.search(r'\b(?:видишь|видите|можешь увидеть|ты находишь)\b',q)
+               and not re.search(r'программ|приложени|открыт|снимк|скриншот|монитор',q))
+    metadata = bool(not visual and (numbered or listing or (ext and
         (desk or re.search(r'назови|покажи|найди|сколько|количество|перечисли|какие|по имени|из этих',q)))
         or desk and re.search(r'объект|файл|папк',q) and 'по имени' in q))
     conflict = bool(re.search(r'\bтолько (?:число|количество)\b',q) and
