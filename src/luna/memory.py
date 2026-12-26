@@ -13,6 +13,12 @@ STOP = set('что какой какая как меня мой мое моя м
 STOP.update('файл файле файла документ документа документе луна этом этот какие есть будет расскажи можно ответь пожалуйста'.split())
 
 
+SECRET = re.compile(
+    r'\b(?:пароль|password|api[ _-]?key|ключ api|access[ _-]?token|токен доступа|код из смс)'
+    r'(?:\s*[:=]\s*|\s+)(?:\S{4,})|(?:sk-[a-z0-9_-]{16,}|ghp_[a-z0-9]{20,}|'
+    r'-----BEGIN [A-Z ]*PRIVATE KEY-----)',re.I)
+
+
 def terms(text):
     # Preserve the distinguishing suffix in order codes, names and model numbers.
     return {w if any(ch.isdigit() for ch in w) else w[:5] for w in re.findall(r'\w+', text.lower().replace('ё','е'))
@@ -60,6 +66,8 @@ def save(db, category, text, key=None, origin='Ручная запись'):
     text = text.strip()
     if not text or len(text)>1200 or category not in CATEGORIES:
         raise ValueError('Введите от 1 до 1200 символов и выберите категорию.')
+    if SECRET.search(text):
+        raise ValueError('Похоже на секрет. Убери пароль или ключ из записи памяти.')
     field = slot(text)
     for existing,_,body in facts(db):
         if existing!=key and canonical(body)==canonical(text):
@@ -99,7 +107,7 @@ def digest(batch):
     sections = {}
     seen = set()
     for _,text,_ in reversed(batch):
-        if COMMAND.match(text):
+        if COMMAND.match(text) or SECRET.search(text):
             continue
         for line in re.split(r'(?<=[.!?])\s+|\n+',text):
             line = line.strip()
@@ -135,7 +143,7 @@ def summarize(db, chat):
 
 
 def personal(db,question):
-    rows = facts(db)
+    rows = [row for row in facts(db) if not SECRET.search(row[2])]
     keys = terms(question)
     if re.search('зовут|имя|обращай',question,re.I):
         keys.update({'имя','зовут','назыв'})
@@ -173,9 +181,9 @@ def recall(file, chat, question, previous=True):
             scope,args = '1',()
         # Retrieve user quotes only. Exclude commands so edited facts cannot resurface.
         candidates = {}
-        for key,text in db.execute(f"""SELECT chat,body FROM messages WHERE {scope}
-                AND role='user' AND coalesce(source,'')='' ORDER BY id DESC LIMIT 3000""",args):
-            if key==chat or text.casefold()==question.casefold() or COMMAND.match(text) or '?' in text:
+        for key,text in db.execute("""SELECT chat,body FROM messages WHERE chat<>? AND ?
+                AND role='user' AND coalesce(source,'')='' ORDER BY id DESC LIMIT 3000""",(chat,previous)):
+            if key==chat or text.casefold()==question.casefold() or COMMAND.match(text) or SECRET.search(text) or '?' in text:
                 continue
             rank = score(text)
             if rank:
@@ -189,7 +197,7 @@ def recall(file, chat, question, previous=True):
                 continue
             sections = data.get('разделы',{'Контекст':data.get('выдержки',[])})
             entries = [(score(t),label+': '+t) for label in ('Решение','Условие','Задача','Контекст','Вопрос')
-                       for t in sections.get(label,[])]
+                       for t in sections.get(label,[]) if not SECRET.search(t) and (key==chat or label in ('Решение','Условие') or score(t))]
             rank = max((n for n,_ in entries),default=0)
             if entries and (key==chat or rank):
                 selected = [t for _,t in sorted(entries,key=lambda x:-x[0])[:5]]

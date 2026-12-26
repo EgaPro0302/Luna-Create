@@ -26,6 +26,23 @@ class Personal(unittest.TestCase):
             self.assertIn('билеты',recall(path,3,'Какие задачи?')[0])
             self.assertEqual(recall(path,3,'Как работает компас?'),[])
 
+    def test_private_context(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            db = database(root)
+            self.addCleanup(db.close)
+            with self.assertRaises(ValueError):
+                remember(db,'мой пароль: ExampleSecret')
+            with db:
+                db.execute("INSERT INTO chats VALUES(1,'test','')")
+                db.executemany("INSERT INTO messages(chat,role,body,source) VALUES(1,'user',?,'')",
+                               [(t,) for t in ('Проект Север','Проект пароль: ExampleSecret','яблоко','груша','вишня','мандарин')])
+            result = str(recall(root/'history.sqlite3',2,'Север'))
+            self.assertIn('Север',result)
+            self.assertNotIn('ExampleSecret',result)
+            self.assertNotIn('мандарин',result)
+            self.assertNotIn('ExampleSecret',str(db.execute('SELECT * FROM digests').fetchall()))
+
     def test_typos(self):
         self.assertEqual(conversational('обьясни как рабоатет радуга'),'объясни как работает радуга')
         self.assertEqual(conversational('Цитата «раскажи»'),'Цитата «раскажи»')
