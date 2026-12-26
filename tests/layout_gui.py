@@ -23,7 +23,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
     w = Window(Path(tmp))
     w.show()
     try:
-        for width,height in [(1440,900),(1180,780),(900,620)]:
+        for width,height in [(1280,720),(1600,900),(1920,1080),(1440,900),(1180,780),(900,620)]:
             w.resize(width,height)
             settle()
             if dest:=os.getenv('LUNA_SCREEN_DIR'):
