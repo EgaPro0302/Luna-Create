@@ -1,4 +1,4 @@
-"""Public encyclopedia only. No browser cookies, model-generated queries or redirects."""
+"""Public sources only. No browser cookies, model-generated queries or redirects."""
 import ipaddress
 import json
 import re
@@ -96,6 +96,50 @@ def dated_topic(topic):
     return re.sub(r'^что (?:было|происходило) в (\d{4}) году в (.+)$',r'\2 \1',topic,flags=re.I)
 
 
+def compare(excerpts,urls):
+    """Match only identical predicates. Different dates alone do not prove conflict."""
+    if len(excerpts)<2 or not all(excerpts[:2]):
+        return 'Нужны два прочитанных источника. Укажи две публичные HTTPS-ссылки.'
+    left,right = excerpts[:2]
+    if left==right or urls[0]==urls[1]:
+        return 'Тексты совпадают. Два независимых подтверждения не установлены.'
+    def claims(body):
+        result = {}
+        for sentence in re.split(r'(?<=[.!?])\s+|\n',body):
+            normalized = ' '.join(sentence.casefold().split()).strip(' .!?')
+            if len(normalized)<10:
+                continue
+            key = re.sub(r'\b\d+(?:[.,]\d+)?\b','#',normalized)
+            if len(key.replace('#',''))>=8:
+                result.setdefault(key,set()).add(normalized)
+        return result
+    a,b = claims(left),claims(right)
+    same,different = [],[]
+    for key in a:
+        if key not in b:
+            continue
+        same.extend(sorted(a[key]&b[key]))
+        if '#' in key and a[key].isdisjoint(b[key]) and len(a[key])==len(b[key])==1:
+            different.append('1. '+next(iter(a[key]))+'\n2. '+next(iter(b[key])))
+    lines = ['Совпадает в обоих фрагментах\n'+'\n'.join(same[:2])] if same else []
+    if different:
+        lines.append('Различаются числа в одинаковых формулировках\n'+'\n'.join(different[:2]))
+    if not lines:
+        lines.append('Дословных совпадений и сопоставимых числовых утверждений не нашла.')
+    lines.append('Сравнены только прочитанные фрагменты. Независимость источников не проверена.')
+    return '\n\n'.join(lines+[f'{i}. {body[:220]}\n{url}' for i,(body,url) in enumerate(zip(excerpts[:2],urls),1)])
+
+
+def remember_sources(engine,key,topic,urls,excerpts=()):
+    now = time.monotonic()
+    for old,data in tuple(engine.web_sources.items()):
+        if now-data[0]>900:
+            engine.web_sources.pop(old,None)
+    if len(engine.web_sources)>=16:
+        engine.web_sources.pop(next(iter(engine.web_sources)))
+    engine.web_sources[key] = now,topic,tuple(urls),tuple(excerpts)
+
+
 def answer(engine,key,text,progress,cancelled):
     q = text.strip(' .!?')
     match = REQUEST.fullmatch(q)
@@ -103,7 +147,9 @@ def answer(engine,key,text,progress,cancelled):
     direct = re.fullmatch(r'(прочитай|открой|перескажи)(?: сайт| ссылку)? (https://[^ ]+)',q,re.I)
     follow = re.fullmatch(r'(?:а )?(?:теперь только про|что тогда было в) ([а-яё -]{3,48})',q,re.I)
     opening = re.fullmatch(r'открой (первый|второй|третий) источник',q,re.I)
-    if not any((match,firefox,direct,follow,opening)):
+    pair = re.fullmatch(r'сравни(?: сведения из)?(?: статьи| две статьи)? (https://\S+) (?:и |с )?(https://\S+)',q,re.I)
+    again = re.fullmatch(r'сравни(?: сведения из)? (?:этих двух статей|эти статьи|первые два источника|источники)',q,re.I)
+    if not any((match,firefox,direct,follow,opening,pair,again)):
         return
     policy = mode(engine.access)
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
@@ -111,9 +157,11 @@ def answer(engine,key,text,progress,cancelled):
     if firefox and policy!='auto' and not q.lower().startswith('найди'):
         return 'Нужны свежие данные. Скажи «Найди последнюю стабильную версию Firefox».'
     previous = engine.web_sources.get(key)
-    if opening or follow:
+    if opening or follow or again:
         if not previous or time.monotonic()-previous[0]>900:
             return 'Сначала уточни тему или запроси новый список источников.'
+    if again:
+        return compare(previous[3],previous[2])
     if not opening:
         engine.web_sources.pop(key,None)
     topic = match[1] if match else ''
@@ -141,6 +189,20 @@ def answer(engine,key,text,progress,cancelled):
             if index>=len(previous[2]):
                 return 'В списке нет такого номера.'
             return open_url(previous[2][index],check)
+        if pair:
+            urls = pair.groups()
+            if not all(map(safe_url,urls)):
+                return 'Нужны две публичные HTTPS-ссылки без параметров.'
+            if urls[0]==urls[1]:
+                return 'Обе ссылки одинаковы. Укажи вторую статью.'
+            texts = []
+            for i,url in enumerate(urls):
+                check()
+                progress('',f'Читаю источник {i+1} из 2')
+                texts.append(read_article(url,check))
+            check()
+            remember_sources(engine,key,'',urls,texts)
+            return compare(texts,urls)
         if firefox:
             return release(engine,key,check)
         if direct:
@@ -174,19 +236,20 @@ def answer(engine,key,text,progress,cancelled):
                                    pageids='|'.join(ids)),check)['pages']
             extracts = {str(p['pageid']):evidence(p.get('extract',''),year) for p in pages}
         check()
-        lines,urls = [],[]
+        lines,urls,excerpts = [],[],[]
         for hit,idx in zip(hits,ids):
             url = 'https://'+HOST+'/?curid='+idx
             excerpt = '' if links else ' '.join(extracts.get(idx,'').split())
             if not links and not excerpt:
                 continue
             urls.append(url)
+            excerpts.append(excerpt)
             lines.append(f"{hit['title']}\n"+(excerpt+'\n' if excerpt else '')+url)
         if not lines:
             if year:
                 return f'Статьи найдены, но сведения за {year} год в прочитанном тексте не подтверждены.'
             return 'Ссылки найдены, но прочитать введения статей не удалось.'
-        engine.web_sources[key] = time.monotonic(),topic,tuple(urls)
+        remember_sources(engine,key,topic,urls,excerpts)
         header = 'Ссылки без чтения' if links else 'Фрагменты статей'
         return header+' · Русская Википедия (CC BY-SA)\n\n'+'\n\n'.join(lines)
     except InterruptedError:
@@ -234,11 +297,11 @@ def release(engine,key,check):
     date = read().get(version,'дату подтвердить не удалось')
     urls = tuple('https://'+host+path for path in paths)
     check()
-    engine.web_sources[key] = time.monotonic(),'',urls
+    remember_sources(engine,key,'',urls)
     return f'Firefox {version} · {date}\nMozilla\n'+'\n'.join(urls)
 
 
-def article(engine,key,url,check):
+def read_article(url,check):
     from html.parser import HTMLParser
     from urllib.parse import urlsplit,quote
     class Paragraphs(HTMLParser):
@@ -273,7 +336,12 @@ def article(engine,key,url,check):
     parser.feed(body.decode('utf-8'))
     parser.close()
     check()
-    if not parser.rows:
+    return '\n'.join(parser.rows[:2])
+
+
+def article(engine,key,url,check):
+    body = read_article(url,check)
+    if not body:
         return 'Не нашла доступных абзацев. Содержимое страницы не подтверждено.'
-    engine.web_sources[key] = time.monotonic(),'',(url,)
-    return 'Фрагменты страницы\n'+'\n'.join(parser.rows[:2])+'\n'+url
+    remember_sources(engine,key,'',(url,),(body,))
+    return 'Фрагменты страницы\n'+body+'\n'+url

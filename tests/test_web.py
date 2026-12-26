@@ -89,3 +89,22 @@ class Public(TestCase):
         self.assertIn('не подтверждены',answer)
         self.assertEqual(fetch.call_args.args[0]['pageids'],'3')
         self.assertNotIn('1987',answer)
+
+    @patch('luna.web.download')
+    def test_compare_evidence(self,download):
+        first = 'В городе работает театр. В зале построили 110 мест.'
+        second = first.replace('110','150')
+        download.side_effect = [f'<p>{body}</p>'.encode() for body in (first,second)]
+        result = self.ask('Сравни статьи https://example.org/a и https://example.com/b')
+        self.assertIn('Совпадает',result)
+        self.assertIn('Различаются числа',result)
+        self.assertIn('150',result)
+        self.assertEqual(self.ask('Сравни сведения из этих двух статей'),result)
+        self.assertEqual(download.call_count,2)
+        self.assertNotIn('Различаются',web.compare([first,'В парке 150 мест.'],('a','b')))
+        self.assertIn('независимых',web.compare([first,first],('a','b')))
+
+    @patch('luna.web.download')
+    def test_both_links_validated_before_fetch(self,download):
+        self.ask('Сравни https://example.org/ и https://localhost/a')
+        download.assert_not_called()
