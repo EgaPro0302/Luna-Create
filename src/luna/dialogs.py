@@ -263,7 +263,7 @@ class Settings(Panel):
             self.internet.addItem(title,value)
         self.internet.setCurrentIndex(max(0,self.internet.findData(parent.engine.access.settings().value('internet','ask'))))
         form.addRow('Интернет',self.internet)
-        privacy = QLabel('Русская Википедия получает поисковую фразу и сетевой адрес. Вложения остаются на устройстве.')
+        privacy = QLabel('Википедия получает поисковую фразу. Сайты видят сетевой адрес. Автопроверка доступна для версии Firefox.')
         privacy.setWordWrap(True)
         form.addRow(privacy)
         self.box.addLayout(form)

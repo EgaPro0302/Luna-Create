@@ -17,15 +17,19 @@ PRIVATE = re.compile(r'парол|секрет|токен|ключ|файл|па
                      r'\d{5}|\b\w*\d\w*[a-zа-я]\w*\b|\b[a-zа-я]+\d+\b',re.I)
 
 
+def public_ip(host):
+    records = socket.getaddrinfo(host,443,type=socket.SOCK_STREAM)
+    addresses = [ipaddress.ip_address(row[4][0]) for row in records]
+    if not addresses or any(not ip.is_global or ip.is_multicast or getattr(ip,'ipv4_mapped',None)
+                            for ip in addresses):
+        raise ValueError('Непубличный адрес заблокирован.')
+    return next((ip for ip in addresses if ip.version==4),addresses[0])
+
+
 class PublicConnection(HTTPSConnection):
     def connect(self):
         # Connect to the checked numeric address, retain TLS hostname verification.
-        records = socket.getaddrinfo(self.host,443,type=socket.SOCK_STREAM)
-        addresses = [ipaddress.ip_address(row[4][0]) for row in records]
-        if not addresses or any(not ip.is_global or ip.is_multicast or getattr(ip,'ipv4_mapped',None)
-                                for ip in addresses):
-            raise ValueError('Непубличный адрес заблокирован.')
-        ip = next((ip for ip in addresses if ip.version==4),addresses[0])
+        ip = public_ip(self.host)
         raw = socket.create_connection((str(ip),443),timeout=self.timeout)
         try:
             self.sock = ssl.create_default_context().wrap_socket(raw,server_hostname=self.host)
@@ -36,7 +40,11 @@ class PublicConnection(HTTPSConnection):
 
 def fetch(params,check):
     path = '/w/api.php?'+urlencode(dict(action='query',format='json',formatversion=2,**params))
-    conn = PublicConnection(HOST,timeout=4)
+    return json.loads(download(HOST,path,check,'application/json'))['query']
+
+
+def download(host,path,check,mime):
+    conn = PublicConnection(host,timeout=4)
     try:
         check()
         conn.connect()
@@ -44,8 +52,8 @@ def fetch(params,check):
         conn.request('GET',path,headers={'User-Agent':AGENT,'Accept-Encoding':'identity'})
         response = conn.getresponse()
         if response.status!=200:
-            raise ValueError(f'Википедия недоступна (HTTP {response.status}).')
-        if response.headers.get_content_type()!='application/json' or response.getheader('Content-Encoding','identity')!='identity':
+            raise ValueError(f'Источник недоступен (HTTP {response.status}).')
+        if response.headers.get_content_type()!=mime or response.getheader('Content-Encoding','identity')!='identity':
             raise ValueError('Неожиданный формат ответа.')
         data = bytearray()
         while True:
@@ -57,7 +65,7 @@ def fetch(params,check):
             if len(data)>512000:
                 raise ValueError('Слишком большой ответ.')
         check()
-        return json.loads(data)['query']
+        return bytes(data)
     finally:
         conn.close()
 
@@ -71,21 +79,35 @@ def mode(access):
 def answer(engine,key,text,progress,cancelled):
     q = text.strip(' .!?')
     match = REQUEST.fullmatch(q)
-    auto = re.fullmatch(r'когда вышла последняя версия firefox|что изменилось сегодня в fedora',q,re.I)
-    if not match and not auto:
+    firefox = re.fullmatch(r'(?:найди (?:последнюю )?стабильную версию firefox(?:,? укажи дату и официальный источник)?|когда вышла последняя версия firefox)',q,re.I)
+    direct = re.fullmatch(r'(прочитай|открой|перескажи)(?: сайт| ссылку)? (https://[^ ]+)',q,re.I)
+    follow = re.fullmatch(r'(?:а )?(?:теперь только про|что тогда было в) ([а-яё -]{3,48})',q,re.I)
+    opening = re.fullmatch(r'открой (первый|второй|третий) источник',q,re.I)
+    if not any((match,firefox,direct,follow,opening)):
         return
     policy = mode(engine.access)
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
         return 'У меня нет доступа к сети для этого запроса.'
-    if auto and policy!='auto':
-        return 'Нужны свежие данные. Проверить в интернете?'
-    topic = match[1] if match else q
-    topic = re.sub(r',? (?:и объясни коротко|но не открывай браузер)$','',topic,flags=re.I)
-    topic = re.sub(r'^что (?:было|происходило) в (\d{4}) году в (.+)$',r'\2 \1',topic,flags=re.I)
-    if not topic:
-        return 'Что поискать в интернете?'
-    if not re.fullmatch(r'[а-яёa-z0-9 -]{2,100}',topic,re.I) or PRIVATE.search(topic):
-        return 'Укажи короткую публичную тему без личных данных, путей и имён файлов.'
+    if firefox and policy!='auto' and not q.lower().startswith('найди'):
+        return 'Нужны свежие данные. Скажи «Найди последнюю стабильную версию Firefox».'
+    previous = engine.web_sources.get(key)
+    if opening or follow:
+        if not previous or time.monotonic()-previous[0]>900:
+            return 'Сначала уточни тему или запроси новый список источников.'
+    if not opening:
+        engine.web_sources.pop(key,None)
+    topic = match[1] if match else ''
+    if follow:
+        if not previous[1]:
+            return 'Уточни тему поиска.'
+        topic = previous[1]+' '+follow[1]
+    if match or follow:
+        topic = re.sub(r',? (?:и объясни коротко|но не открывай браузер)$','',topic,flags=re.I)
+        topic = re.sub(r'^что (?:было|происходило) в (\d{4}) году в (.+)$',r'\2 \1',topic,flags=re.I)
+        if not topic:
+            return 'Что поискать в интернете?'
+        if not re.fullmatch(r'[а-яёa-z0-9 -]{2,100}',topic,re.I) or PRIVATE.search(topic):
+            return 'Укажи короткую публичную тему без личных данных, путей и имён файлов.'
     deadline = time.monotonic()+18
     def check():
         if cancelled() or mode(engine.access)!=policy:
@@ -93,6 +115,21 @@ def answer(engine,key,text,progress,cancelled):
         if time.monotonic()>deadline:
             raise TimeoutError
     try:
+        check()
+        if opening:
+            index = ('первый','второй','третий').index(opening[1].casefold())
+            if index>=len(previous[2]):
+                return 'В списке нет такого номера.'
+            return open_url(previous[2][index],check)
+        if firefox:
+            return release(engine,key,check)
+        if direct:
+            url = direct[2]
+            if not safe_url(url):
+                return 'Нужна публичная HTTPS-ссылка без параметров и личных данных.'
+            if direct[1].casefold()=='открой':
+                return open_url(url,check)
+            return article(engine,key,url,check)
         progress('','Ищу в русской Википедии')
         check()
         hits = fetch(dict(list='search',srsearch=topic,srlimit=3,srprop=''),check)['search']
@@ -107,15 +144,17 @@ def answer(engine,key,text,progress,cancelled):
                                pageids='|'.join(ids)),check)['pages']
             extracts = {str(p['pageid']):p.get('extract','') for p in pages}
         check()
-        lines = []
+        lines,urls = [],[]
         for hit,idx in zip(hits,ids):
             url = 'https://'+HOST+'/?curid='+idx
             excerpt = '' if links else ' '.join(extracts.get(idx,'').split())
             if not links and not excerpt:
                 continue
+            urls.append(url)
             lines.append(f"{hit['title']}\n"+(excerpt+'\n' if excerpt else '')+url)
         if not lines:
             return 'Ссылки найдены, но прочитать введения статей не удалось.'
+        engine.web_sources[key] = time.monotonic(),topic,tuple(urls)
         header = 'Ссылки без чтения' if links else 'Фрагменты введений статей'
         return header+' · Русская Википедия (CC BY-SA)\n\n'+'\n\n'.join(lines)
     except InterruptedError:
@@ -125,6 +164,84 @@ def answer(engine,key,text,progress,cancelled):
     except ssl.SSLError:
         return 'Не удалось проверить защищённое соединение.'
     except (OSError,HTTPException):
-        return 'Нет соединения с Википедией. Локальные команды доступны.'
-    except (KeyError,TypeError,json.JSONDecodeError):
-        return 'Не удалось разобрать ответ Википедии.'
+        return 'Нет соединения с сайтом. Локальные команды доступны.'
+    except (KeyError,TypeError,AttributeError,json.JSONDecodeError,UnicodeError):
+        return 'Не удалось разобрать ответ сайта.'
+
+
+def safe_url(url):
+    from urllib.parse import urlsplit
+    if not re.fullmatch(r'https://[a-z0-9.-]{3,180}(?:/[a-zA-Z0-9_./~-]{0,300})?',url):
+        return False
+    host = urlsplit(url).hostname
+    return bool(host and re.fullmatch(r'(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,24}',host)
+                and not host.endswith(('.local','.internal','.localhost','.home','.lan'))
+                and not re.search(r'[a-zA-Z0-9_-]{32,}',urlsplit(url).path))
+
+
+def open_url(url,check):
+    from PySide6.QtCore import QProcess
+    check()
+    from urllib.parse import urlsplit
+    public_ip(urlsplit(url).hostname)
+    check()
+    ok,_ = QProcess.startDetached('/usr/bin/firefox',[url])
+    return 'Адрес передан Firefox. Загрузка не проверена.' if ok else 'Не удалось запустить Firefox.'
+
+
+def release(engine,key,check):
+    host = 'product-details.mozilla.org'
+    paths = ['/1.0/firefox_versions.json']
+    def read():
+        return json.loads(download(host,paths[-1],check,'application/json'))
+    version = read()['LATEST_FIREFOX_VERSION']
+    if not re.fullmatch(r'\d+\.\d+(?:\.\d+)?',version):
+        raise ValueError('Не удалось подтвердить номер версии.')
+    kind = 'major' if version.endswith('.0') and version.count('.')==1 else 'stability'
+    paths.append('/1.0/firefox_history_'+kind+'_releases.json')
+    date = read().get(version,'дату подтвердить не удалось')
+    urls = tuple('https://'+host+path for path in paths)
+    check()
+    engine.web_sources[key] = time.monotonic(),'',urls
+    return f'Firefox {version} · {date}\nMozilla\n'+'\n'.join(urls)
+
+
+def article(engine,key,url,check):
+    from html.parser import HTMLParser
+    from urllib.parse import urlsplit,quote
+    class Paragraphs(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.skip = []
+            self.current = None
+            self.rows = []
+
+        def handle_starttag(self,tag,attrs):
+            if tag in ('script','style','nav','footer','form','aside','template','noscript','svg'):
+                self.skip.append(tag)
+            if tag=='p' and not self.skip:
+                self.current = []
+
+        def handle_endtag(self,tag):
+            if self.skip and self.skip[-1]==tag:
+                self.skip.pop()
+            if tag=='p' and self.current is not None:
+                line = ' '.join(''.join(self.current).split())
+                if len(line)>45:
+                    self.rows.append(line[:480])
+                self.current = None
+
+        def handle_data(self,data):
+            if not self.skip and self.current is not None:
+                self.current.append(data)
+
+    address = urlsplit(url)
+    body = download(address.hostname,quote(address.path or '/'),check,'text/html')
+    parser = Paragraphs()
+    parser.feed(body.decode('utf-8'))
+    parser.close()
+    check()
+    if not parser.rows:
+        return 'Не нашла доступных абзацев. Содержимое страницы не подтверждено.'
+    engine.web_sources[key] = time.monotonic(),'',(url,)
+    return 'Фрагменты страницы\n'+'\n'.join(parser.rows[:2])+'\n'+url

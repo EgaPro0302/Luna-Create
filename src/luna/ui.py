@@ -723,7 +723,13 @@ class Window(QWidget):
             color = '#e2c6ff' if user else '#c9bedf'
             output = [f'<span style="color:{color};font-size:13px;font-weight:600">{name}</span>']
             file_text = source in ('Источник · Локальные файлы','Источник · Рабочий стол')
-            if user or file_text:
+            if not user and source=='Источник · Интернет':
+                record = self.engine.web_sources.get((self.engine.folder,self.chat,self.engine.tool_root))
+                allowed = record[2] if record else ()
+                for line in text.splitlines():
+                    safe = html.escape(line)
+                    output.append(f'<p><a href="{safe}">{safe}</a></p>' if line in allowed else '<p>'+safe+'</p>')
+            elif user or file_text:
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
             else:
                 doc = QTextDocument()
@@ -794,7 +800,11 @@ class Window(QWidget):
 
     def link(self,url):
         if url.scheme() in ('https','http'):
-            QDesktopServices.openUrl(url)
+            from .web import mode
+            if mode(self.engine.access) in ('ask','auto'):
+                QDesktopServices.openUrl(url)
+            else:
+                self.notice.setText('Интернет выключен.')
         if url.scheme() in ('edit','retry') and url.path().isdigit() and not self.job:
             key = int(url.path())
             if key in self.actions:

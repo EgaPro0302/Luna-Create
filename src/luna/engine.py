@@ -33,6 +33,7 @@ class Engine:
         self.receipt = None
         self.pending_plan = self.completed_plan = None
         self.selections = {}
+        self.web_sources = {}
         self.order_prompts = {}
         self.checkpoints = {}
         self.name_order = set()
@@ -55,7 +56,7 @@ class Engine:
         self.interrupted = None
 
     def forget_chat(self,chat):
-        for mapping in (self.selections,self.receipts,self.last_files,self.order_prompts,self.checkpoints):
+        for mapping in (self.web_sources,self.selections,self.receipts,self.last_files,self.order_prompts,self.checkpoints):
             for key in tuple(mapping):
                 if key[:2]==(self.folder,chat):
                     del mapping[key]

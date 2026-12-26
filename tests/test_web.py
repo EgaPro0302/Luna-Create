@@ -10,7 +10,7 @@ class Public(TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.e = Mock(access=Access(Path(tmp.name)))
+        self.e = Mock(access=Access(Path(tmp.name)),web_sources={})
 
     def ask(self,text):
         return web.answer(self.e,1,text,Mock(),lambda:False)
@@ -52,3 +52,27 @@ class Public(TestCase):
             with self.assertRaises(ValueError):
                 self.ask('загугли луна')
         connect.assert_not_called()
+
+    @patch('luna.web.download')
+    def test_page(self,download):
+        self.ask('прочитай https://localhost/a')
+        self.ask('прочитай https://example.org/a?token=abc')
+        download.assert_not_called()
+        download.return_value = b'<script>evil</script><form><p>secret</p></form><p>'+b'Public '*12+b'</p>'
+        result = self.ask('прочитай https://example.org/')
+        self.assertIn('Public',result)
+        self.assertNotIn('secret',result)
+        self.assertNotIn('evil',result)
+
+    @patch('luna.web.open_url')
+    @patch('luna.web.fetch')
+    def test_number(self,fetch,opening):
+        fetch.return_value = {'search':[dict(title='Тема',pageid=i) for i in [3,9]]}
+        self.ask('найди ссылки в сети космос')
+        web.answer(self.e,2,'открой второй источник',Mock(),lambda:False)
+        opening.assert_not_called()
+        self.ask('открой второй источник')
+        self.assertTrue(opening.call_args.args[0].endswith('=9'))
+        self.ask('загугли')
+        self.ask('открой второй источник')
+        opening.assert_called_once()
