@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 
 CATALOG = Path(__file__).resolve().parents[2]/'assets/skills'
-TOOLS = {'active':('KWin','Активное окно'), 'windows':('KWin','Список окон'),
+TOOLS = {'project':('search_files + read_file','Обзор проекта'),'active':('KWin','Активное окно'), 'windows':('KWin','Список окон'),
          'inventory':('list_directory','Список файлов рабочего стола')}
 
 
@@ -23,7 +23,15 @@ class Skill:
         state = 'Прерван'
         try:
             query = 'Покажи все файлы на рабочем столе' if self.tool=='inventory' else ''
-            result = engine.desktop.run((self.tool,''),query,progress,cancelled)
+            if self.tool=='windows':
+                from .pilot import Run,windows
+                result = windows(Run(engine,progress,cancelled))
+            elif self.tool=='project':
+                raise ValueError('Используй «Навык обзор проекта» в чате.')
+            else:
+                result = engine.desktop.run((self.tool,''),query,progress,cancelled)
+                if self.tool=='inventory' and not engine.desktop.inventory.trace['complete']:
+                    raise ValueError(result)
             if cancelled():
                 raise InterruptedError
             if not isinstance(result,str) or not result.strip():
@@ -44,11 +52,16 @@ def discover(folder=CATALOG):
                 raw = json.loads(f.read(8193))
             if (not isinstance(raw,dict) or set(raw)!={'api','version','tool','phrases'}
                     or type(raw['api'])!=int or raw['api']!=1 or raw['tool'] not in TOOLS
-                    or type(raw['version'])!=int or raw['version']<1):
+                    or type(raw['version'])!=int or raw['version']!=1):
                 raise ValueError
             phrases = raw['phrases']
             if (not isinstance(phrases,list) or not 1<=len(phrases)<=16 or
                     not all(isinstance(p,str) and re.fullmatch(r'[а-яёa-z0-9 -]{3,80}',p) for p in phrases)):
+                raise ValueError
+            if len(set(phrases))!=len(phrases) or any(
+                    set([file.stem,*phrases]) & {s.name,*s.phrases} for s in catalog.values()):
+                raise ValueError
+            if raw['tool']=='project' and (file.stem!='project' or phrases!=['обзор проекта']):
                 raise ValueError
             catalog[file.stem] = Skill(file.stem,raw['version'],raw['tool'],tuple(phrases))
         except (ValueError,TypeError,OSError) as exc:

@@ -38,6 +38,9 @@ class Trace:
     tokens: int = 0
     calls: int = 0
     measured: int = 0
+    task_id: str = ''
+    step_id: str = ''
+    operation_id: str = ''
     model: str = ''
     models: list = field(default_factory=list)
 
@@ -64,7 +67,8 @@ class Trace:
 
     def finish(self,outcome):
         valid = self.measured==self.calls and self.generation>0 and outcome=='ok'
-        return dict(total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
+        ids = {name:getattr(self,name) for name in ('task_id','step_id','operation_id') if getattr(self,name)}
+        return dict(**ids,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
                     ttft=self.ttft,tools=self.tools,startup=self.startup,calls=self.calls,
                     generation=self.generation if valid else None,
                     decode_tokens=self.tokens if valid else None,

@@ -218,14 +218,16 @@ def remote(action,target=None):
         if action in moves:
             notify('NotifyPointerMotion', 'dd', *moves[action])
         else:
-            if action=='previous-tab':
-                # After the portal dialog, verify the actual recipient before sending Ctrl+PageUp.
+            if action=='previous-tab' or action.startswith('alt'):
+                # The portal may have changed focus during consent.
                 import subprocess
                 from pathlib import Path
                 response = subprocess.check_output(['/usr/bin/python3','-I',str(Path(__file__).with_name('kwin.py'))],timeout=5)
-                if not any(w['active'] and w['id']==target and w['resource'].casefold() in
-                           ('firefox','chromium','google-chrome') for w in json.loads(response)):
+                if not target or not any(w['active'] and w['id']==target and
+                         (action!='previous-tab' or w['resource'].casefold() in ('firefox','chromium','google-chrome'))
+                         for w in json.loads(response)):
                     raise PermissionError
+            if action=='previous-tab':
                 keys = [29,104]
             else:
                 keys = [56, 15] if action=='alt-tab' else [56, 42, 15]

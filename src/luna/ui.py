@@ -660,9 +660,13 @@ class Window(QWidget):
                 with self.db:
                     self.db.execute('UPDATE chats SET title=? WHERE id=?',(title.strip()[:90],self.chat))
                 self.reload(self.chat)
+        elif action==delete and self.job:
+            self.action()
+            self.notice.setText('Дождись остановки ответа и повтори удаление.')
         elif action==delete and QMessageBox.question(self,'История','Удалить этот диалог целиком?')==QMessageBox.Yes:
             with self.db:
                 self.db.execute('DELETE FROM chats WHERE id=?',(self.chat,))
+            self.engine.forget_chat(self.chat)
             self.chat = None
             self.reload()
 

@@ -215,14 +215,21 @@ class DesktopController:
             self.activate(target,cancelled)
         return self.remote('previous-tab',cancelled,target)
 
-    def remote(self,action,cancelled,target=None):
+    def remote(self,action,cancelled,target=None,*,expected=None):
         if action not in ('alt-tab','alt-shift-tab','left','right','up','down') and not (target and action=='previous-tab'):
             raise ValueError('Недопустимое действие.')
         before = self.windows.active(self.windows.list()) if action.startswith('alt') else None
+        if action.startswith('alt') and (not before or expected and before['id']!=expected):
+            raise ValueError('Фокус изменился до ввода. Повтори запрос.')
         with self.action('RemoteDesktop · '+action,cancelled) as check:
             check()
             command = ['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py')),action]
-            if target:
+            if before:
+                current=self.windows.active(self.windows.list())
+                if not current or current['id']!=before['id']:
+                    raise ValueError('Фокус изменился. Ввод отменён.')
+                command.append(before['id'])
+            elif target:
                 command.append(target['id'])
             with subprocess.Popen(command,
                                   stdin=subprocess.PIPE,stdout=subprocess.PIPE) as process:

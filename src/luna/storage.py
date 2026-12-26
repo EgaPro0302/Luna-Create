@@ -39,6 +39,10 @@ def database(folder):
     db.executescript("""
     BEGIN;
     CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, title TEXT, updated TEXT);
+    CREATE TABLE IF NOT EXISTS task_state(
+        chat INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL, revision INTEGER NOT NULL, state TEXT NOT NULL,
+        updated TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(chat,kind));
     CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, chat INTEGER REFERENCES chats ON DELETE CASCADE,
         role TEXT, body TEXT, source TEXT);
     CREATE TABLE IF NOT EXISTS response_metrics(

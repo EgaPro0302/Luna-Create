@@ -12,6 +12,10 @@ REQUEST = re.compile(
     r'(?:,? и |, )?(?:посмотри|проверь|объясни|проанализируй),? (.{3,800})',re.I)
 
 
+class MissingSource(ValueError):
+    pass
+
+
 def locate(fd,name,check):
     """Search a single selected project. Fail closed on ambiguity or incomplete walks."""
     found = []
@@ -41,7 +45,7 @@ def locate(fd,name,check):
                         raise ValueError('В проекте несколько файлов с таким именем. Прикрепи нужный.')
     walk(fd,[])
     if not found:
-        raise ValueError('Файл не найден в выбранном проекте.')
+        raise MissingSource('Файл не найден в выбранном проекте.')
     return found[0]
 
 

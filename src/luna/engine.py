@@ -32,6 +32,7 @@ class Engine:
         self.pending_plan = self.completed_plan = None
         self.selections = {}
         self.order_prompts = {}
+        self.checkpoints = {}
         self.name_order = set()
         self.request_id = ''
         self.seen_requests = set()
@@ -49,6 +50,17 @@ class Engine:
         self.sock = self.temp.name+'/luna.sock'
         self.process = None
         self.interrupted = None
+
+    def forget_chat(self,chat):
+        for mapping in (self.selections,self.receipts,self.last_files,self.order_prompts,self.checkpoints):
+            for key in tuple(mapping):
+                if key[:2]==(self.folder,chat):
+                    del mapping[key]
+        self.name_order={k for k in self.name_order if k[:2]!=(self.folder,chat)}
+        for attr in ('pending_plan','completed_plan'):
+            task=getattr(self,attr)
+            if task and task[0][:2]==(self.folder,chat):
+                setattr(self,attr,None)
 
     def client(self):
         return httpx.Client(transport=httpx.HTTPTransport(uds=self.sock),
@@ -348,6 +360,16 @@ class Engine:
             question = 'Проанализируй исходник. Отдели наблюдаемые факты от гипотез. Не выполняй код. '+task
             mode = 'Все файлы'
         if mode=='Авто' and not paths:
+            if self.access and q in ('проверь действие','заверши проверку действия'):
+                from .pilot import Run,observe,Checkpoint
+                cp=Checkpoint(self,chat,'effect')
+                if not cp.data.get('steps'):
+                    raise ValueError('Нет действия для сверки.')
+                result=observe(Run(self,progress,cancelled),cp)
+                if q.startswith('заверши'):
+                    cp.save('acknowledged')
+                emit(result)
+                return 'Проверка действий'
             if spec.blocked and (action and action[0] in ('overview','screen_overview','inspect') or spec.visual):
                 emit('Без экрана могу проверить список по имени. Подойдёт?')
                 return 'Уточнение'
@@ -373,6 +395,13 @@ class Engine:
                     emit('Считать по имени или по расположению значков на экране?')
                     return 'Уточнение'
             if self.access and not manifest:
+                from .project_task import dispatch as review_task
+                answer=review_task(self,chat,question,progress,cancelled)
+                if answer is not None:
+                    if cancelled():
+                        raise InterruptedError
+                    emit(answer)
+                    return 'Обзор проекта'
                 from .skills import dispatch
                 result = dispatch(self,question,progress,cancelled)
                 if result is not None:
@@ -402,9 +431,9 @@ class Engine:
                                     question.strip(' !.'),re.I)
                 if not self.tool_root or not self.access or not copy:
                     raise ValueError('Укажи папку доступа и два пути, например «Скопируй a.txt в b.txt».')
-                from .file_tools import copy_document
+                from .pilot import Run,effect
                 source,dest = copy[1] or copy[2],copy[3] or copy[4]
-                result = copy_document(self,source,dest,cancelled,progress)
+                result = effect(Run(self,progress,cancelled),chat,'copy',source,dest)
                 self.receipts[key] = self.receipt
                 self.last_files[key] = dest
                 self.selections.pop(key,None)
@@ -436,7 +465,14 @@ class Engine:
                         self.selections.pop(key,None)
                         self.last_files.pop(key,None)
                         self.receipts.pop(key,None)
-                    result = self.desktop.run(action,question,progress,cancelled)
+                    if action==('launch','code'):
+                        from .pilot import Run,effect
+                        result = effect(Run(self,progress,cancelled),chat,'launch')
+                    elif action[0]=='remote' and action[1].startswith('alt'):
+                        from .pilot import Run,effect
+                        result = effect(Run(self,progress,cancelled),chat,'switch',action[1])
+                    else:
+                        result = self.desktop.run(action,question,progress,cancelled)
                 except InterruptedError:
                     raise
                 except OSError as exc:

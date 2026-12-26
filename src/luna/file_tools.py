@@ -375,7 +375,11 @@ def directory_root(root):
         os.close(fd)
 
 
-def copy_document(engine,source,target,cancelled,progress):
+class DestinationExists(ValueError):
+    """No destination was published by this operation."""
+
+
+def copy_document(engine,source,target,cancelled,progress,*,expected=None):
     """Copy one supported document without replacing a destination or following links."""
     root = validate_root(engine.tool_root)
     access = engine.access
@@ -398,6 +402,8 @@ def copy_document(engine,source,target,cancelled,progress):
         progress('','Чтение оригинала')
         with directory_root(root) as base, directory(base,src[:-1]) as a, directory(base,dst[:-1]) as b:
             info = regular(a,src[-1])
+            if expected is not None and list(stamp(info))!=expected:
+                raise ValueError('Оригинал изменился перед копированием.')
             data = snapshot(a,src[-1],info)
             progress('','Создание копии')
             check()
@@ -415,7 +421,7 @@ def copy_document(engine,source,target,cancelled,progress):
             state = 'Выполнено'
             return 'Копия проверена · '+target
     except FileExistsError as exc:
-        raise ValueError('Целевой файл уже существует. Перезаписи не было.') from exc
+        raise DestinationExists('Целевой файл уже существует. Перезаписи не было.') from exc
     except OSError as exc:
         if isinstance(exc,InterruptedError):
             raise
