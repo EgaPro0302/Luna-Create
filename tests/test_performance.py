@@ -131,6 +131,8 @@ class Performance(unittest.TestCase):
 
     def test_tool_guard(self):
         self.assertFalse(needs_planner('Назови столицу Франции.'))
+        self.assertFalse(needs_planner('Как работает радуга?'))
+        self.assertTrue(needs_planner('Как работает программа на экране?'))
         self.assertTrue(needs_planner('Привет, создай файл.'))
         self.assertTrue(needs_planner('Расскажи про report.txt'))
         self.assertTrue(needs_planner('Объясни что на экране'))
