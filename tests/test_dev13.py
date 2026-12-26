@@ -97,3 +97,16 @@ class Scenarios(TestCase):
         (self.root/'unsafe.json').write_text('{"api":1,"tool":"shell"}')
         with self.assertRaises(ValueError):
             discover(self.root)
+
+    def test_memory_search(self):
+        from luna.storage import database
+        from luna.memory import remember
+        db = database(self.e.folder)
+        self.addCleanup(db.close)
+        remember(db,'Мой любимый цвет синий')
+        remember(db,'МОЙ любимый цвет синий.')
+        self.assertEqual(db.execute('SELECT count(*) FROM fact_log').fetchone()[0],1)
+        self.assertIn('синий',self.ask('Найди в памяти мой любимый цвет синий'))
+        with db:
+            db.execute('DELETE FROM facts')
+        self.assertNotIn('синий',self.ask('Найди в памяти мой любимый цвет синий'))

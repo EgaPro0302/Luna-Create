@@ -259,6 +259,12 @@ class Engine:
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer
+        if not paths and (lookup:=re.fullmatch(r'найди в памяти[ :]+(.+)',question.strip(),re.I)):
+            if not memory:
+                raise ValueError('Память отключена.')
+            from .memory import related
+            emit(related(self.folder,lookup[1],cancelled))
+            return 'Память'
         if not paths and re.match(
                 r'^(?:луна,? )?(?:пожалуйста,? )?(?:найди|поищи|посмотри|проверь|загугли)'
                 r'(?:\s+.{0,160})?\s+(?:в интернете|в сети|онлайн|в гугле)\b',question.strip(),re.I):

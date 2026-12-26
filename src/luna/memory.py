@@ -58,6 +58,8 @@ def remember(db,text,chat=None):
             category = kind
             break
     field = slot(text)
+    if field and any(slot(body)==field and canonical(body)==canonical(text) for _,_,body in facts(db)):
+        return category
     matches = [key for key,_,body in facts(db) if field and slot(body)==field]
     if len(matches)>1:
         raise ValueError('Есть несколько записей. Уточни их в разделе «Память».')
@@ -222,3 +224,29 @@ def recall(file, chat, question, previous=True):
         return result
     finally:
         db.close()
+
+
+def related(folder,query,cancelled):
+    """Explicit search only. Never insert approximate matches into prompts."""
+    from contextlib import closing
+    from .semantic import encode
+    if SECRET.search(query):
+        raise ValueError('Убери секрет из поискового запроса.')
+    with closing(sqlite3.connect((folder/'history.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
+        rows = [row for row in db.execute('SELECT id,category,body FROM facts ORDER BY updated DESC,id DESC LIMIT 64')
+                if not SECRET.search(row[2])]
+        if not rows:
+            return 'В памяти нет доступных записей.'
+        vectors = encode([query]+[r[2] for r in rows],cancelled)
+        ranked = sorted(zip(vectors[1:]@vectors[0],rows),key=lambda pair:pair[0],reverse=True)
+        lines = []
+        for score,row in ranked:
+            if cancelled():
+                raise InterruptedError
+            if score<.55 or len(lines)>=3:
+                break
+            if db.execute('SELECT 1 FROM facts WHERE id=? AND category=? AND body=?',row).fetchone():
+                lines.append(f'{row[1]} · {row[2]}')
+        if not lines:
+            return 'Не нашла похожих записей среди последних 64.'
+        return 'Похожие записи среди последних 64\n'+'\n'.join(lines)
