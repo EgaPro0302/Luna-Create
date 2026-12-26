@@ -34,6 +34,19 @@ class Awareness(unittest.TestCase):
         self.engine.answer([],q,[],(1,False),result.append,Mock(),lambda:False)
         return ''.join(result)
 
+    def test_app_scope(self):
+        self.assertEqual(route('Запусти калькулятор'),('launch','kcalc'))
+        self.assertIsNone(route('Запусти kate --help'))
+        with patch.object(self.agent.windows,'list',return_value=[]), patch('PySide6.QtCore.QProcess.startDetached') as launch:
+            with self.assertRaises(ValueError):
+                self.ask('Открой Dolphin')
+            launch.assert_not_called()
+            with patch.object(self.agent.windows,'list',side_effect=[[],[dict(app='org.kde.kcalc')]]):
+                self.engine.approve.return_value=True
+                launch.return_value=(True,123)
+                self.assertIn('открыто',self.ask('Запусти калькулятор'))
+                launch.assert_called_once_with('/usr/bin/kcalc',[])
+
     def test_exact_inventory(self):
         self.engine.access.grant(self.root)
         for n in range(105):

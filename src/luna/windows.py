@@ -134,6 +134,34 @@ class DesktopController:
             self.busy = ''
             e.access.record('Управление',title,status)
 
+    def launch(self,name,cancelled):
+        from PySide6.QtCore import QProcess
+        if name not in ('kcalc','kate','dolphin'):
+            raise ValueError('Приложение не разрешено.')
+
+        def matches():
+            return [w for w in self.windows.list()
+                    if w['app'].casefold() in (name,'org.kde.'+name)
+                    or w.get('resource','').casefold()==name]
+
+        existing = matches()
+        if len(existing)>1:
+            raise ValueError('Открыто несколько окон. Уточни заголовок окна.')
+        if existing:
+            self.activate(existing[0],cancelled)
+            return 'Активно · '+name
+        with self.action('Запуск · '+name,cancelled) as check:
+            check()
+            started,_ = QProcess.startDetached('/usr/bin/'+name,[])
+            if not started:
+                raise ValueError('Не удалось запустить приложение.')
+            for _ in range(30):
+                check()
+                if matches():
+                    return 'Окно открыто · '+name
+                self.stop.wait(.15)
+            raise ValueError('Запуск запрошен. KWin не подтвердил появление окна.')
+
     def activate(self,target,cancelled,back=False):
         before = self.windows.active(self.windows.list())
         with self.action('Переключение · '+target['app'],cancelled) as check:

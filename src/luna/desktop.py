@@ -18,6 +18,8 @@ def route(question):
     pointer = re.fullmatch(r'(?:сдвинь|перемести) (?:курсор|указатель|мышь) (влево|вправо|вверх|вниз)',q)
     if pointer:
         return 'remote',dict(влево='left',вправо='right',вверх='up',вниз='down')[pointer[1]]
+    if launch := re.fullmatch(r'(?:запусти|открой) (?:приложение )?(kate|dolphin|kcalc|калькулятор)',q):
+        return 'launch','kcalc' if launch[1]=='калькулятор' else launch[1]
     switch = re.fullmatch(r'(?:переключись (?:в|на)|перейди (?:в|к)|активируй) (?:окно )?(.+?)( и (?:расскажи|посмотри|опиши|объясни).*)?',text,re.I)
     if switch:
         return ('inspect' if switch[2] else 'switch'),switch[1]
@@ -110,6 +112,8 @@ class DesktopAgent:
         if kind=='revoke':
             self.controller.revoke()
             return 'Управление остановлено. Сохранённое разрешение отозвано.'
+        if kind=='launch':
+            return self.controller.launch(name,cancelled)
         if kind=='back':
             return self.controller.back(cancelled)
         if kind=='remote':
