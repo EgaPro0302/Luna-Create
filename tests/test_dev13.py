@@ -110,3 +110,14 @@ class Scenarios(TestCase):
         with db:
             db.execute('DELETE FROM facts')
         self.assertNotIn('синий',self.ask('Найди в памяти мой любимый цвет синий'))
+
+    def test_attribution(self):
+        from luna.metrics import Trace
+        from luna.qwen35 import PROFILE,VISION
+        t = Trace()
+        self.assertEqual(t.finish('ok')['models'],[])
+        for model in (PROFILE,VISION):
+            t.record(model,{})
+        specs = t.finish('ok')['models']
+        self.assertEqual([s['role'] for s in specs],['текст','зрение'])
+        self.assertEqual(specs[0]['base'],'Qwen3.5-4B')

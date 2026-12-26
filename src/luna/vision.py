@@ -8,7 +8,7 @@ import httpx
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImage
 
-from .config import ROOT,public_name
+from .config import ROOT,model_label
 from . import qwen35 as q35
 from .tools import complete
 from .metrics import timed
@@ -296,7 +296,7 @@ class VisionEngine:
         if len(image)==1 and cache and cache.analysis and vision and vision.process and vision.process.poll() is None:
             saved = cache.analysis
             if saved and saved[:3]==(session,vision.process.pid,key):
-                engine.screen_method = 'Кэш · '+public_name(selected(engine))
+                engine.screen_method = 'Кэш · '+model_label(selected(engine))
                 return saved[3]
         progress('', 'Анализ изображения')
         if vision is None:
@@ -315,7 +315,7 @@ class VisionEngine:
                     preview(piece)
                 for frame in frames:
                     frame.stage = 'Передача модели'
-                engine.screen_method = public_name(selected(engine))
+                engine.screen_method = model_label(selected(engine))
                 answer = describe(client,image,question,stream if preview else None,model=selected(engine))
                 check()
                 if len(image)==1 and cache and 'достигнут предел ответа' not in answer:

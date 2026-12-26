@@ -22,7 +22,7 @@ from .router import ASSETS
 from .storage import database
 from .dialogs import Memory, Files, Settings
 from .config import DEFAULT_CONTEXT, CONTEXTS, MODEL, MAX_FILES
-from .config import available_models, OUTPUT, public_name
+from .config import available_models, OUTPUT, public_name, model_label
 from .documents import FORMATS
 from .memory import COMMAND, remember
 
@@ -966,7 +966,10 @@ class Window(QWidget):
                 output.append('<p style="color:#B6AFC4;font-size:13px">'+html.escape(source).replace('\n','<br>')+'</p>')
             metric = ''
             if not user and stats.get(mid):
-                metric = caption(json.loads(stats[mid]))
+                data = json.loads(stats[mid])
+                metric = caption(data)
+                if data.get("models"):
+                    metric += " · "+", ".join(s["base"]+" "+s["quantization"] for s in data["models"])
                 output.append('<p style="color:#aaa8bd;font-size:12px">'+html.escape(metric)+'</p>')
             longest = max((self.view.fontMetrics().horizontalAdvance(line[:180]) for line in text.splitlines()),default=0)
             ideal = 10000 if source or not user and ('|' in text or '```' in text) else max(255 if user else 160,longest+75)
@@ -1455,7 +1458,7 @@ class Window(QWidget):
             self.usage.setText('Выполнено')
             self.usage.setToolTip(job.source)
             self.meter.setValue(0)
-        self.state.setToolTip(public_name(self.engine.model))
+        self.state.setToolTip(model_label(self.engine.model) if ready else idle)
         if (job.error or stopped) and not self.intro and not self.effects['reduce']:
             fade(self.notice)
         self.state.setStyleSheet('color:#9bc9b7' if ready else 'color:#e396a1')

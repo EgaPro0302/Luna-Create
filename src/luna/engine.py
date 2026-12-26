@@ -273,9 +273,9 @@ class Engine:
             return ''
         if not paths and re.fullmatch(r'(?:какая у тебя модель|какая модель (?:активна|загружена)|назови свою модель)[?.!]*',
                                       question.strip(),re.I):
-            from .config import public_name
+            from .config import model_label
             running = self.process and self.process.poll() is None
-            emit(public_name(self.model) if running else 'Сейчас модель не загружена.')
+            emit(model_label(self.model) if running else 'Сейчас модель не загружена.')
             return ''
         intent = screen_intent(question)
         if intent == 'stop':
@@ -389,8 +389,8 @@ class Engine:
                             self.last_files[key] = selected_items[0].path
                 emit(result)
                 from .vision import selected
-                from .config import public_name
-                return 'Рабочий стол' + (' · '+public_name(selected(self)) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
+                from .config import model_label
+                return 'Рабочий стол' + (' · '+model_label(selected(self)) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
         if mode=='Экран' or (mode=='Авто' and intent):
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)

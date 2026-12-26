@@ -39,6 +39,7 @@ class Trace:
     calls: int = 0
     measured: int = 0
     model: str = ''
+    models: list = field(default_factory=list)
 
     def token(self):
         if self.ttft is None:
@@ -47,6 +48,10 @@ class Trace:
     def record(self,model,packet):
         self.calls += 1
         self.model = public_name(model)
+        from .config import model_identity
+        spec = model_identity(model)
+        if spec not in self.models:
+            self.models.append(spec)
         timings = packet.get('timings') or {}
         if not isinstance(timings,dict):
             return
@@ -59,7 +64,7 @@ class Trace:
 
     def finish(self,outcome):
         valid = self.measured==self.calls and self.generation>0 and outcome=='ok'
-        return dict(total=perf_counter()-self.start,model=self.model,outcome=outcome,
+        return dict(total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
                     ttft=self.ttft,tools=self.tools,startup=self.startup,calls=self.calls,
                     generation=self.generation if valid else None,
                     decode_tokens=self.tokens if valid else None,

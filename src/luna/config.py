@@ -62,3 +62,16 @@ def available_models():
     installed = [key for key,profile in profiles().items() if profile.installed]
     # Keep the recovery screen usable even on a source-only installation.
     return installed or [MODEL]
+
+
+def model_identity(model):
+    from .qwen35 import PROFILE,VISION
+    visual = model in (VISION,'Qwen3-VL-2B-Instruct')
+    base = 'Qwen3.5-4B' if model in (PROFILE,VISION) else model.removesuffix('-Q4_K_M')
+    return dict(id=model,base=base,profile=public_name(model),
+                role='зрение' if visual else 'текст',quantization='Q4_K_M')
+
+
+def model_label(model):
+    spec = model_identity(model)
+    return f"{spec['profile']} · {spec['base']} · {spec['quantization']} · {spec['role']}"
