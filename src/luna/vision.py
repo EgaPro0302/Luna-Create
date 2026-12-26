@@ -176,9 +176,12 @@ def screen_answer(engine, question, emit, progress, cancelled):
 
 
 def inspect_screen(engine, question, progress, cancelled):
-    progress('', 'Проверка модели зрения')
+    from .screen_detail import wants_text
     access = getattr(engine,'access',None)
-    prepare(engine,cancelled)
+    ocr_first = frame_mode(question)=='single' and wants_text(question)
+    if not ocr_first:
+        progress('', 'Проверка модели зрения')
+        prepare(engine,cancelled)
     manager = engine.screen
     if not access and not engine.approve('Экран', 'KDE', 'Наблюдение до остановки'):
         raise ValueError('Захват отменён. Изображение не передано.')
@@ -186,7 +189,7 @@ def inspect_screen(engine, question, progress, cancelled):
         raise InterruptedError
     progress('', 'Получение кадров KDE')
     count = {'single':1, 'compare':2, 'watch':3}[frame_mode(question)]
-    from .screen_detail import region, crop, read_text, wants_text, png, covered_desktop
+    from .screen_detail import region, crop, read_text, png, covered_desktop
     from .screen_detail import local_question,digit_length
     length = digit_length(question)
     axes = region(question)
@@ -221,6 +224,9 @@ def inspect_screen(engine, question, progress, cancelled):
             if text and (not length or text.isdigit() and len(text)==length):
                 engine.screen_ocr = True
                 return text
+        if ocr_first:
+            progress('', 'Проверка модели зрения')
+            prepare(engine,stopped)
         image = [encode(png(area))]
         if any(axes):
             question = local_question(question)

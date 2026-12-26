@@ -38,6 +38,20 @@ class Vision(unittest.TestCase):
             with self.assertRaises(ValueError):
                 describe(client,'','Что открыто?')
 
+    def test_ocr_without_vision(self):
+        from threading import Event
+        from PySide6.QtGui import QImage
+        frame = QImage(200,100,QImage.Format_RGB32)
+        frame.fill(0xffffffff)
+        for x in range(100):
+            frame.setPixel(x,3,0xff000000)
+        host = Mock(vision=None)
+        from luna.screen_detail import png
+        host.screen.collect.return_value=[png(frame)]
+        host.screen.stop_event=Event()
+        with patch('luna.vision.prepare',side_effect=AssertionError), patch('luna.screen_detail.read_text',return_value='abc'):
+            self.assertEqual(inspect_screen(host,'Прочитай текст на экране',Mock(),lambda:False),'abc')
+
     def test_denied(self):
         host = Mock(vision=None,access=None)
         host.approve.return_value = False

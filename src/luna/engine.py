@@ -26,6 +26,7 @@ class Engine:
         self.output = output if output in ANSWER_LIMITS else OUTPUT
         self.tool_root = self.approve = None
         self.last_files = {}
+        self.created_files = {}
         self.receipts = {}
         self.receipt = None
         self.selections = {}
@@ -255,6 +256,18 @@ class Engine:
         chat,previous,*settings = scope
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer
+        if not paths and re.match(
+                r'^(?:луна,? )?(?:пожалуйста,? )?(?:найди|поищи|посмотри|проверь|загугли)'
+                r'(?:\s+.{0,160})?\s+(?:в интернете|в сети|онлайн|в гугле)\b',question.strip(),re.I):
+            self.intent = 'Разговор'
+            emit('У меня нет доступа к интернету. Могу проверить приложенный документ или текст.')
+            return ''
+        if not paths and re.fullmatch(r'(?:какая у тебя модель|какая модель (?:активна|загружена)|назови свою модель)[?.!]*',
+                                      question.strip(),re.I):
+            from .config import public_name
+            running = self.process and self.process.poll() is None
+            emit(public_name(self.model) if running else 'Сейчас модель не загружена.')
+            return ''
         intent = screen_intent(question)
         if intent == 'stop':
             if self.screen:
@@ -296,7 +309,8 @@ class Engine:
             if self.tool_root and self.approve and len(question)<=1200:
                 from .writing import explicit,creative
                 operation = explicit(question,self.last_files.get(key,''))
-                if operation and not creative(operation[2]):
+                from .tools import direct_read
+                if direct_read(question) or operation and not creative(operation[2]):
                     from .tools import perform
                     self.intent = 'Локальные файлы'
                     return perform(self,None,question,chat,emit,progress,cancelled)
@@ -348,6 +362,8 @@ class Engine:
             files = revision(paths)
         except OSError:
             files = None
+        if paths:
+            progress('', 'Чтение документов')
         groups = documents(paths,question,self.folder/'documents.sqlite3',cancelled,progress)
         if files is None or files!=revision(paths):
             raise ValueError('Вложения изменились при чтении. Повтори запрос.')

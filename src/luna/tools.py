@@ -224,10 +224,14 @@ def needs_planner(question):
                         r'напиши (?:\w+ )?(?:сказку|историю|рассказ|стих|эссе)\b)',q)
 
 
+def direct_read(question):
+    return re.fullmatch(r'(?:прочитай|покажи) (?:файл )?([\w-]+(?: [\w-]+)*\.(?:txt|md|csv|log|json|pdf|docx|xlsx))[.!]?',question,re.I)
+
+
 def perform(engine, client, question, chat, emit, progress, cancelled):
     progress('', 'Анализ запроса')
     key = (engine.folder,chat,engine.tool_root)
-    read = re.fullmatch(r'(?:прочитай|покажи) (?:файл )?([\w-]+(?: [\w-]+)*\.(?:txt|md|csv|log|json|pdf|docx|xlsx))',question,re.I)
+    read = direct_read(question)
     from .writing import explicit, prepare
     from .file_tools import inspect
     last = engine.last_files.get(key,'')
@@ -250,7 +254,11 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         if not value:
             raise ValueError('Укажи непустой текст.')
         try:
-            run_file(engine,tool,path,value,cancelled,progress,revision=revision,line=tool=='append_file')
+            owned = engine.created_files.get(key)
+            review = tool=='write_file' and not (prior and prior.path==path and owned
+                    and owned.path==path and owned.revision[:4]==prior.revision[:4])
+            run_file(engine,tool,path,value,cancelled,progress,revision=revision,
+                     line=tool=='append_file',review=review)
         except FileExistsError:
             raise ValueError('Такое имя уже занято. Файл не изменён.')
         except InterruptedError:
@@ -259,6 +267,12 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             raise ValueError('Не удалось подтвердить запись. Проверь файл, права и место на диске.') from exc
         engine.last_files[key] = path
         engine.receipts[key] = engine.receipt
+        if tool=='create_file':
+            engine.created_files[key] = engine.receipt
+        elif tool=='append_file' and (owned and owned.path==path and revision==owned.revision):
+            engine.created_files[key] = engine.receipt
+        else:
+            engine.created_files.pop(key,None)
         engine.selections.pop(key,None)
         label = {'create_file':'Файл создан','append_file':'Текст добавлен',
                  'write_file':'Содержимое заменено'}[tool]
@@ -359,7 +373,7 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             not re.match(r'^(?:пожалуйста[, ]+)?(?:'+verbs[tool]+r')\b',lower)
             or path not in question and path!=last
             or bool(value and value not in question and not (tool=='move_file' and str(Path(value).parent) in question and Path(value).name==Path(path).name))
-            or tool=='write_file' and 'конец' in lower)
+            or tool=='write_file')
         if tool=='read_file' and path not in question and path!=last:
             raise ValueError('Укажи имя документа или прикрепи его к сообщению.')
         observed = []
@@ -411,6 +425,12 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         raise InterruptedError
     if not result.strip():
         emit('Файл пуст.')
+        return summary
+    if read:
+        if len(result)>3000 or '[Показано начало документа]' in result:
+            emit('Показано только начало документа.\n    '+result[:3000].replace('\n','\n    '))
+            return summary+' · неполное чтение'
+        emit('    '+result.replace('\n','\n    '))
         return summary
     if len(result)<=3000 and re.match(r'^(прочитай|открой|покажи)',lower) and not re.search('объясни|сделай|перескажи|проанализируй',lower):
         emit('    '+result.replace('\n','\n    '))

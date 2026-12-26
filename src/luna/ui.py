@@ -651,6 +651,7 @@ class Window(QWidget):
             self.engine.threads = threads.value()
             if changed:
                 self.engine.last_files.clear()
+                self.engine.created_files.clear()
                 self.engine.receipts.clear()
                 self.engine.selections.clear()
             self.draw()

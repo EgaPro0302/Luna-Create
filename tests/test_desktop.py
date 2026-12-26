@@ -29,6 +29,22 @@ class Desktop(unittest.TestCase):
         self.engine.tool_root = str(self.files)
         self.engine.approve = Mock(return_value=False)
 
+    def test_local_answers_without_model(self):
+        self.engine.access.grant(self.files)
+        path = self.files/'Заметка.txt'
+        path.write_text('начало')
+        out = []
+        with patch.object(self.engine,'start',side_effect=AssertionError):
+            for q in ('Прочитай Заметка.txt.', 'Найди в интернете прогноз', 'Какая у тебя модель?'):
+                self.engine.answer([],q,[],(1,False),out.append,Mock(),lambda:False)
+            self.assertEqual(out[0].strip(),'начало')
+            self.assertIn('нет доступа',out[1])
+            self.assertIn('не загружена',out[2])
+            with self.assertRaises(ValueError):
+                self.engine.answer([],'Замени содержимое Заметка.txt на «новое»',[],(1,False),
+                                   out.append,Mock(),lambda:False)
+        self.assertEqual(path.read_text(),'начало')
+
     def test_go_plan(self):
         q = 'Создай папку для проекта, создай в ней структуру Go API и добавь README'
         result = []
