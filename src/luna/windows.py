@@ -186,16 +186,26 @@ class DesktopController:
                     if back:
                         self.previous = None
                     elif not before or before['id']!=target['id']:
-                        self.previous = before
+                        self.remember_window(before)
                     return
                 self.stop.wait(.1)
             raise ValueError('KWin не подтвердил переключение. Выбери окно вручную.')
 
+    def remember_window(self,window):
+        self.previous = None if not window else (
+            getattr(self.engine,'screen_scope',None),self.engine.access.generation,
+            window['id'],window['pid'],window['app'])
+
     def back(self,cancelled):
         previous = self.previous
-        if not previous:
-            raise ValueError('Нет предыдущего окна для возврата.')
-        target = self.windows.match(self.windows.list(),previous['id'])
+        scope = getattr(self.engine,'screen_scope',None)
+        if not previous or previous[:2]!=(scope,self.engine.access.generation):
+            raise ValueError('Нет предыдущего окна для возврата в этом диалоге.')
+        target = next((w for w in self.windows.list()
+                       if (w['id'],w['pid'],w['app'])==previous[2:]),None)
+        if not target:
+            self.previous = None
+            raise ValueError('Нет подтверждения предыдущего окна. Выбери окно заново.')
         self.activate(target,cancelled,True)
         return 'Возврат · '+target['app']
 
@@ -245,7 +255,7 @@ class DesktopController:
                     check()
                     current = self.windows.active(self.windows.list())
                     if current and current['id']==target['id']:
-                        self.previous = before
+                        self.remember_window(before)
                         return current
                     self.stop.wait(.1)
                 raise ValueError('KWin не подтвердил смену окна.')

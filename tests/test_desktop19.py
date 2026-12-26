@@ -15,6 +15,20 @@ def window(app, stack, active=False):
 
 
 class DesktopCommands(TestCase):
+    def test_return_scope(self):
+        self.e.access.settings().setValue('control',True)
+        def focus(data):
+            for w in self.windows.list.return_value:
+                w['active'] = w['id']==(data['focus'] if isinstance(data,dict) else data)
+        self.windows._query.side_effect = focus
+        ask(self.e,'альтабнись')
+        with self.assertRaisesRegex(ValueError,'предыдущего'):
+            ask(self.e,'перейди обратно',chat=2)
+        self.luna['pid'] += 10
+        with self.assertRaisesRegex(ValueError,'предыдущего'):
+            ask(self.e,'перейди обратно')
+        self.assertEqual(self.windows._query.call_count,1)
+
     def test_title_changed_while_reading(self):
         self.luna['active'] = False
         self.firefox['active'] = True
