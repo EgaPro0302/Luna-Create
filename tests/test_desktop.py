@@ -30,6 +30,7 @@ class Desktop(unittest.TestCase):
         self.engine.approve = Mock(return_value=False)
 
     def test_local_answers_without_model(self):
+        self.engine.access.settings().setValue("internet","off")
         self.engine.access.grant(self.files)
         path = self.files/'Заметка.txt'
         path.write_text('начало')

@@ -1084,6 +1084,7 @@ class Window(QWidget):
             self.settings.setValue('output',int(dialog.output.currentText()))
             self.settings.setValue('context',int(dialog.context.currentText()))
             self.settings.setValue('previous',dialog.previous.isChecked())
+            self.engine.access.settings().setValue('internet',dialog.internet.currentData())
             self.settings.setValue('route/'+self.folder.name,dialog.route.currentData())
             self.settings.setValue('memory',dialog.memory.isChecked())
             self.settings.setValue('notes',dialog.notes.isChecked())

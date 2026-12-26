@@ -291,12 +291,12 @@ class Engine:
             from .memory import related
             emit(related(self.folder,lookup[1],cancelled))
             return 'Память'
-        if not paths and re.match(
-                r'^(?:луна,? )?(?:пожалуйста,? )?(?:найди|поищи|посмотри|проверь|загугли)'
-                r'(?:\s+.{0,160})?\s+(?:в интернете|в сети|онлайн|в гугле)\b',question.strip(),re.I):
-            self.intent = 'Разговор'
-            emit('У меня нет доступа к интернету. Могу проверить приложенный документ или текст.')
-            return ''
+        if not paths and mode=='Авто':
+            from .web import answer as public_answer
+            result = public_answer(self,(self.folder,chat,self.tool_root),question,progress,cancelled)
+            if result is not None:
+                emit(result)
+                return 'Интернет'
         if not paths and re.fullmatch(r'(?:какая у тебя модель|какая модель (?:активна|загружена)|назови свою модель)[?.!]*',
                                       question.strip(),re.I):
             from .config import model_label
