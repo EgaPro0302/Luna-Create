@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButto
     QMessageBox,QPlainTextEdit)
 from .backups import backup
 from . import qwen35 as q
-from .config import public_name,ROOT,RUNTIME,MODEL,LARGER_MODEL,LARGER_FILE,LARGER_SHA,FLASH,available_models
+from .config import profiles,public_name,ROOT,RUNTIME,MODEL,LARGER_MODEL,LARGER_FILE,LARGER_SHA,FLASH
 
 
 class Diagnostic(QThread):
@@ -88,9 +88,13 @@ class Control(QDialog):
                 status = f'PID {e.process.pid}  ·  RSS {int(line.split()[1])/1048576:.2f} ГиБ'
             except (OSError,StopIteration):
                 status = 'завершение'
-        need = 5 if model==q.PROFILE else 6 if larger else 3
+        spec = profiles()[model]
+        need = spec.ram
+        state = ('нет весов или неверный размер' if not spec.installed else
+                 'сервер готов' if running and e.identity and e.identity[0]==model else
+                 'недостаточно RAM' if ram and ram<need else 'проверка при запуске')
         self.details.setPlainText(f'{FLASH}   /   CPU · потоков {e.running_threads if running else e.threads} · Q4_K_M\n\n'
-            f'{model}   ·   {size:.2f} ГБ\n{self.path.resolve()}\n'
+            f'{spec.title} · {state}\n{model}   ·   {size:.2f} ГБ\n{self.path.resolve()}\n'
             f'Для окна 8192 ориентир {need} ГиБ RAM, доступно {ram:.1f} ГиБ.\n'
             f'На диске свободно {shutil.disk_usage(ROOT).free/2**30:.1f} ГиБ.\n\n'
             f'Активная конфигурация · {e.model}\n{status}\n'
@@ -102,7 +106,7 @@ class Control(QDialog):
                 f'Ожидаемый SHA-256 {q.MODEL.sha}\n{q.BASE+q.MODEL.name}\n'
                 f'Backend · {RUNTIME/"llama-server"}')
         self.buttons[-1].setEnabled(not q.MODEL.path.exists())
-        self.buttons[0].setEnabled(model in available_models() and not self.host.job)
+        self.buttons[0].setEnabled(spec.installed and not self.host.job)
         self.buttons[1].setEnabled(bool(running and not self.host.job))
         self.buttons[3].setEnabled(bool(size))
         self.buttons[4].setEnabled(not LARGER_FILE.exists())
