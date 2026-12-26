@@ -288,7 +288,7 @@ class Window(QWidget):
         indicator.setWordWrap(True)
         view.addWidget(indicator)
         def refresh():
-            indicator.setText('● '+manager.state+' · '+manager.source_name+'  '+manager.error)
+            indicator.setText('● '+manager.status_text)
         timer = QTimer(dialog,interval=150)
         timer.timeout.connect(refresh)
         timer.start()

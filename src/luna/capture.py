@@ -31,6 +31,20 @@ def decoded(data):
 
 
 class ScreenCaptureManager:
+    @property
+    def status_text(self):
+        with self.condition:
+            state = self.state
+            frame = self.frames[-1][1] if self.frames else None
+            if state=='Активно':
+                if not isinstance(frame,Frame) or frame.session is not self.stop_event or frame.session.is_set():
+                    state = 'Нет подтверждённого кадра'
+                else:
+                    age = monotonic()-frame.sampled
+                    state = ('Активно' if 0<=age<=3 else 'Актуальность не подтверждена')
+                    state += f' · кадр №{frame.seq} · {age:.1f} с назад'
+            return ' · '.join(filter(None,(state,self.source_name,self.error)))
+
     def __init__(self, access):
         self.access = access
         self.condition = Condition()

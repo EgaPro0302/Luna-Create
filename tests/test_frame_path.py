@@ -7,6 +7,17 @@ from luna.screen_detail import png,crop
 from luna.vision import changes,encode,VisionEngine
 
 class Frames(unittest.TestCase):
+    def test_age(self):
+        self.m.state = 'Активно'
+        self.assertIn('Нет подтверждённого',self.m.status_text)
+        self.send(self.a)
+        self.assertIn('кадр №1',self.m.status_text)
+        frame = self.m.frames[-1][1]
+        with patch('luna.capture.monotonic',return_value=frame.sampled+31):
+            self.assertIn('Актуальность не подтверждена',self.m.status_text)
+        self.m.stop()
+        self.assertNotIn('кадр',self.m.status_text)
+
     def setUp(self):
         temp=tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
