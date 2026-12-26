@@ -14,6 +14,18 @@ from luna.provenance import history_for
 
 
 class Prompt(unittest.TestCase):
+    def test_budget_complete_suffix(self):
+        from luna.context import build
+        history = [(role,str(i)+' слово '*50,'') for i in range(25) for role in ('user','assistant')]
+        with httpx.Client(transport=httpx.MockTransport(self.transport),base_url='http://localhost') as client:
+            for n in (0,1,6,12,19,20):
+                def pack(rows,limit=8192):
+                    return build(client,limit,rows,'Вопрос',[],[],lambda:False)
+                expected,tokens,_ = pack(history[-2*n:] if n else [])
+                result,used,_ = pack(history,tokens+528)
+                self.assertEqual(expected,result)
+                self.assertEqual(used,tokens)
+
     @classmethod
     def setUpClass(cls):
         cls.app=QGuiApplication.instance() or QGuiApplication([])

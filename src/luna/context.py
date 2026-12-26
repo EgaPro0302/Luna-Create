@@ -113,16 +113,28 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
             break
         turns.append([dict(role='user',content=history[i-1][1]),dict(role=role,content=text)])
     ceiling = budget-(min(1200,budget-base)//2 if groups else 0)
-    # A single exact template/tokenization pass when all turns fit.
-    if sum(len(m['content']) for pair in turns for m in pair)<=limit*6:
-        recent.extend(m for pair in reversed(turns) for m in pair)
-    if turns and (not recent or render()[1]>ceiling):
-        recent.clear()
+    if turns:
+        # Measure complete suffixes, never split a turn. Probe near the budget
+        # first, then bisect. Only exact server token counts determine inclusion.
+        sizes = [0]
         for pair in turns:
-            recent[:0] = pair
-            if render()[1]>ceiling:
-                del recent[:2]
-                break
+            sizes.append(sizes[-1]+sum(len(m['content']) for m in pair))
+        low,high = 0,len(turns)+1
+        probe = len(turns) if sizes[-1]<=limit*6 else 1
+        while high-low>1:
+            recent[:] = [m for pair in reversed(turns[:probe]) for m in pair]
+            used = render()[1]
+            if used<=ceiling:
+                low = probe
+            else:
+                high = probe
+            if probe==1 and low==1 and high==len(turns)+1:
+                from bisect import bisect_right
+                estimate = sizes[1]*(ceiling-base)//max(1,used-base)
+                probe = max(2,bisect_right(sizes,estimate)-1)
+            else:
+                probe = (high+low)//2
+        recent[:] = [m for pair in reversed(turns[:low]) for m in pair]
     for j in range(1,max((len(rows) for _,rows,_ in groups),default=0)):
         for i,(_,rows,_) in enumerate(groups):
             if j<len(rows):
