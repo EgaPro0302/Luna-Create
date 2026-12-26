@@ -282,14 +282,16 @@ class Engine:
         key = (self.folder,chat,self.tool_root)
         from .scaffold import target, build as build_project
         manifest = target(question) if mode=='Авто' and not paths else None
+        from .desktop import route as desktop_route
+        from .screen_detail import follow_region,visual_request
+        action = desktop_route(question)
+        follow_screen = not paths and mode=='Авто' and follow_region(question,history)
         if self.access and self.access.preset=='deny':
-            from .desktop import route as desktop_route
-            action = desktop_route(question)
             if action and action[0]=='revoke':
                 self.desktop.controller.revoke()
                 emit('Управление остановлено.')
                 return 'Рабочий стол'
-            if paths or action or intent or manifest or mode=='Экран' or re.search(
+            if paths or action or intent or follow_screen or manifest or mode=='Экран' or re.search(
                     r'^(?:луна,? )?(?:открой|удали|прочитай|запиши|сохрани|замени|переименуй|перемести|создай файл|добавь в файл)\b',
                     question.strip(),re.I):
                 raise ValueError('Инструменты запрещены в настройках доступа.')
@@ -301,10 +303,8 @@ class Engine:
                 self.intent = 'Проект'
                 emit(build_project(self,chat,manifest,progress,cancelled))
                 return 'Локальные файлы'
-            from .screen_detail import follow_region,visual_request
-            from .desktop import route as desktop_route
-            overview = self.desktop and intent and desktop_route(question)==('screen_overview','')
-            if not overview and ((intent and visual_request(question)) or follow_region(question,history)):
+            overview = self.desktop and action==('screen_overview','')
+            if not overview and ((intent and visual_request(question)) or follow_screen):
                 return screen_answer(self,question,emit,progress,cancelled)
             from .cards import opening
             opened = opening(self,key,question,cancelled)
@@ -325,8 +325,6 @@ class Engine:
                 emit(answer)
                 return 'Локальные файлы'
         if self.desktop:
-            from .desktop import route as desktop_route
-            action = desktop_route(question)
             if action and (action[0]=='revoke' or mode=='Авто' or mode=='Экран' and action[0] in ('overview','screen_overview','inspect')):
                 self.intent = 'Рабочий стол'
                 try:

@@ -1,0 +1,52 @@
+import tempfile
+from pathlib import Path
+from unittest import TestCase
+from unittest.mock import patch, Mock
+
+from luna.engine import Engine
+from luna.desktop import DesktopAgent,route
+from luna.vision import screen_intent
+from luna.access import Access
+
+
+class Scenarios(TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)/'Desktop'
+        self.root.mkdir()
+        self.e = e = Engine(self.root.parent)
+        self.addCleanup(e.close)
+        e.access = Access(e.folder)
+        e.access.grant(self.root)
+        e.tool_root = str(self.root)
+        e.approve = Mock(return_value=False)
+        e.desktop = DesktopAgent(e)
+        e.desktop.inventory.root = self.root
+        e.start = Mock(side_effect=AssertionError('unexpected LLM'))
+
+    def ask(self,text):
+        out = []
+        self.e.answer([],text,[],(1,False),out.append,Mock(),lambda:False)
+        return ''.join(out)
+
+    def test_routes(self):
+        for q in ('Переключись на Alt + Tab','Переключись на следующее окно'):
+            self.assertEqual(route(q),('remote','alt-tab'))
+        self.assertIsNone(route('Что произойдёт, если нажать Alt+Tab?'))
+        self.assertEqual(route('Посмотри, что у меня открыто'),('windows',''))
+        self.assertEqual(screen_intent('Какую вкладку я открыл?'),'single')
+        self.assertEqual(screen_intent('Что изменилось после последнего действия?'),'compare')
+
+    def test_current_files(self):
+        for n in (10,2,1):
+            (self.root/f'a{n}.txt').touch()
+        self.assertEqual(self.ask('Все файлы'),'a1.txt\na2.txt\na10.txt')
+        with patch('luna.cards.open_document',return_value='OK') as start:
+            self.assertEqual(self.ask('Открой третий файл'),'OK')
+            self.assertEqual(start.call_args.args[1].path,'a10.txt')
+            (self.root/'a0.txt').touch()
+            self.assertEqual(self.ask('Сколько их?'),'4')
+            with self.assertRaises(ValueError):
+                self.ask('Открой третий файл')
+            start.assert_called_once()

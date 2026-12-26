@@ -93,10 +93,28 @@ def order_question(q):
     return bool(reference or re.fullmatch(short,q) or numeric or 'предпоследн' in q) and position(q) is not None
 
 
+@dataclass(frozen=True)
+class Listing:
+    query: str
+    items: tuple
+
+
+def fresh(engine,entries,cancelled,*,aggregate=False):
+    if not isinstance(entries,Listing):
+        return entries
+    inv = engine.desktop.inventory
+    if not engine.access.allows(inv.root,'list_directory'):
+        raise ValueError('Нет разрешения на список файлов.')
+    inv.list(entries.query,cancelled)
+    if inv.once is not None or (not aggregate and entries.items!=inv.selection):
+        raise ValueError('Список изменился. Запроси список заново.')
+    return inv.selection
+
+
 def snapshot(inventory):
     if inventory.selection and inventory.once is not None:
         return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once)
-    return inventory.selection
+    return Listing(inventory.query,inventory.selection)
 
 
 def previous_desktop_list(history):
@@ -147,6 +165,10 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             result+=f'\nПоказаны первые 100 из {total}. Можно запросить следующий диапазон.'
         return result
 
+    if isinstance(entries,Listing):
+        entries = fresh(engine,entries,cancelled,aggregate=count or all_names)
+        if count:
+            return str(len(entries))
     if isinstance(entries,NamesOnly):
         if reading or engine.access.generation!=entries.generation or engine.access.preset!='custom':
             raise ValueError('Для этого действия нужен доступ к файлам. Запроси список заново.')

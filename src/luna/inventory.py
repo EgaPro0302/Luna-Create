@@ -9,7 +9,7 @@ import re
 import stat
 
 from PySide6.QtCore import QStandardPaths
-from .file_tools import Receipt, stamp, components, directory, directory_root, validate_root
+from .file_tools import natural_key, Receipt, stamp, components, directory, directory_root, validate_root
 
 
 @lru_cache(maxsize=512)
@@ -29,6 +29,7 @@ class DesktopInventory:
         self.root = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
 
     def list(self, question, cancelled, overview=False):
+        self.query = question
         e = self.engine
         self.selection = ()
         self.pick = None
@@ -38,7 +39,7 @@ class DesktopInventory:
         sub = re.search(r'(?i)\b(?:в папке|из папки|содержимое папки|покажи папку)\s+(.+)', question)
         names = components(sub[1].strip(' «»"?!')) if sub and not overview else []
         q = question.casefold()
-        folder = re.search(r'\b(?:есть ли (?:у меня )?папка|найди папку)\s+(.+)',q)
+        folder = re.search(r'\b(?:есть ли (?:у меня )?папка|найди папку|найди проект)\s+(.+)',q)
         ext = None if overview else re.search(r'\b([a-z][a-z0-9]{0,9})[- ]файл',q)
         term = re.search(r'\b(?:по названию|с именем|найди файл(?: по названию| с именем)?)\s+(.+)',q)
         if term and re.fullmatch(r'(?:№|номер)\s*\d+',term[1].strip(' !?.')):
@@ -138,7 +139,7 @@ class DesktopInventory:
                 walk(fd,'',0)
         e.access.record('Список рабочего стола',str(root),'Выполнено')
         from .selection import position
-        rows.sort(key=lambda row:(row[0].casefold(),row[0]))
+        rows.sort(key=lambda row:natural_key(row[0]))
         if overview and not re.search(r'какие файлы|какие папки|список|перечисли|подробн|все файлы',q):
             if skipped:
                 return 'Не удалось проверить весь рабочий стол.'

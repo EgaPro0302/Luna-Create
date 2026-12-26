@@ -162,6 +162,7 @@ def screen_answer(engine, question, emit, progress, cancelled):
         raise ValueError('Требуется разрешение на снимок.')
     engine.intent = 'Снимок экрана'
     engine.screen_ocr = False
+    engine.screen_method = 'Проверка кадра'
     status = 'Не завершено'
     try:
         answer = inspect_screen(engine,question,progress,cancelled)
@@ -171,8 +172,8 @@ def screen_answer(engine, question, emit, progress, cancelled):
         status = 'Выполнено'
     finally:
         if engine.access:
-            engine.access.record('Анализ экрана','OCR' if engine.screen_ocr else public_name(selected(engine)),status)
-    return 'Снимок экрана · '+('OCR' if engine.screen_ocr else public_name(selected(engine)))
+            engine.access.record('Анализ экрана','OCR' if engine.screen_ocr else engine.screen_method,status)
+    return 'Снимок экрана · '+('OCR' if engine.screen_ocr else engine.screen_method)
 
 
 def inspect_screen(engine, question, progress, cancelled):
@@ -275,6 +276,7 @@ class VisionEngine:
         if len(image)==1 and cache and cache.analysis and vision and vision.process and vision.process.poll() is None:
             saved = cache.analysis
             if saved and saved[:3]==(session,vision.process.pid,key):
+                engine.screen_method = 'Кэш · '+public_name(selected(engine))
                 return saved[3]
         progress('', 'Анализ изображения')
         if vision is None:
@@ -291,6 +293,7 @@ class VisionEngine:
                 def stream(piece):
                     check()
                     preview(piece)
+                engine.screen_method = public_name(selected(engine))
                 answer = describe(client,image,question,stream if preview else None,model=selected(engine))
                 check()
                 if len(image)==1 and cache and 'достигнут предел ответа' not in answer:

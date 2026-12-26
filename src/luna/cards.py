@@ -53,6 +53,13 @@ def opening(engine,key,question,cancelled):
         item = engine.receipts.get(key)
         if not item or item.path!=engine.last_files.get(key):
             raise ValueError('Уточни, какой документ открыть.')
+    elif re.fullmatch(r'(?:первый|второй|третий|четв[её]ртый|пятый|шестой|седьмой|восьмой|девятый|десятый|последний|\d{1,5}(?:-й)?) файл|(?:номер |№\s*)?\d{1,5}',name,re.I):
+        from .selection import fresh,position
+        entries = fresh(engine,engine.selections.get(key),cancelled)
+        pick = position(name)
+        if not isinstance(entries,tuple) or not pick or len(entries[pick])!=1:
+            raise ValueError('Уточни список файлов и номер.')
+        item, = entries[pick]
     elif Path(name).suffix.casefold() in FORMATS:
         from .file_tools import inspect
         if not engine.tool_root or not engine.access or not engine.access.allows(engine.tool_root,'read_file'):

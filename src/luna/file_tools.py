@@ -1,5 +1,7 @@
 """One explicit directory capability per request. Linux dir_fd operations only."""
 import codecs
+import re
+from functools import lru_cache
 from dataclasses import dataclass
 import ctypes
 import fnmatch
@@ -23,6 +25,13 @@ ACTIONS = {
 }
 TEXT = {'.txt', '.md', '.json', '.log', '.csv'}
 DIR = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+@lru_cache(maxsize=4096)
+def natural_key(name):
+    parts = re.split(r'([0-9]+)',name.casefold())
+    parts[1::2] = map(int,parts[1::2])
+    return parts,name
 
 
 def components(path):
@@ -161,7 +170,7 @@ def browse(fd, pattern, cancelled, needle=''):
                             continue
                     rows.append(prefix+name)
     walk(fd,'',0)
-    rows.sort(key=lambda name:(name.casefold(),name))
+    rows.sort(key=natural_key)
     limited = len(rows)>100 or budget<=0
     rows = rows[:100]
     if skipped:
