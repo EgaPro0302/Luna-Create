@@ -86,6 +86,7 @@ def stream(fd, node, fps, width, closed):
     # Desktop streams can have irregular timestamps and a nominal rate of 0/1.
     # Throttle before scaling and encoding using the local monotonic clock.
     next_frame = 0.0
+    samples = {}
     interval = 1/fps
     previous = None
     quiet = 0
@@ -99,6 +100,9 @@ def stream(fd, node, fps, width, closed):
         if now < next_frame:
             return Gst.PadProbeReturn.DROP
         next_frame = now+interval
+        if len(samples)>32:
+            samples.clear()
+        samples[info.get_buffer().pts] = now
         return Gst.PadProbeReturn.OK
 
     pad = pipeline.get_by_name('scale').get_static_pad('sink')
@@ -127,15 +131,18 @@ def stream(fd, node, fps, width, closed):
                 continue
             deadline = time.monotonic()+5
             buf = sample.get_buffer()
+            sampled = samples.pop(buf.pts,None)
+            if sampled is None:
+                continue
             size = buf.get_size()
             data = buf.extract_dup(0, size)
             if previous==data:
                 quiet += 1
-                send(same=True)
+                send(same=True,sampled=sampled)
             else:
                 quiet = 0
                 previous = data
-                send(size=size)
+                send(size=size,sampled=sampled)
                 sys.stdout.buffer.write(data)
                 sys.stdout.buffer.flush()
             if time.monotonic()<requested_until:

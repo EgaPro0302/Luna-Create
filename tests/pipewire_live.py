@@ -42,6 +42,7 @@ except (InterruptedError, TimeoutError, RuntimeError):
 
     with TemporaryDirectory() as tmp, patch('luna.capture.subprocess.Popen', side_effect=launch_source) as calls:
         manager = ScreenCaptureManager(Access(tmp))
+        manager.access.settings().setValue("width",1024)
         try:
             last = None
             for i in range(5):

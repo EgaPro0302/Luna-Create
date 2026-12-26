@@ -7,10 +7,25 @@ from threading import Condition, Event, Thread
 from time import monotonic
 
 
+class Frame(bytes):
+    """One decoded sample. The image buffer remains compatible with Qt."""
+    def __new__(cls,data,seq,sampled,source,resolution,session):
+        frame = super().__new__(cls,data)
+        frame.seq,frame.sampled,frame.source = seq,sampled,source
+        frame.resolution,frame.session = resolution,session
+        frame.stage = 'Декодирован'
+        return frame
+
+    @property
+    def fresh(self):
+        return not self.session.is_set() and 0<=monotonic()-self.sampled<=3
+
+
 class ScreenCaptureManager:
     def __init__(self, access):
         self.access = access
         self.condition = Condition()
+        self.sequence = 0
         self.frames = deque(maxlen=5)
         self.previous = None
         self.worker = None
@@ -135,6 +150,7 @@ class ScreenCaptureManager:
                     self.geometry = None
                     self.frames.clear()
                     self.previous = None
+                    stop.set()
                     self.state = 'Ошибка'
                     self.error = str(exc) if isinstance(exc, RuntimeError) else 'Сбой захвата экрана.'
                     self.condition.notify_all()
@@ -168,12 +184,32 @@ class ScreenCaptureManager:
                         else:
                             prefs.remove('restore')
                         prefs.sync()
+                elif 'sampled' in event:
+                    from PySide6.QtGui import QImage
+                    sampled = event['sampled']
+                    if not 0<=monotonic()-sampled<=3:
+                        continue
+                    if event.get('same'):
+                        if not self.frames:
+                            raise RuntimeError('Нет исходного кадра для повтора.')
+                        data = self.frames[-1][1]
+                        size = data.resolution
+                    else:
+                        self.state = 'Получен кадр'
+                        image = QImage.fromData(data,'PNG')
+                        if image.isNull():
+                            raise RuntimeError('Кадр повреждён.')
+                        size = image.width(),image.height()
+                    self.sequence += 1
+                    sample = Frame(data,self.sequence,sampled,self.source,size,stop)
+                    self.frames.append((sampled,sample))
+                    self.state = 'Активно'
                 elif event.get('same') and self.frames:
                     # A new sample with identical bytes, not a stale cache hit.
                     self.frames[-1] = (monotonic(), self.frames[-1][1])
                 elif data:
                     self.frames.append((monotonic(), data))
-                    self.state = 'Активно'
+                    self.state = 'Получен кадр'
                 self.condition.notify_all()
         raise RuntimeError('Поток экрана завершён.')
 
@@ -188,16 +224,23 @@ class ScreenCaptureManager:
             after = monotonic()
             self.signal(b"!")
             while True:
+                if self.error:
+                    raise ValueError(self.error)
                 if stop.is_set():
                     raise InterruptedError
                 if cancelled():
                     if not self.frames:
                         self.stop()
                     raise InterruptedError
-                if self.error:
-                    raise ValueError(self.error)
                 if self.frames and self.frames[-1][0] >= after:
                     latest = self.frames[-1]
+                    if isinstance(latest[1],bytes) and not isinstance(latest[1],Frame):
+                        raise ValueError('Нет метки времени источника.')
+                    if isinstance(latest[1],Frame):
+                        if not latest[1].fresh:
+                            after = monotonic()
+                            continue
+                        latest[1].stage = 'Актуален'
                     result.append(latest)
                     if len(result) == count:
                         self.previous = latest

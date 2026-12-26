@@ -111,8 +111,10 @@ def changes(first, last):
     return int(xs[0]),int(ys[0]),int(xs[-1]+1),int(ys[-1]+1),int(diff.sum())
 
 
-def capture(cancelled, manager, count):
+def capture(cancelled, manager, count, guard=None):
     frames = manager.collect(count, cancelled)
+    if guard:
+        guard(frames[-1])
     unique = [frames[0]]
     for frame in frames[1:]:
         box = changes(unique[-1],frame)
@@ -165,18 +167,32 @@ def screen_answer(engine, question, emit, progress, cancelled):
     engine.screen_method = 'Проверка кадра'
     status = 'Не завершено'
     try:
-        answer = inspect_screen(engine,question,progress,cancelled)
+        frames = []
+        def guarded():
+            return cancelled() or any(f.session.is_set() or f.session is not engine.screen.stop_event for f in frames)
+        def track(frame):
+            if hasattr(frame,'session'):
+                frames.append(frame)
+
+        answer = inspect_screen(engine,question,progress,guarded,track,frames)
+        if guarded():
+            raise InterruptedError
+        for frame in frames:
+            frame.stage = 'Анализ завершён'
         if engine.screen and engine.screen.source!=1:
             answer = 'Источник · '+engine.screen.source_name+'\n'+answer
         emit(answer)
         status = 'Выполнено'
     finally:
+        if status!='Выполнено':
+            for frame in frames:
+                frame.stage = 'Анализ прерван'
         if engine.access:
             engine.access.record('Анализ экрана','OCR' if engine.screen_ocr else engine.screen_method,status)
     return 'Снимок экрана · '+('OCR' if engine.screen_ocr else engine.screen_method)
 
 
-def inspect_screen(engine, question, progress, cancelled):
+def inspect_screen(engine, question, progress, cancelled, guard=None, frames=()):
     from .screen_detail import wants_text
     access = getattr(engine,'access',None)
     ocr_first = frame_mode(question)=='single' and wants_text(question)
@@ -196,6 +212,8 @@ def inspect_screen(engine, question, progress, cancelled):
     axes = region(question)
     if count==1 and (any(axes) or wants_text(question) or 'стол' in question.casefold()):
         frame, = manager.collect(1,cancelled)
+        if guard:
+            guard(frame)
         session = manager.stop_event
         def stopped():
             return cancelled() or session.is_set() or session is not manager.stop_event
@@ -238,18 +256,18 @@ def inspect_screen(engine, question, progress, cancelled):
             else:
                 question = 'Это выбранный фрагмент. '+question
     else:
-        image = capture(cancelled, manager, count)
+        image = capture(cancelled, manager, count,guard)
     if cancelled():
         raise InterruptedError
     if image==[]:
         return 'На полученных кадрах изображение совпадает до пикселя.'
     if length:
-        answer = VisionEngine(engine).respond(image,question,progress,cancelled,streaming=False)
+        answer = VisionEngine(engine).respond(image,question,progress,cancelled,streaming=False,frames=frames)
         numbers = re.findall(r'\b[0-9]+\b',answer)
         if len(numbers)==1 and len(numbers[0])==length and not re.search('не вид|отсутств|не могу|не чита',answer,re.I):
             return numbers[0]
         return 'Не удалось надёжно прочитать номер. Уточни область экрана.'
-    return VisionEngine(engine).respond(image,question,progress,cancelled)
+    return VisionEngine(engine).respond(image,question,progress,cancelled,frames=frames)
 
 
 class VisionEngine:
@@ -257,10 +275,12 @@ class VisionEngine:
         self.engine = engine
 
     def analyze(self,frame,question,progress,cancelled):
-        prepare(self.engine,cancelled)
-        return self.respond([encode(frame)],question,progress,cancelled)
+        def stopped():
+            return cancelled() or (hasattr(frame,'session') and frame.session.is_set())
+        prepare(self.engine,stopped)
+        return self.respond([encode(frame)],question,progress,stopped)
 
-    def respond(self,image,question,progress,cancelled,*,streaming=True):
+    def respond(self,image,question,progress,cancelled,*,streaming=True,frames=()):
         from .engine import Engine, serving
         engine = self.engine
         vision = engine.vision
@@ -293,6 +313,8 @@ class VisionEngine:
                 def stream(piece):
                     check()
                     preview(piece)
+                for frame in frames:
+                    frame.stage = 'Передача модели'
                 engine.screen_method = public_name(selected(engine))
                 answer = describe(client,image,question,stream if preview else None,model=selected(engine))
                 check()

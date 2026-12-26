@@ -50,3 +50,26 @@ class Scenarios(TestCase):
             with self.assertRaises(ValueError):
                 self.ask('Открой третий файл')
             start.assert_called_once()
+
+    def test_timestamped_decode(self):
+        import io,json,time
+        from luna.capture import ScreenCaptureManager
+        from luna.screen_detail import png
+        from PySide6.QtGui import QImage
+        m = ScreenCaptureManager(self.e.access)
+        def packet(data,age):
+            event = dict(size=len(data),sampled=time.monotonic()-age)
+            with self.assertRaises(RuntimeError):
+                m._read(io.BytesIO(json.dumps(event).encode()+b'\n'+data),m.stop_event,None)
+        packet(b'bad',0)
+        self.assertFalse(m.frames)
+        image = QImage(12,10,QImage.Format_RGB32)
+        image.fill(0)
+        packet(png(image),5)
+        self.assertFalse(m.frames)
+        packet(png(image),0)
+        f = m.frames[-1][1]
+        self.assertEqual(f.resolution,(12,10))
+        self.assertTrue(f.fresh)
+        m.stop()
+        self.assertFalse(f.fresh)
