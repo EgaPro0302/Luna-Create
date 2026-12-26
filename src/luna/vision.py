@@ -37,13 +37,28 @@ def prepare(engine,cancelled):
             verify(cancelled)
 
 
+_verified = None
+
+
 def verify(cancelled):
+    global _verified
+    from .file_tools import stamp
+
+    def identity():
+        return tuple((path,checksum,stamp(path.stat()) if path.is_file() and not path.is_symlink() else None)
+                     for path,checksum in WEIGHTS)
+
     available = next(int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()
                      if line.startswith('MemAvailable:'))
     if available<3*1024**2:
         raise ValueError('Для зрения освободите хотя бы 3 ГиБ оперативной памяти.')
+    if cancelled():
+        raise InterruptedError
+    revision = identity()
+    if revision == _verified:
+        return
     for path,checksum in WEIGHTS:
-        if not path.is_file():
+        if not path.is_file() or path.is_symlink():
             raise ValueError('Зрение не установлено. Запусти bash install-vision.sh. Снимок не сделан.')
         digest = hashlib.sha256()
         with path.open('rb') as file:
@@ -53,6 +68,9 @@ def verify(cancelled):
                 digest.update(block)
         if digest.hexdigest()!=checksum:
             raise ValueError('Неверная контрольная сумма модели зрения. Снимок не сделан.')
+    if revision!=identity():
+        raise ValueError('Файлы модели изменились при проверке.')
+    _verified = revision
 
 
 def screen_intent(question):

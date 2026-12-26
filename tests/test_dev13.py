@@ -121,3 +121,15 @@ class Scenarios(TestCase):
         specs = t.finish('ok')['models']
         self.assertEqual([s['role'] for s in specs],['текст','зрение'])
         self.assertEqual(specs[0]['base'],'Qwen3.5-4B')
+
+    def test_weight_revision(self):
+        from hashlib import sha256
+        from luna.vision import verify
+        weight = self.root/'weight'
+        weight.write_bytes(b'abc')
+        with patch('luna.vision.WEIGHTS',[(weight,sha256(b'abc').hexdigest())]):
+            verify(lambda:False)
+            verify(lambda:False)
+            weight.write_bytes(b'xyz')
+            with self.assertRaises(ValueError):
+                verify(lambda:False)

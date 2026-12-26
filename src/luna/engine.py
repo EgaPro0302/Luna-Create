@@ -111,6 +111,8 @@ class Engine:
             if self.model==q.VISION:
                 extra += ['--mmproj',str(q.PROJECTOR.path),'--image-max-tokens','768']
         elif self.model==NAME:
+            from .vision import verify
+            verify(cancelled)
             model = WEIGHTS[0][0]
             extra = ['--mmproj',str(WEIGHTS[1][0]),'--image-max-tokens','768']
         elif self.model==LARGER_MODEL:
