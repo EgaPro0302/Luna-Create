@@ -85,3 +85,15 @@ class Scenarios(TestCase):
         with self.assertRaises(ValueError):
             self.ask('Ты точно это сделал?')
         self.assertEqual((self.root/'demo/b.txt').read_text(),'Х')
+
+    def test_skills(self):
+        from luna.skills import discover
+        self.assertIn('focus',self.ask('Список навыков'))
+        with patch.object(self.e.desktop.windows,'list',return_value=[]):
+            self.assertTrue(self.ask('Навык обзор окон'))
+            self.ask('Отключи навык windows')
+            with self.assertRaises(ValueError):
+                self.ask('Навык обзор окон')
+        (self.root/'unsafe.json').write_text('{"api":1,"tool":"shell"}')
+        with self.assertRaises(ValueError):
+            discover(self.root)

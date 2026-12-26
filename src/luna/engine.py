@@ -315,6 +315,12 @@ class Engine:
                 raise ValueError('Инструменты запрещены в настройках доступа.')
             mode = 'Без файлов'
         if mode=='Авто' and not paths:
+            if self.access and not manifest:
+                from .skills import dispatch
+                result = dispatch(self,question,progress,cancelled)
+                if result is not None:
+                    emit(result)
+                    return 'Локальные навыки'
             if manifest:
                 if not self.tool_root:
                     raise ValueError('Выбери папку проекта в настройках доступа.')
