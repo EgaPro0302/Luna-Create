@@ -40,4 +40,6 @@ jobs:
           .venv/bin/python tests/layout_gui.py
           .venv/bin/python tests/intro_gui.py
           .venv/bin/python tests/permission_gui.py
+          .venv/bin/python tests/kit_gui.py
+          .venv/bin/python tests/kit_events.py
           .venv/bin/python tests/large_txt.py

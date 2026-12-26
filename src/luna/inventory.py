@@ -19,6 +19,11 @@ def metadata(name,is_dir,size,mtime_ns):
     return f' · {kind} · {stamp}'
 
 
+def recent_request(question):
+    return bool(re.fullmatch(r'(?:назови|покажи|перечисли) (?:\d+|два|три|четыре|пять|шесть|семь|восемь|девять|десять) последних (?:файла|файлов) на рабочем столе',
+                             question.strip(' !?.'),re.I))
+
+
 class DesktopInventory:
     def __init__(self, engine):
         self.engine = engine
@@ -152,7 +157,7 @@ class DesktopInventory:
             if skipped:
                 return 'Обход неполный. Точное количество неизвестно.'
             return str(len(rows))
-        if 'измен' in q and 'последн' in q:
+        if 'измен' in q and 'последн' in q or recent_request(question):
             rows.sort(key=lambda row:-row[2][3])
             requested = position(q)
             if requested and requested.start is not None and requested.start < 0:

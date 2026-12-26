@@ -32,11 +32,12 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
             assert w.width()==width and w.height()==height
             assert not w.add.icon().isNull()
             w.chip.show()
-            w.go.setText('Остановить')
+            w.kit.send_icon(True)
             w.state.setText('00:42  ·  Подготовка локальной модели')
             settle()
-            assert w.width()==width and w.go.width()>=w.go.sizeHint().width()
-            for widget in (w.add,w.chip,w.model_picker,w.vision_picker,w.go):
+            assert w.width()==width and w.go.size().toTuple()==(44,44) and not w.go.icon().isNull()
+            assert w.vision_picker.isHidden() and w.model_picker.isVisible()
+            for widget in (w.add,w.chip,w.model_picker,w.go):
                 assert widget.isVisible() and widget.parentWidget().rect().contains(widget.geometry())
             w.chip.hide()
             w.toggle.click()
@@ -45,7 +46,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
             w.toggle.click()
             settle()
             assert w.sidebar.isVisible()
-            w.go.setText('Отправить  ↑')
+            w.kit.send_icon(False)
             w.state.setText('Ожидание')
     finally:
         w.close()

@@ -66,7 +66,8 @@ with tempfile.TemporaryDirectory() as tmp:
         w.show()
         wait()
         assert w.view.toPlainText().count('tok/s')==1
-        assert 'Qwen' not in w.view.toPlainText()
+        assert w.view.toPlainText().count('Qwen2.5-1.5B-Instruct Q4_K_M')==1
+        assert 'Qwen3.5' not in w.view.toPlainText()
         print(app.platformName(),'metrics OK')
     finally:
         w.close()

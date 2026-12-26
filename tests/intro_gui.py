@@ -33,12 +33,13 @@ with tempfile.TemporaryDirectory() as tmp,patch('luna.engine.Engine.start') as s
     wait(lambda:w.job is None)
     a=w.intro
     a.timer.stop()
-    a.started=time.monotonic()-5
+    a.started=time.monotonic()-1.2
     a.ready=1
     a.tick()
-    assert a.glide
+    assert 1.2<=a.t<2.81
     for size in [(900,620),(1180,780),(1366,768),(1920,1080),(2560,1440),(3840,2160)]:
         w.resize(*size)
+        a.started=time.monotonic()-1.25
         a.tick()
         assert a.size()==w.size()
         # Explicit rendering also covers dimensions larger than the physical screen.
@@ -123,8 +124,7 @@ with tempfile.TemporaryDirectory() as tmp:
         w.show()
         w.intro.started=time.monotonic()-14
         w.intro.tick()
-        assert w.intro.t==4.5 and not w.intro.glide
-        QTest.keyClick(w.intro,Qt.Key_Escape)
+        assert w.intro is None  # Never block on model readiness
         assert w.job and not w.job.isInterruptionRequested()
         w.launch(w.effects)
         w.close()

@@ -1,0 +1,31 @@
+QWidget#lunaKit, QFrame#body, QFrame#top {background:#131417;color:#f2f2f5;font:15px Inter}
+QFrame#top {border-bottom:1px solid #27282e}
+QFrame#rail {background:#0d0e11;border-right:1px solid #26272d}
+QWidget#home,QWidget#quickBar {background:transparent}
+QFrame#monitor {background:#16181d;border:1px solid #292b31;border-radius:14px}
+QFrame#box {background:qlineargradient(x1:0,y1:0,x2:1,y2:.2,stop:0 #202127,stop:.74 #1e1f25);border:1px solid #3c3e48;border-radius:22px}
+QPlainTextEdit#entry {background:transparent;font:19px Inter;letter-spacing:-.32px;padding:0;border:0;color:#eeeef5}
+QWidget#lunaKit QPushButton#flat,QPushButton#monitorName,QPushButton#newChat,QPushButton#railItem,QPushButton#share,QPushButton#local,QPushButton#crumb,QPushButton#safe,QPushButton#quickKit,QPushButton#plus {border:1px solid transparent;border-radius:9px;background:transparent;color:#bcbec9;font:15px Inter;padding:0}
+QPushButton#monitorName {text-align:left;color:#f2f2f5}
+QPushButton#railItem,QPushButton#newChat {text-align:left;padding-left:12px;color:#c5c6cf}
+QPushButton#newChat {background:#1e1e26;border-color:#34343f;color:#eeeef6}
+QPushButton#share {background:#22242b;font-size:13px;color:#dfdfea}
+QPushButton#safe {font-size:13px;color:#8e909d}
+QPushButton#local {font-size:14px}
+QPushButton#plus {border-color:#41424d;border-radius:17px}
+QPushButton#sendKit,QPushButton#sendKit:disabled {background:#c4b5fc;border-radius:14px;padding:0;border:0;color:#171427}
+QPushButton#railItem:hover,QPushButton#share:hover,QPushButton#quickKit:hover,QPushButton#newChat:hover,QPushButton#crumb:hover {background:#292935}
+QPushButton#sendKit:pressed {background:#9685ce}
+QComboBox#modelKit {font:15px Inter;padding:0;border:0;background:transparent;color:#dadbe5}
+QComboBox#modelKit::drop-down {width:0;border:0}
+QListWidget#history {padding:0;border:0;background:transparent;font:15px Inter;outline:none}
+QListWidget#history::item {height:41px;padding:0 13px;margin:0 0 2px 0;border-radius:10px;color:#c5c6cf}
+QListWidget#history::item:selected {background:#262431;color:#ded6ff}
+QListWidget#history::item:hover {background:#22242b}
+QWidget#lunaKit QPushButton:focus {border:2px solid #9685ce}
+QFrame#fileThread {background:#131417}
+QListWidget#fileRows {padding:0;background:#191a20;border:1px solid #33353e;border-radius:16px;outline:none}
+QFrame#previewKit {background:#191a1f;border-left:1px solid #30313a}
+QFrame#paper {background:#202127;border:1px solid #353641;border-radius:14px}
+QPushButton#fileNote {background:transparent;padding:0;text-align:left;color:#9699a6;border:none;font:14px Inter}
+QPushButton#openKit {background:#c6b7ff;color:#211c34;border:0;border-radius:12px;font:700 15px Inter}

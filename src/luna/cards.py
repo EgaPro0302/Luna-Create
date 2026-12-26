@@ -14,7 +14,11 @@ def checked(engine, item, preview=False):
         raise ValueError('Документ недоступен. Проверь его имя и расположение.') from exc
 
 
-def _checked(engine,item,preview):
+def preview_text(engine,item):
+    return _checked(engine,item,True,expanded=True)
+
+
+def _checked(engine,item,preview,expanded=False):
     if (not engine.tool_root or Path(engine.tool_root)!=item.root or not engine.access
             or not engine.access.allows(item.root,'read_file')):
         raise ValueError('Нет доступа к документу.')
@@ -27,9 +31,16 @@ def _checked(engine,item,preview):
             raise ValueError('Предыдущая версия или исполняемый файл. Проверь документ заново.')
         if preview:
             with os.fdopen(os.open(parts[-1],os.O_NOFOLLOW|os.O_NONBLOCK|os.O_RDONLY,dir_fd=fd),'rb') as stream:
-                raw = stream.read(1025)
+                raw = stream.read(65537 if expanded else 1025)
                 if stamp(os.fstat(stream.fileno()))!=item.revision:
                     raise ValueError('Версия файла изменилась.')
+            if expanded:
+                if len(raw)>65536:
+                    raise ValueError('Предпросмотр ограничен 64 КиБ. Открой документ в редакторе.')
+                try:
+                    return raw.decode('utf-8-sig')
+                except UnicodeDecodeError as exc:
+                    raise ValueError('Для просмотра нужен текст UTF-8.') from exc
             text = raw[:1024].decode('utf-8','ignore')
             text = '\n'.join(text.splitlines())
             short = '\n'.join(text.splitlines()[:4])[:240]

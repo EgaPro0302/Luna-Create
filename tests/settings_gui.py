@@ -40,6 +40,9 @@ with TemporaryDirectory() as tmp, patch('luna.engine.Engine.start'):
         assert not hasattr(w,'sources')
         with patch.object(w.engine.screen,'start') as start:
             w.observe_on_start()
+            start.assert_not_called()
+            a.settings().setValue('observeOnStart',True)
+            w.observe_on_start()
             start.assert_called_once()
             choose('all')
             assert a.allows(root,'write_file') and a.settings().value('control',False,type=bool)

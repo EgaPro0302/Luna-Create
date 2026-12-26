@@ -225,6 +225,7 @@ class Engine:
         self.excerpts = ""
         self.evidence = None
         self.receipt = None
+        self.recent = ()
         import uuid
         self.request_id = request_id or uuid.uuid4().hex
         if request_id is not None and self.folder is not None:
@@ -386,6 +387,9 @@ class Engine:
                     self.selections[key] = snapshot(inventory)
                     if inventory.selection and (pick:=inventory.pick):
                         selected_items = inventory.selection[pick]
+                        from .inventory import recent_request
+                        if recent_request(question) and len(selected_items)<=5:
+                            self.recent = selected_items
                         if len(selected_items)==1:
                             self.receipts[key] = selected_items[0]
                             self.last_files[key] = selected_items[0].path

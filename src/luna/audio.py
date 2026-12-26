@@ -71,15 +71,28 @@ class Voice(QProcess):
         self.closeWriteChannel()
 
 
+def read_cues():
+    cues = {}
+    for path in (ASSETS/'kit/events').glob('*.wav'):
+        try:
+            with wave.open(str(path)) as wav:
+                if wav.getparams()[:3]==(2,2,RATE) and wav.getnframes()<=RATE*5:
+                    cues[path.stem] = wav.readframes(wav.getnframes())
+        except (OSError,wave.Error,EOFError):
+            continue
+    return cues
+
+
 class Sound(QObject):
     def __init__(self,parent):
         super().__init__(parent)
         self.player = shutil.which('paplay')
+        self.cues = read_cues()
 
     def play(self,name,volume):
-        if self.player and volume>0:
+        if self.player and volume>0 and name in self.cues:
             try:
-                Voice(self,self.player,samples(name),min(100,volume))
+                Voice(self,self.player,self.cues[name],min(100,volume))
             except (OSError,ValueError,wave.Error,EOFError):
                 return
 
