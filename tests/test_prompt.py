@@ -46,7 +46,17 @@ class Prompt(unittest.TestCase):
             return httpx.Response(200,json={'tokens':payload['content'].split()})
         self.assertEqual(request.url.path,'/v1/chat/completions')
         self.sent=json.dumps(payload['messages'],ensure_ascii=False)
-        return httpx.Response(200,content=b'data: [DONE]\n\n')
+        chunk = {'choices':[{'delta':{'content':'ok'},'finish_reason':'stop'}]}
+        stream = getattr(self,'stream','data: '+json.dumps(chunk)+'\n\ndata: [DONE]\n\n')
+        return httpx.Response(200,text=stream)
+
+    def test_incomplete_or_unsafe_stream(self):
+        self.stream = 'data: [DONE]\n\n'
+        with self.assertRaises(RuntimeError):
+            self.ask([])
+        self.stream = 'data: {"choices":[{"delta":{"function_call":{"name":"write"}}}]}\n'
+        with self.assertRaises(ValueError):
+            self.ask([])
 
     def ask(self,files,question='Код?',chat=1):
         self.sent=''

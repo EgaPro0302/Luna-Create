@@ -1,5 +1,6 @@
 """Luna Route 0.1. Nearest centroid classifier over character n-grams."""
 import json, math, re
+from functools import lru_cache
 from collections import Counter
 from pathlib import Path
 
@@ -27,8 +28,15 @@ def fit():
         model[kind] = unit(total)
     (ASSETS/"route.json").write_text(json.dumps(model, ensure_ascii=False))
 
+@lru_cache(maxsize=1)
+def _centroids(path, modified, size):
+    return json.loads(path.read_text())
+
+
 def classify(text):
-    model = json.loads((ASSETS/"route.json").read_text())
+    path = ASSETS/'route.json'
+    info = path.stat()
+    model = _centroids(path,info.st_mtime_ns,info.st_size)
     v = vector(text)
     score, kind = max((sum(x*c.get(k,0) for k,x in v.items()), label) for label,c in model.items())
     return kind if score > .075 else "chat"

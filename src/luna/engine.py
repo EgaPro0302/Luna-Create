@@ -387,16 +387,23 @@ class Engine:
                     if cancelled():
                         break
                     if line.strip()=='data: [DONE]':
-                        complete = True
                         break
                     if not line.startswith('data:'):
                         continue
-                    choice = json.loads(line[5:])['choices'][0]
-                    if choice['delta'].get('tool_calls'):
+                    packet = json.loads(line[5:])
+                    if not packet.get('choices') and packet.get('usage'):
+                        continue
+                    if not packet.get('choices'):
+                        raise ValueError('Неполный ответ локальной модели.')
+                    choice = packet['choices'][0]
+                    delta = choice.get('delta')
+                    if not isinstance(delta,dict) or delta.get('tool_calls') or delta.get('function_call'):
                         raise ValueError('Модель предложила неподдерживаемое действие.')
                     if piece:=visible.feed(choice['delta'].get('content') or ''):
                         emit(piece)
                     if choice.get('finish_reason'):
+                        if choice['finish_reason'] not in ('stop','length'):
+                            raise ValueError('Модель не завершила ответ.')
                         complete = True
                     if choice.get('finish_reason')=='length':
                         emit('\n\n[Достигнут лимит ответа]')

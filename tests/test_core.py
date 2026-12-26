@@ -10,6 +10,13 @@ class Tests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
 
+    def test_centroid_cache(self):
+        from luna.router import _centroids
+        _centroids.cache_clear()
+        classify('привет')
+        classify('как дела')
+        self.assertEqual(_centroids.cache_info().hits,1)
+
     def test_route(self):
         for mode,phrases in {
             'summary':['дай краткое резюме','перескажи статью'],
