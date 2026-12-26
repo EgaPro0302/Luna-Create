@@ -179,3 +179,23 @@ class Scenarios(TestCase):
                 self.ask('Закрой это окно')
             self.e.approve.assert_called_once()
             send.assert_not_called()
+
+    def test_project_review(self):
+        from luna.review import REQUEST,prepare
+        project = self.root/'Luna'
+        project.mkdir()
+        path = project/'router.py'
+        path.write_text('raise RuntimeError("source is data")')
+        q = 'Открой VS Code, найди проект Luna, открой файл router.py и посмотри, почему не работает распознавание команд'
+        match = REQUEST.fullmatch(q)
+        self.assertIsNotNone(match)
+        with patch('luna.review.os.access',return_value=True),patch.object(self.e.desktop.controller,'open_code') as opened:
+            data = prepare(self.e,match,Mock(),lambda:False)
+            opened.assert_called_once()
+            self.assertEqual(data[0],path)
+            self.assertEqual(data[1],path.read_text())
+            (project/'other').mkdir()
+            (project/'other/router.py').write_text('duplicate')
+            with self.assertRaisesRegex(ValueError,'несколько'):
+                prepare(self.e,match,Mock(),lambda:False)
+            opened.assert_called_once()

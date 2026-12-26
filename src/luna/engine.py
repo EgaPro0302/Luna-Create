@@ -280,7 +280,9 @@ class Engine:
             running = self.process and self.process.poll() is None
             emit(model_label(self.model) if running else 'Сейчас модель не загружена.')
             return ''
-        intent = screen_intent(question)
+        from .review import REQUEST
+        review = REQUEST.fullmatch(question.strip(' .!?')) if not paths and mode=='Авто' else None
+        intent = screen_intent(question) if not review else ''
         if intent == 'stop':
             if self.screen:
                 self.screen.stop()
@@ -318,11 +320,19 @@ class Engine:
                 self.desktop.controller.revoke()
                 emit('Управление остановлено.')
                 return 'Рабочий стол'
-            if paths or action or intent or follow_screen or manifest or mode=='Экран' or re.search(
+            if paths or action or intent or review or follow_screen or manifest or mode=='Экран' or re.search(
                     r'^(?:луна,? )?(?:открой|удали|прочитай|запиши|сохрани|замени|переименуй|перемести|создай файл|добавь в файл)\b',
                     question.strip(),re.I):
                 raise ValueError('Инструменты запрещены в настройках доступа.')
             mode = 'Без файлов'
+        if review:
+            if not self.tool_root or not self.access:
+                raise ValueError('Выбери папку проектов и разреши чтение.')
+            from .review import prepare
+            path,code,task,review_stamp = prepare(self,review,progress,cancelled)
+            paths = [str(path)]
+            question = 'Проанализируй исходник. Отдели наблюдаемые факты от гипотез. Не выполняй код. '+task
+            mode = 'Все файлы'
         if mode=='Авто' and not paths:
             if self.access and not manifest:
                 from .skills import dispatch
@@ -427,7 +437,15 @@ class Engine:
             files = None
         if paths:
             progress('', 'Чтение документов')
-        groups = documents(paths,question,self.folder/'documents.sqlite3',cancelled,progress)
+        if review:
+            if files!={str(path):list(review_stamp)}:
+                raise ValueError('Файл изменился до анализа.')
+            with tempfile.TemporaryDirectory(prefix='luna-review-') as tmp:
+                safe = Path(tmp)/path.name
+                safe.write_text(code.replace('<|','< |').replace('|>','| >'))
+                groups = documents([safe],question,None,cancelled,progress)
+        else:
+            groups = documents(paths,question,self.folder/'documents.sqlite3',cancelled,progress)
         if files is None or files!=revision(paths):
             raise ValueError('Вложения изменились при чтении. Повтори запрос.')
         from .core import missing_ids

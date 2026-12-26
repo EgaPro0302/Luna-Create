@@ -258,3 +258,22 @@ class DesktopController:
                 raise ValueError('Смена активного окна не подтверждена. Укажи приложение для переключения через KWin.')
             self.previous = before
             return 'Активно · '+current['app']
+
+    def open_code(self,path,unchanged,cancelled):
+        from PySide6.QtCore import QProcess
+        with self.action('Открыть в VS Code · '+path.name,cancelled) as check:
+            def matching():
+                return [w for w in self.windows.list() if w['app']=='VS Code'
+                        and w['active'] and w['title'].split(' - ',1)[0].strip('● ')==path.name]
+            check()
+            unchanged()
+            started,_ = QProcess.startDetached('/usr/bin/code',['--reuse-window',str(path)])
+            if not started:
+                raise ValueError('Не удалось передать файл VS Code.')
+            for _ in range(40):
+                check()
+                unchanged()
+                if matching():
+                    return
+                self.stop.wait(.2)
+            raise ValueError('VS Code получил запрос. KWin не подтвердил имя файла в активном окне.')
