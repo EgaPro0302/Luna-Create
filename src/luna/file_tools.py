@@ -373,3 +373,53 @@ def directory_root(root):
             yield base
     finally:
         os.close(fd)
+
+
+def copy_document(engine,source,target,cancelled,progress):
+    """Copy one supported document without replacing a destination or following links."""
+    root = validate_root(engine.tool_root)
+    access = engine.access
+    generation = access.generation
+    src,dst = components(source),components(target)
+    suffix = Path(source).suffix.casefold()
+    if suffix not in FORMATS or Path(target).suffix.casefold()!=suffix:
+        raise ValueError('Укажи два имени документов с одинаковым расширением.')
+
+    def check():
+        if cancelled():
+            raise InterruptedError
+        if generation!=access.generation or not all(access.allows(root,t) for t in ('read_file','create_file')):
+            raise ValueError('Для копирования нужны чтение и запись в выбранной папке.')
+
+    state = 'Не завершено'
+    published = False
+    try:
+        check()
+        progress('','Чтение оригинала')
+        with directory_root(root) as base, directory(base,src[:-1]) as a, directory(base,dst[:-1]) as b:
+            info = regular(a,src[-1])
+            data = snapshot(a,src[-1],info)
+            progress('','Создание копии')
+            check()
+            with directory_root(root) as current, directory(current,dst[:-1]) as dest:
+                if not os.path.samestat(os.fstat(b),os.fstat(dest)) or inspect(root,source)!=stamp(info):
+                    raise ValueError('Оригинал или папка назначения изменились.')
+                publish(dest,dst[-1],data,None)
+                published = True
+                os.fsync(dest)
+            with directory_root(root) as current, directory(current,dst[:-1]) as dest:
+                new = regular(dest,dst[-1])
+                if snapshot(dest,dst[-1],new)!=data or inspect(root,source)!=stamp(info):
+                    raise ValueError('Не удалось подтвердить совпадение копии и оригинала.')
+                engine.receipt = Receipt(root,target,stamp(new),'copy_file',engine.request_id)
+            state = 'Выполнено'
+            return 'Копия проверена · '+target
+    except FileExistsError as exc:
+        raise ValueError('Целевой файл уже существует. Перезаписи не было.') from exc
+    except OSError as exc:
+        if isinstance(exc,InterruptedError):
+            raise
+        raise ValueError('Копия создана, проверка не завершена.' if published else
+                         'Не удалось создать копию. Проверь пути и доступ.') from exc
+    finally:
+        access.record('Копирование документа',target,state)

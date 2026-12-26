@@ -143,3 +143,26 @@ class Scenarios(TestCase):
         path.write_text('wrong')
         with self.assertRaises(ValueError):
             read_chunks(path)
+
+    def test_verified_copy(self):
+        a = self.root/'вход.txt'
+        a.write_bytes(b'line\r\n')
+        q = 'Скопируй файл вход.txt в копия.txt'
+        self.assertIn('проверена',self.ask(q))
+        b = self.root/'копия.txt'
+        self.assertEqual(a.read_bytes(),b.read_bytes())
+        self.assertNotEqual(a.stat().st_ino,b.stat().st_ino)
+        a.write_text('new')
+        with self.assertRaisesRegex(ValueError,'Перезаписи не было'):
+            self.ask(q)
+        self.assertEqual(b.read_bytes(),b'line\r\n')
+        self.e.access.revoke()
+        with self.assertRaises(ValueError):
+            self.ask('Скопируй файл вход.txt в новый.txt')
+        self.assertFalse((self.root/'новый.txt').exists())
+
+    def test_negative_action(self):
+        for q in ('Не нажимай Alt+Tab','Что произойдёт, если нажать Alt+Tab?',
+                  'Объясни как сделать снимок экрана','Без экрана объясни, что такое OCR'):
+            self.assertIsNone(route(q))
+            self.assertFalse(screen_intent(q))

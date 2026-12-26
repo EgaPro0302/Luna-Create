@@ -288,6 +288,8 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         raise InterruptedError
     if tool=='get_desktop_screenshot':
         from .vision import screen_answer
+        if re.search(r'\b(?:не смотри|без экрана|не используй экран|не делай снимок|не снимай экран)\b',question,re.I):
+            raise ValueError('Захват исключён в запросе. Изображение не передано.')
         # A model guess alone must never activate persistent capture.
         active = engine.screen and engine.screen.state=='Активно'
         if not active and not engine.approve('Экран','KDE','Передать изображение локальной модели и начать наблюдение до остановки?'):

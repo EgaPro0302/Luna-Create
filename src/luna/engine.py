@@ -348,6 +348,20 @@ class Engine:
             overview = self.desktop and action==('screen_overview','')
             if not overview and ((intent and visual_request(question)) or follow_screen):
                 return screen_answer(self,question,emit,progress,cancelled)
+            if re.match(r'^(?:луна,? )?(?:пожалуйста,? )?скопируй\b',question.strip(),re.I):
+                copy = re.fullmatch(r'(?:луна,? )?(?:пожалуйста,? )?скопируй (?:файл |документ )?'
+                                    r'(?:«([^«»]+)»|([\w./-]+)) (?:в|как) (?:файл )?(?:«([^«»]+)»|([\w./-]+))',
+                                    question.strip(' !.'),re.I)
+                if not self.tool_root or not self.access or not copy:
+                    raise ValueError('Укажи папку доступа и два пути, например «Скопируй a.txt в b.txt».')
+                from .file_tools import copy_document
+                source,dest = copy[1] or copy[2],copy[3] or copy[4]
+                result = copy_document(self,source,dest,cancelled,progress)
+                self.receipts[key] = self.receipt
+                self.last_files[key] = dest
+                self.selections.pop(key,None)
+                emit(result)
+                return 'Локальные файлы'
             from .cards import opening
             opened = opening(self,key,question,cancelled)
             if opened:
