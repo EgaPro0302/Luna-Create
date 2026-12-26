@@ -8,6 +8,7 @@ import httpx
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImage
 
+from .capture import decoded
 from .config import ROOT,model_label
 from . import qwen35 as q35
 from .tools import complete
@@ -120,7 +121,7 @@ def changes(first, last):
     if first==last:
         return None
     import numpy as np
-    a,b = (QImage.fromData(data).convertToFormat(QImage.Format_RGBA8888) for data in (first,last))
+    a,b = (decoded(data).convertToFormat(QImage.Format_RGBA8888) for data in (first,last))
     if a.isNull() or b.isNull():
         raise ValueError('Повреждённый кадр.')
     if a.size()!=b.size():
@@ -152,7 +153,7 @@ def capture(cancelled, manager, count, guard=None):
 
 
 def encode(path, width=1024):
-    image = QImage.fromData(path) if isinstance(path,bytes) else QImage(str(path))
+    image = path if isinstance(path,QImage) else decoded(path) if isinstance(path,bytes) else QImage(str(path))
     if image.isNull():
         raise ValueError('Не удалось прочитать снимок. Изображение не передано.')
     if image.width()>width or image.height()>width*3//4:
@@ -230,7 +231,7 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=())
         raise InterruptedError
     progress('', 'Получение кадров KDE')
     count = {'single':1, 'compare':2, 'watch':3}[frame_mode(question)]
-    from .screen_detail import region, crop, read_text, png, covered_desktop
+    from .screen_detail import region, crop, read_text, covered_desktop
     from .screen_detail import local_question,digit_length
     length = digit_length(question)
     axes = region(question)
@@ -270,7 +271,7 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=())
         if ocr_first:
             progress('', 'Проверка модели зрения')
             prepare(engine,stopped)
-        image = [encode(png(area))]
+        image = [encode(area if any(axes) else frame)]
         if any(axes):
             question = local_question(question)
             if not question.strip(' ?!.') or question.casefold().strip(' ?!.')=='а':
@@ -302,7 +303,8 @@ class VisionEngine:
         def stopped():
             return cancelled() or (hasattr(frame,'session') and frame.session.is_set())
         prepare(self.engine,stopped)
-        return self.respond([encode(frame)],question,progress,stopped)
+        return self.respond([encode(frame)],question,progress,stopped,
+                            frames=(frame,) if hasattr(frame,'session') else ())
 
     def respond(self,image,question,progress,cancelled,*,streaming=True,frames=()):
         from .engine import Engine, serving
@@ -312,11 +314,19 @@ class VisionEngine:
         screen = engine.screen
         cache = screen if isinstance(screen,ScreenCaptureManager) else None
         session = cache.stop_event if cache else None
-        key = (selected(engine),getattr(engine,"threads",4),question,tuple(hashlib.sha256(i.encode('ascii')).digest() for i in image))
+        generation = getattr(engine.access,'generation',None)
+        key = (selected(engine),generation,getattr(engine,"threads",4),question,tuple(hashlib.sha256(i.encode('ascii')).digest() for i in image))
         def check():
-            if cancelled() or (session and session.is_set()):
+            if (cancelled() or session and (session.is_set() or session is not cache.stop_event)
+                    or any(f.session.is_set() or cache and f.session is not session for f in frames)
+                    or generation!=getattr(engine.access,'generation',None)
+                    or engine.access and engine.access.preset=='deny'):
+                if cache:
+                    cache.analysis=None
                 raise InterruptedError
         check()
+        if frames and not frames[-1].fresh:
+            raise ValueError('Кадр устарел до передачи модели. Повтори запрос.')
         if len(image)==1 and cache and cache.analysis and vision and vision.process and vision.process.poll() is None:
             saved = cache.analysis
             if saved and saved[:3]==(session,vision.process.pid,key):
@@ -337,6 +347,8 @@ class VisionEngine:
                 def stream(piece):
                     check()
                     preview(piece)
+                if frames and not frames[-1].fresh:
+                    raise ValueError('Кадр устарел до передачи модели. Повтори запрос.')
                 for frame in frames:
                     frame.stage = 'Передача модели'
                 engine.screen_method = model_label(selected(engine))

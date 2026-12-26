@@ -58,7 +58,8 @@ def follow_region(question,history):
 
 
 def crop(frame,axes):
-    image=QImage.fromData(frame)
+    from .capture import decoded
+    image=decoded(frame)
     if image.isNull():
         raise ValueError('Кадр повреждён. Повтори запрос.')
     def bounds(size,side):
@@ -71,7 +72,7 @@ def crop(frame,axes):
         return 0,size
     x,r=bounds(image.width(),axes[0])
     y,b=bounds(image.height(),axes[1])
-    return image.copy(x,y,r-x,b-y)
+    return image.copy(x,y,r-x,b-y) if any(axes) else image
 
 
 def png(image):

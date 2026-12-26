@@ -13,12 +13,21 @@ class Frame(bytes):
         frame = super().__new__(cls,data)
         frame.seq,frame.sampled,frame.source = seq,sampled,source
         frame.resolution,frame.session = resolution,session
+        frame.received = monotonic()
+        frame._decoded = None
         frame.stage = 'Декодирован'
         return frame
 
     @property
     def fresh(self):
         return not self.session.is_set() and 0<=monotonic()-self.sampled<=3
+
+
+def decoded(data):
+    # QImage's implicit sharing lets the caller mutate its own copy safely.
+    from PySide6.QtGui import QImage
+    cached = getattr(data,'_decoded',None)
+    return QImage(cached) if cached is not None else QImage.fromData(data)
 
 
 class ScreenCaptureManager:
@@ -92,7 +101,7 @@ class ScreenCaptureManager:
             self.condition.notify_all()
             worker = self.worker
         if shutdown and worker:
-            worker.join()
+            worker.join(5)
 
     def reconnect(self,choose=False):
         self.stop()
@@ -100,7 +109,15 @@ class ScreenCaptureManager:
 
     def _run(self, stop, previous, choose=False):
         if previous:
-            previous.join()
+            previous.join(5)
+            if previous.is_alive():
+                with self.condition:
+                    if not stop.is_set():
+                        self.error='Предыдущая сессия не завершилась.'
+                        self.state='Ошибка'
+                        stop.set()
+                        self.condition.notify_all()
+                return
         if stop.is_set():
             return
         prefs = self.access.settings()
@@ -193,20 +210,34 @@ class ScreenCaptureManager:
                         if not self.frames:
                             raise RuntimeError('Нет исходного кадра для повтора.')
                         data = self.frames[-1][1]
+                        if not isinstance(data,Frame):
+                            raise RuntimeError('Нет подтверждённого исходного кадра.')
                         size = data.resolution
+                        image = data._decoded
                     else:
                         self.state = 'Получен кадр'
+                        import struct
+                        if not data or len(data)<24 or not data.startswith(b'\x89PNG\r\n\x1a\n'):
+                            raise RuntimeError('Кадр повреждён.')
+                        width,height=struct.unpack('>II',data[16:24])
+                        if max(width,height)>8192 or width*height>4096*2160:
+                            raise RuntimeError('Слишком большое разрешение кадра.')
                         image = QImage.fromData(data,'PNG')
                         if image.isNull():
                             raise RuntimeError('Кадр повреждён.')
                         size = image.width(),image.height()
                     self.sequence += 1
                     sample = Frame(data,self.sequence,sampled,self.source,size,stop)
+                    sample._decoded = image
+                    # Retain decoded buffers for the newest pair only. Older
+                    # samples remain usable from their original PNG bytes.
+                    if len(self.frames)>=2 and isinstance(self.frames[-2][1],Frame):
+                        self.frames[-2][1]._decoded = None
                     self.frames.append((sampled,sample))
                     self.state = 'Активно'
                 elif event.get('same') and self.frames:
-                    # A new sample with identical bytes, not a stale cache hit.
-                    self.frames[-1] = (monotonic(), self.frames[-1][1])
+                    # Legacy repeats lack a source timestamp and cannot refresh age.
+                    continue
                 elif data:
                     self.frames.append((monotonic(), data))
                     self.state = 'Получен кадр'
