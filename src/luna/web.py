@@ -27,9 +27,10 @@ def public_ip(host):
 
 
 class PublicConnection(HTTPSConnection):
-    def connect(self):
+    def connect(self,check):
         # Connect to the checked numeric address, retain TLS hostname verification.
         ip = public_ip(self.host)
+        check()
         raw = socket.create_connection((str(ip),443),timeout=self.timeout)
         try:
             self.sock = ssl.create_default_context().wrap_socket(raw,server_hostname=self.host)
@@ -44,29 +45,59 @@ def fetch(params,check):
 
 
 def download(host,path,check,mime):
+    from threading import Event,Thread
     conn = PublicConnection(host,timeout=4)
+    finished = Event()
+    watcher = None
+    def watch(stream):
+        # A read may block before headers or between chunks. This worker only
+        # closes the current socket. It never issues requests or touches Qt UI.
+        while not finished.wait(.04):
+            try:
+                check()
+            except (InterruptedError,TimeoutError):
+                try:
+                    stream.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                return
     try:
         check()
-        conn.connect()
+        conn.connect(check)
+        check()
+        watcher = Thread(target=watch,args=(conn.sock,),name='Luna-public-read')
+        watcher.start()
         check()
         conn.request('GET',path,headers={'User-Agent':AGENT,'Accept-Encoding':'identity'})
-        response = conn.getresponse()
-        if response.status!=200:
-            raise ValueError(f'Источник недоступен (HTTP {response.status}).')
-        if response.headers.get_content_type()!=mime or response.getheader('Content-Encoding','identity')!='identity':
-            raise ValueError('Неожиданный формат ответа.')
-        data = bytearray()
-        while True:
+        with conn.getresponse() as response:
             check()
-            chunk = response.read1(16384)
-            if not chunk:
-                break
-            data.extend(chunk)
-            if len(data)>512000:
+            if response.status!=200:
+                raise ValueError(f'Источник недоступен (HTTP {response.status}).')
+            if response.headers.get_content_type()!=mime or response.getheader('Content-Encoding','identity')!='identity':
+                raise ValueError('Неожиданный формат ответа.')
+            length = response.length
+            if length is not None and length>512000:
                 raise ValueError('Слишком большой ответ.')
+            data = bytearray()
+            while True:
+                check()
+                chunk = response.read1(16384)
+                if not chunk:
+                    break
+                data.extend(chunk)
+                if len(data)>512000:
+                    raise ValueError('Слишком большой ответ.')
+            check()
+            if length is not None and len(data)!=length:
+                raise ValueError('Загрузка прервалась. Содержимое не подтверждено.')
+            return bytes(data)
+    except (OSError,HTTPException):
         check()
-        return bytes(data)
+        raise
     finally:
+        finished.set()
+        if watcher and watcher.ident is not None:
+            watcher.join()
         conn.close()
 
 

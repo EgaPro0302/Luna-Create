@@ -108,3 +108,28 @@ class Public(TestCase):
     def test_both_links_validated_before_fetch(self,download):
         self.ask('Сравни https://example.org/ и https://localhost/a')
         download.assert_not_called()
+
+    def test_abort_before_headers(self):
+        import socket,threading
+        from time import monotonic
+        ready = threading.Event()
+        stopped = threading.Event()
+        local,remote = socket.socketpair()
+        local.settimeout(3)
+        def connected(conn,check):
+            conn.sock = local
+            ready.set()
+        def cancel():
+            if ready.wait(2):
+                remote.recv(1024)
+                stopped.set()
+        remote.settimeout(2)
+        with local,remote,patch.object(web.PublicConnection,'connect',connected):
+            thread = threading.Thread(target=cancel)
+            thread.start()
+            start = monotonic()
+            with self.assertRaises(InterruptedError):
+                web.answer(self.e,1,'загугли луна',Mock(),stopped.is_set)
+            thread.join(2)
+            self.assertLess(monotonic()-start,1.5)
+            self.assertFalse(any(t.name=='Luna-public-read' for t in threading.enumerate()))
