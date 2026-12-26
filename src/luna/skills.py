@@ -69,7 +69,7 @@ def discover(folder=CATALOG):
     return catalog
 
 
-def dispatch(engine,question,progress,cancelled):
+def dispatch(engine,question,progress,cancelled,*,chat=None):
     q = question.strip(' !?.').casefold()
     toggle = re.fullmatch(r'(включи|отключи) навык ([a-z0-9-]+)',q)
     if not (toggle or q=='список навыков' or q.startswith('навык ')):
@@ -92,4 +92,13 @@ def dispatch(engine,question,progress,cancelled):
     matches = [s for s in skills.values() if enabled(s) and q[6:] in (s.name,*s.phrases)]
     if len(matches)!=1:
         raise ValueError('Уточни навык. Скажи «Список навыков».')
-    return matches[0].run(engine,progress,cancelled)
+    skill=matches[0]
+    if skill.tool=='inventory' and chat is not None:
+        from .selection import snapshot
+        key=engine.folder,chat,engine.tool_root
+        for mapping in (engine.selections,engine.receipts,engine.last_files):
+            mapping.pop(key,None)
+        result=skill.run(engine,progress,cancelled)
+        engine.selections[key]=snapshot(engine.desktop.inventory)
+        return result
+    return skill.run(engine,progress,cancelled)

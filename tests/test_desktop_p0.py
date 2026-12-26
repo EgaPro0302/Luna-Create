@@ -108,6 +108,18 @@ class Inventory(unittest.TestCase):
             self.assertEqual(self.query(QUESTIONS[1]),'3')
             self.assertEqual(self.query('сколько PDF'),'4')
 
+    def test_references(self):
+        self.assertEqual(self.query(QUESTIONS[1]),'4')
+        self.assertEqual(self.query('Второй из этих TXT'),FILES[2])
+        self.assertIn('4',self.query('Седьмой из этих TXT'))
+        self.query('Навык файлы рабочего стола')
+        self.assertEqual(self.query('второй из них'),FILES[1])
+        self.assertIn('или',self.query('Сколько TXT, только число и назови имена'))
+        (self.d/'Archive/new.txt').touch()
+        self.assertEqual(self.query(QUESTIONS[1]),'4')
+        (self.d/FILES[0]).unlink()
+        self.assertEqual(self.query(QUESTIONS[3]),FILES[7])
+
     def test_invalid_positions(self):
         for n in ('-2','0','5001'):
             with self.assertRaises(ValueError):

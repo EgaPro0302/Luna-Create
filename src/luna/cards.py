@@ -64,7 +64,7 @@ def opening(engine,key,question,cancelled):
         item = engine.receipts.get(key)
         if not item or item.path!=engine.last_files.get(key):
             raise ValueError('Уточни, какой документ открыть.')
-    elif name.casefold().endswith(' из них'):
+    elif name.casefold().endswith((' из них',' из списка')):
         from .selection import Listing,fresh,position
         listing = engine.selections.get(key)
         pick = position(name)

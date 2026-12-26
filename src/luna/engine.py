@@ -370,6 +370,9 @@ class Engine:
                     cp.save('acknowledged')
                 emit(result)
                 return 'Проверка действий'
+            if spec.conflict:
+                emit('Нужно только число или список имён?')
+                return 'Уточнение'
             if spec.blocked and (action and action[0] in ('overview','screen_overview','inspect') or spec.visual):
                 emit('Без экрана могу проверить список по имени. Подойдёт?')
                 return 'Уточнение'
@@ -382,11 +385,12 @@ class Engine:
                 if rank is None and re.search(r'файл (?:номер|№)\s*$',q):
                     emit('Какой номер файла нужен?')
                     return 'Уточнение'
-                if 'по имени' in q or spec.numbered:
-                    self.name_order.add(key)
-                if (rank and key not in self.name_order and 'файл' in q and
-                        re.search(r'по счету|\b(?:второй|третий|четвертый|пятый|шестой|седьмой|восьмой|девятый|десятый) файл на рабочем столе',q)
-                        and not re.search(r'с конца|измен|из них|по дате',q)):
+                ambiguous = (rank and rank.start is not None and rank.start>=0 and
+                             rank.stop==rank.start+1 and 'файл' in q and
+                             ('по счету' in q or rank.start>0 and 'на рабочем столе' in q
+                              and not re.search(r'\d|номер|№',q)) and
+                             not re.search(r'с конца|измен|из них|по дате|по имени|первых',q))
+                if ambiguous and not spec.extension and key not in self.name_order:
                     self.desktop.inventory.trace = dict(route='clarify',reason='order',seen=0)
                     self.order_prompts[key] = question
                     self.selections.pop(key,None)
@@ -394,6 +398,8 @@ class Engine:
                     self.last_files.pop(key,None)
                     emit('Считать по имени или по расположению значков на экране?')
                     return 'Уточнение'
+            if not action and not re.search(r'из них|из этих|по имени|по расположению',q):
+                self.name_order.discard(key)
             if self.access and not manifest:
                 from .project_task import dispatch as review_task
                 answer=review_task(self,chat,question,progress,cancelled)
@@ -403,7 +409,7 @@ class Engine:
                     emit(answer)
                     return 'Обзор проекта'
                 from .skills import dispatch
-                result = dispatch(self,question,progress,cancelled)
+                result = dispatch(self,question,progress,cancelled,chat=chat)
                 if result is not None:
                     emit(result)
                     return 'Локальные навыки'
@@ -482,6 +488,10 @@ class Engine:
                 if action[0]=='inventory':
                     from .selection import snapshot
                     inventory = self.desktop.inventory
+                    if inventory.trace.get('complete') and ('по имени' in q or spec.numbered):
+                        self.name_order.add(key)
+                    if not inventory.trace.get('complete'):
+                        self.name_order.discard(key)
                     self.selections[key] = snapshot(inventory)
                     if inventory.selection and (pick:=inventory.pick):
                         selected_items = inventory.selection[pick]

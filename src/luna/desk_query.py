@@ -11,6 +11,7 @@ class Query:
     visual: bool = False
     metadata: bool = False
     blocked: bool = False
+    conflict: bool = False
 
 def parse(text):
     q = ' '.join(text.casefold().replace('ё','е').split()).strip(' !?')
@@ -19,7 +20,7 @@ def parse(text):
         return Query(blocked=blocked)
     if re.search(r'\b(?:прочитай|открой|создай|скопируй|переименуй|запиши|удали|замени|сохрани|перемести|исправь)\b',q):
         return Query(blocked=blocked)
-    m = re.search(r'(?<![\w.])(?:\*?\.)?(pdf|txt)\b(?!\.\w)|(?<![\w.])([a-z][a-z0-9]{0,9})(?=[- ]файл)',q)
+    m = re.search(r'(?<![\w.])(?:\*?\.)?(pdf|txt)\b(?!\.\w)|(?<![\w.])(docx?|xlsx?|csv|zip|png|jpe?g|md|json|log|py|go|rs|html|mp[34]|wav)(?=[- ]файл)',q)
     ext = (m[1] or m[2]) if m and not re.search(r'по названию|с именем',q) else ''
     if re.search(r'\b(?:найди файл|в папке|из папки)\s+\S+\.',q) and not re.search(r'\b(?:pdf|txt)[- ]файл',q):
         ext = ''
@@ -33,4 +34,6 @@ def parse(text):
     metadata = bool(not visual and (numbered or (ext and
         (desk or re.search(r'назови|покажи|найди|сколько|количество|перечисли|какие|по имени|из этих',q)))
         or desk and re.search(r'объект|файл|папк',q) and 'по имени' in q))
-    return Query(ext,deep,shallow,numbered,visual,metadata,blocked)
+    conflict = bool(re.search(r'\bтолько (?:число|количество)\b',q) and
+                    re.search(r'\b(?:назови|перечисли|покажи) (?:только )?(?:имена|названия)\b',q))
+    return Query(ext,deep,shallow,numbered,visual,metadata,blocked,conflict)

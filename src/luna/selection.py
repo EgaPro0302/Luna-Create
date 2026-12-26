@@ -180,6 +180,8 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
     if isinstance(entries,Listing):
         shown = entries.shown
         entries = fresh(engine,entries,cancelled,aggregate=count or all_names)
+        if explicit and not entries[pick]:
+            return f'Такого номера нет. Всего в списке — {len(entries)}.'
         if referred:
             entries = shown
             if not entries[pick]:
