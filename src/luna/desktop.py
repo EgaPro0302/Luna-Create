@@ -223,6 +223,9 @@ class DesktopAgent:
         return '\n'.join(titles)
 
     def inspect(self,target,progress,cancelled,question=None):
+        def identity(window):
+            return tuple(window.get(k) for k in ('id','pid','app','title','output'))
+        expected = identity(target)
         session = self.ready_monitor(progress,cancelled)
         self.controller.activate(target,cancelled)
         if session.wait(.45) or cancelled():
@@ -231,6 +234,8 @@ class DesktopAgent:
         active = self.windows.active(self.windows.list())
         if not active or active['id']!=target['id']:
             raise ValueError('Окно потеряло фокус. Кадр не передан модели.')
+        if identity(active)!=expected:
+            raise ValueError('Окно или заголовок вкладки изменились до получения кадра.')
         bounds = self.engine.screen.geometry
         if bounds:
             x,y,width,height = bounds
@@ -238,7 +243,12 @@ class DesktopAgent:
                 raise ValueError('Окно находится на другом мониторе. Смени источник.')
         elif len({w['output'] for w in self.windows.list()})>1:
             raise ValueError('Не удалось сопоставить окно с выбранным монитором.')
-        answer = self.vision.analyze(frame,question or 'Опиши содержимое активного окна и что в нём происходит. Если оно не видно, скажи об этом.',progress,cancelled)
+        answer = self.vision.analyze(frame,question or 'Опиши содержимое активного окна и что в нём происходит. Если оно не видно, скажи об этом.',progress,cancelled,streaming=False)
+        current = self.windows.active(self.windows.list())
+        if cancelled() or session.is_set() or session is not self.engine.screen.stop_event:
+            raise InterruptedError
+        if not current or identity(current)!=expected:
+            raise ValueError('Окно или заголовок вкладки изменились во время анализа. Повтори запрос.')
         return 'Активное окно · '+active['app']+'\n'+answer
 
     @timed('tools')

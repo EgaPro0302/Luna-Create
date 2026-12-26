@@ -15,6 +15,19 @@ def window(app, stack, active=False):
 
 
 class DesktopCommands(TestCase):
+    def test_title_changed_while_reading(self):
+        self.luna['active'] = False
+        self.firefox['active'] = True
+        self.agent.controller.activate = Mock()
+        def change(*args,**kwargs):
+            self.assertFalse(kwargs['streaming'])
+            self.firefox['title'] = 'Другая вкладка'
+            return 'СТАРЫЙ ТЕКСТ'
+        self.agent.vision.analyze.side_effect = change
+        answer = ask(self.e,'Что написано в Firefox?')[0]
+        self.assertIn('изменились',answer)
+        self.assertNotIn('СТАРЫЙ ТЕКСТ',answer)
+
     def test_speech(self):
         for phrase in ('Лун, запусти мне, пожалуйста, фаер фокс','Лун, можно мне лису открыть?',
                        'Открой приложение Файрфокс, пожалуйста','Можешь открыть Firefox?',

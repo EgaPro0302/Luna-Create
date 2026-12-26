@@ -323,11 +323,11 @@ class VisionEngine:
         prepare(self.engine,cancelled)
         self.server().start(cancelled)
 
-    def analyze(self,frame,question,progress,cancelled):
+    def analyze(self,frame,question,progress,cancelled,*,streaming=True):
         def stopped():
             return cancelled() or (hasattr(frame,'session') and frame.session.is_set())
         prepare(self.engine,stopped)
-        return self.respond([encode(frame)],question,progress,stopped,
+        return self.respond([encode(frame)],question,progress,stopped,streaming=streaming,
                             frames=(frame,) if hasattr(frame,'session') else ())
 
     def respond(self,image,question,progress,cancelled,*,streaming=True,frames=()):
