@@ -310,6 +310,19 @@ class VisionEngine:
     def __init__(self,engine):
         self.engine = engine
 
+    def server(self):
+        from .engine import Engine
+        engine = self.engine
+        if engine.vision is None:
+            engine.vision = Engine(limit=4096,model=selected(engine))
+        engine.vision.threads = getattr(engine,'threads',4)
+        engine.vision.resources = getattr(engine,'resources',None)
+        return engine.vision
+
+    def warmup(self,cancelled):
+        prepare(self.engine,cancelled)
+        self.server().start(cancelled)
+
     def analyze(self,frame,question,progress,cancelled):
         def stopped():
             return cancelled() or (hasattr(frame,'session') and frame.session.is_set())
@@ -318,7 +331,7 @@ class VisionEngine:
                             frames=(frame,) if hasattr(frame,'session') else ())
 
     def respond(self,image,question,progress,cancelled,*,streaming=True,frames=()):
-        from .engine import Engine, serving
+        from .engine import serving
         engine = self.engine
         vision = engine.vision
         from .capture import ScreenCaptureManager
@@ -344,10 +357,7 @@ class VisionEngine:
                 engine.screen_method = 'Кэш · '+model_label(selected(engine))
                 return saved[3]
         progress('', 'Анализ изображения')
-        if vision is None:
-            vision = engine.vision = Engine(limit=4096,model=selected(engine))
-        vision.threads = getattr(engine,'threads',4)
-        vision.resources = getattr(engine,'resources',None)
+        vision = self.server()
         try:
             vision.start(cancelled)
             with serving(vision) as client:

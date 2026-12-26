@@ -9,6 +9,10 @@ import select
 import time
 
 
+class SwitchNotSent(ValueError):
+    """Focus request rejected before dispatch."""
+
+
 class WindowManager:
     def __init__(self):
         self.lock = Lock()
@@ -52,12 +56,19 @@ class WindowManager:
             except (ValueError,OSError,subprocess.SubprocessError) as exc:
                 self._close()
                 raise ValueError('KWin не предоставил список окон. Проверь поддержку сценариев KDE.') from exc
+        if isinstance(target,dict) and 'desktop' in target:
+            if type(windows) is not bool or target['desktop'] not in (None,windows):
+                raise ValueError('KWin не подтвердил состояние рабочего стола.')
+            return windows
         for w in windows:
             if w['pid']==os.getpid():
                 w['app']='Luna'
             elif w['app'].casefold() in ('code','com.visualstudio.code'):
                 w['app']='VS Code'
         return windows
+
+    def show_desktop(self,show=None):
+        return self._query(dict(desktop=show))
 
     def list(self):
         return self._query()
@@ -215,21 +226,44 @@ class DesktopController:
             self.activate(target,cancelled)
         return self.remote('previous-tab',cancelled,target)
 
+    def cycle(self,reverse,cancelled,expected):
+        sent = False
+        try:
+            with self.action('Переключение окон KWin',cancelled) as check:
+                items = self.windows.list()
+                before = self.windows.active(items)
+                if not before or expected and before['id']!=expected:
+                    raise SwitchNotSent('Фокус изменился. Повтори запрос.')
+                choices = [w for w in items if not w['active'] and w.get('eligible')]
+                if not choices:
+                    raise SwitchNotSent('Других развёрнутых окон на этом рабочем столе нет.')
+                target = (min if reverse else max)(choices,key=lambda w:w['stack'])
+                check()
+                sent = True
+                self.windows._query(dict(focus=target['id'],pid=target['pid'],before=before['id']))
+                for _ in range(10):
+                    check()
+                    current = self.windows.active(self.windows.list())
+                    if current and current['id']==target['id']:
+                        self.previous = before
+                        return current
+                    self.stop.wait(.1)
+                raise ValueError('KWin не подтвердил смену окна.')
+        except ValueError as exc:
+            if not sent:
+                raise SwitchNotSent(str(exc)) from exc
+            raise
+
     def remote(self,action,cancelled,target=None,*,expected=None):
-        if action not in ('alt-tab','alt-shift-tab','left','right','up','down') and not (target and action=='previous-tab'):
+        if action in ('alt-tab','alt-shift-tab'):
+            current = self.cycle(action=='alt-shift-tab',cancelled,expected)
+            return current if expected else 'Активно · '+current['app']
+        if action not in ('left','right','up','down') and not (target and action=='previous-tab'):
             raise ValueError('Недопустимое действие.')
-        before = self.windows.active(self.windows.list()) if action.startswith('alt') else None
-        if action.startswith('alt') and (not before or expected and before['id']!=expected):
-            raise ValueError('Фокус изменился до ввода. Повтори запрос.')
         with self.action('RemoteDesktop · '+action,cancelled) as check:
             check()
             command = ['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py')),action]
-            if before:
-                current=self.windows.active(self.windows.list())
-                if not current or current['id']!=before['id']:
-                    raise ValueError('Фокус изменился. Ввод отменён.')
-                command.append(before['id'])
-            elif target:
+            if target:
                 command.append(target['id'])
             with subprocess.Popen(command,
                                   stdin=subprocess.PIPE,stdout=subprocess.PIPE) as process:
@@ -257,14 +291,7 @@ class DesktopController:
                 if not after or after['id']!=target['id'] or after['title']==target['title']:
                     raise ValueError('Смена вкладки не подтверждена. Повторно клавиши не отправляла.')
                 return 'Заголовок браузера изменился · '+after['title'][:120]
-            if not action.startswith('alt'):
-                return 'Команда перемещения указателя передана KDE.'
-            self.stop.wait(.35)
-            current = self.windows.active(self.windows.list())
-            if not current or not before or current['id']==before['id']:
-                raise ValueError('Смена активного окна не подтверждена. Укажи приложение для переключения через KWin.')
-            self.previous = before
-            return 'Активно · '+current['app']
+            return 'Команда перемещения указателя передана KDE.'
 
     def open_code(self,path,unchanged,cancelled):
         from PySide6.QtCore import QProcess

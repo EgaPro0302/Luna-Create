@@ -381,9 +381,9 @@ class Window(QWidget):
         allow_control = QCheckBox('Запомнить разрешение на управление')
         allow_control.setChecked(prefs.value('control',False,type=bool))
         actions.addWidget(allow_control)
-        for line in ('Переключение окон KWin и возврат по команде.',
-                     'Alt+Tab, Alt+Shift+Tab и сдвиг указателя на 60 единиц.',
-                     'Для ввода KDE отдельно запрашивает доступ RemoteDesktop.',
+        for line in ('Alt+Tab и «альт таб» переключают окна через KWin.',
+                     '«Покажи весь рабочий стол» временно убирает окна.',
+                     'Для указателя и смены вкладки KDE запросит доступ отдельно.',
                      'Названия окон KWin запрашиваются при обзоре и выборе окна.',
                      'Команда «Останови управление» отзывает доступ.'):
             actions.addWidget(label(line))

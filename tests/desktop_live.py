@@ -12,7 +12,7 @@ from luna.access import Access
 parser = argparse.ArgumentParser()
 parser.add_argument('--saved-screen',action='store_true',help='Use and rotate the current Luna screen token')
 parser.add_argument('--switch',action='store_true',help='Test KWin activation without screen capture')
-parser.add_argument('--alt-tab',action='store_true',help='Request KDE RemoteDesktop for one Alt+Tab')
+parser.add_argument('--alt-tab',action='store_true',help='Switch once via KWin without keyboard input')
 args = parser.parse_args()
 app = QApplication([])
 app.setApplicationName('Luna')

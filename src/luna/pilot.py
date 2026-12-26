@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from time import monotonic
 
+from .windows import SwitchNotSent
 from .file_tools import DestinationExists, copy_document, inspect, validate_root, directory_root, directory, components
 from .task_state import Checkpoint, SUCCESS, FAILURE, UNKNOWN
 
@@ -93,8 +94,7 @@ def launch(run):
 def switch(run,action,before):
     if action not in ('alt-tab','alt-shift-tab'):
         raise ValueError('Неподдерживаемое переключение.')
-    run.e.desktop.controller.remote(action,run.cancelled,expected=before)
-    return run.e.desktop.windows.active(run.e.desktop.windows.list()) or {}
+    return run.e.desktop.controller.remote(action,run.cancelled,expected=before)
 
 
 def copy(run,src,dst,expected):
@@ -226,7 +226,7 @@ def effect(run,chat,name,*args):
     try:
         result=run.call(name,*args)
     except (ValueError,OSError,InterruptedError) as exc:
-        cp.finish(FAILURE if isinstance(exc,DestinationExists) else UNKNOWN,'paused',error=type(exc).__name__)
+        cp.finish(FAILURE if isinstance(exc,(DestinationExists,SwitchNotSent)) else UNKNOWN,'paused',error=type(exc).__name__)
         raise
     if name=='copy':
         cp.finish(SUCCESS,'completed',revision=list(run.e.receipt.revision))

@@ -58,6 +58,15 @@ with TemporaryDirectory() as folder:
             print(out,flush=True)
         ask('Переключись на '+first['id'])
         assert windows.active(windows.list())['id']==first['id']
+        from unittest.mock import patch
+        real_list = windows.list
+        def children_only():
+            return [w for w in real_list() if w['pid'] in {first['pid'],second['pid']}]
+        with patch.object(windows,'list',side_effect=children_only):
+            ask('Нажми альт таб')
+            assert windows.active(real_list())['id']==second['id']
+            ask('Нажми alt + Tab')
+            assert windows.active(real_list())['id']==first['id']
         ask('Закрой окно '+first['id'])
         assert len(approvals)==1
         children[0].wait(3)

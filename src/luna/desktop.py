@@ -1,5 +1,6 @@
 """Deterministic desktop requests. Model output never dispatches actions."""
 import re
+from time import monotonic
 from concurrent.futures import ThreadPoolExecutor
 from .inventory import DesktopInventory
 from .metrics import timed
@@ -7,17 +8,50 @@ from .windows import WindowManager, DesktopController
 from .vision import VisionEngine
 
 
+FIREFOX = r'(?:fire\s*fox|фа[йи]?[еэ]?р[ -]?фокс)(?:е|а|у|ом)?'
+MODIFIER = r'(?:alt|альт|алт)'
+SEP = r'(?:\s*(?:[+＋‑–—-]|плюс)\s*|\s+)'
+
+
+def shortcut(q):
+    match = re.fullmatch(
+        r'(?:(?:а |теперь )?(?:нажми|выполни|сделай|прожми|жми|переключись (?:на|через)) '
+        r'(?:(?:сочетание|комбинацию) (?:клавиш )?|клавиши )?)?'
+        + MODIFIER + r'(?:' + SEP + r'(shift|шифт))?(?:' + SEP + r')?(?:tab|таб|тэб)'
+        r'(?:,? пожалуйста)?',q)
+    if match:
+        return 'alt-shift-tab' if match[1] else 'alt-tab'
+
+
 def route(question):
-    text = re.sub(r'^(?:луна,? )?(?:пожалуйста,? )?', '', question.strip(' !?.'),flags=re.I)
+    text = re.sub(r'^(?:(?:луна|luna),? )?(?:пожалуйста,? )?', '', ' '.join(question.split()).strip(' !?.'),flags=re.I)
     q = text.casefold().replace('ё','е')
+    if action:=shortcut(q):
+        return 'remote',action
+    if re.fullmatch(r'(?:переключи(?:сь)? (?:на |в )?(?:другое|следующее|предыдущее) окно|смени (?:активное )?окно|переключи окно)',q):
+        return 'remote','alt-tab'
+    if re.fullmatch(r'(?:открой|запусти) '+FIREFOX,q):
+        return 'launch','firefox'
+    if re.fullmatch(r'(?:переключись (?:на|в)|перейди (?:в|к)|активируй) (?:окно )?'+FIREFOX,q):
+        return 'switch','firefox'
+    browser = re.fullmatch(r'(?:(?:скажи|покажи|посмотри),? )?(?:что|какая (?:страница|вкладка)|какой сайт|какие вкладки|какие сайты)'
+                           r'(?: (?:сейчас|там|у меня|открыт[аоы]?|активна|в|во|на|браузере|окне|вкладке|странице|видно|изображено|написано|происходит|ты видишь))* '
+                           +FIREFOX+r'(?: (?:сейчас|у меня|открыт[аоы]?|активна|на экране))*(?: и что (?:на ней |там )?(?:изображено|видно|написано))?',q)
+    if browser or re.fullmatch(r'(?:посмотри|опиши|изучи|проанализируй) (?:содержимое |страницу |вкладку |окно |на страницу )?(?:в )?'+FIREFOX,q):
+        if 'какие вкладки' in q or 'какие сайты' in q:
+            return 'browser_tabs','firefox'
+        visual = re.search('изображено|видно|видишь|написано|происходит|опиши|изучи|проанализируй|содержимое',q)
+        if visual or not browser or q.startswith('посмотри') and 'открыт' not in q:
+            return 'browser_page','firefox'
+        return 'browser_title','firefox'
+    if re.fullmatch(r'(?:посмотри|покажи|опиши|осмотри)(?: на)? (?:мой )?(?:весь )?рабочий стол(?: целиком| без окон)?',q) and re.search('весь|целиком|без окон',q):
+        return 'wallpaper',''
     if q in ('останови управление','отзови управление','прекрати управление','останови управление компьютером'):
         return 'revoke',''
     if q in ('вернись назад','вернись обратно','вернись к предыдущему окну','вернись в предыдущее окно','верни предыдущее окно'):
         return 'back',''
     if q in ('переключись на следующее окно','перейди к следующему окну','переключись на следующее окно через alt+tab'):
         return 'remote','alt-tab'
-    if re.fullmatch(r'(?:(?:нажми|выполни|переключись (?:на|через)) )?alt\s*[+ -]\s*(?:shift\s*[+ -]\s*)?tab',q):
-        return 'remote','alt-shift-tab' if 'shift' in q else 'alt-tab'
     if re.fullmatch(r'(?:посмотри,? )?что (?:у меня )?(?:сейчас )?открыто',q):
         return 'windows',''
     if re.fullmatch(r'какое (?:приложение|окно) (?:сейчас )?открыто',q):
@@ -38,7 +72,7 @@ def route(question):
     if launch := re.fullmatch(r'(?:запусти|открой) (?:приложение )?(kate|dolphin|kcalc|калькулятор)',q):
         return 'launch','kcalc' if launch[1]=='калькулятор' else launch[1]
     switch = re.fullmatch(r'(?:переключись (?:в|на)|перейди (?:в|к)|активируй) (?:окно )?(.+?)( и (?:расскажи|посмотри|опиши|объясни).*)?',text,re.I)
-    if switch:
+    if switch and not re.search(r'\b(?:если|когда|не|или)\b',switch[1],re.I):
         return ('inspect' if switch[2] else 'switch'),switch[1]
     if re.search(r'\b(?:прочитай|исправь|сохрани|удали|запиши|переименуй|добавь|перемести)\b',q):
         return None
@@ -110,13 +144,73 @@ class DesktopAgent:
             raise ValueError('Источник · '+manager.source_name+'. Для обзора выбери «Экран → Монитор → Сменить источник».')
         return frame
 
-    def inspect(self,target,progress,cancelled):
-        self.monitor(cancelled)
+    def ready_monitor(self,progress,cancelled):
+        frame = self.monitor(cancelled)
+        manager = self.engine.screen
+        session = getattr(frame,'session',manager.stop_event)
+        def stopped():
+            return cancelled() or session.is_set() or session is not manager.stop_event
+        progress('', 'Подготовка зрения до переключения окон')
+        self.vision.warmup(stopped)
+        if stopped():
+            raise InterruptedError
+        return session
+
+    def desktop_view(self,progress,cancelled):
+        manager = self.engine.screen
+        session = self.ready_monitor(progress,cancelled)
+        with self.controller.action('Показать рабочий стол для одного снимка и вернуть окна',cancelled) as check:
+            restore = not self.windows.show_desktop()
+            check()
+            if session.is_set():
+                raise InterruptedError
+            try:
+                if restore:
+                    self.windows.show_desktop(True)
+                    if session.wait(.5):
+                        raise InterruptedError
+                check()
+                if not self.windows.show_desktop():
+                    raise ValueError('Рабочий стол не показан.')
+                deadline = monotonic()+4
+                def stopped():
+                    check()
+                    if monotonic()>deadline:
+                        raise ValueError('Не дождалась свежего кадра рабочего стола.')
+                    return False
+                frame, = manager.collect(1,stopped,expected_session=session)
+                if not self.windows.show_desktop():
+                    raise ValueError('Окна вернулись до завершения снимка.')
+            finally:
+                if restore:
+                    self.windows.show_desktop(False)
+        if cancelled() or session.is_set() or session is not manager.stop_event:
+            raise InterruptedError
+        return self.vision.analyze(frame,'Опиши видимые значки, подписи и фон рабочего стола на выбранном мониторе.',progress,cancelled)
+
+    def firefox(self,kind,items,question,progress,cancelled):
+        names = {'firefox','firefox-esr','org.mozilla.firefox'}
+        matches = [w for w in items if any(w.get(k,'').casefold() in names for k in ('app','resource'))]
+        if not matches:
+            return 'KWin не нашёл открытых окон Firefox.'
+        titles = ['Firefox · '+(w['title'] or 'без заголовка')+(' (свёрнуто)' if w['minimized'] else '') for w in matches]
+        if kind=='browser_tabs':
+            titles.append('KWin показывает заголовок текущей вкладки каждого окна. Фоновые вкладки недоступны.')
+        if kind=='browser_page':
+            if len(matches)>1:
+                return 'Какое окно Firefox посмотреть? Скажи «Переключись на <ID> и опиши окно».\n'+self.windows.format(matches)
+            try:
+                return self.inspect(matches[0],progress,cancelled,question)
+            except ValueError as exc:
+                titles.append('Не удалось проверить страницу. '+str(exc))
+        return '\n'.join(titles)
+
+    def inspect(self,target,progress,cancelled,question=None):
+        session = self.ready_monitor(progress,cancelled)
         self.controller.activate(target,cancelled)
-        session = self.engine.screen.stop_event
         if session.wait(.45) or cancelled():
             raise InterruptedError
-        frame = self.monitor(cancelled)
+        frame, = self.engine.screen.collect(1,cancelled,expected_session=session)
         active = self.windows.active(self.windows.list())
         if not active or active['id']!=target['id']:
             raise ValueError('Окно потеряло фокус. Кадр не передан модели.')
@@ -127,13 +221,14 @@ class DesktopAgent:
                 raise ValueError('Окно находится на другом мониторе. Смени источник.')
         elif len({w['output'] for w in self.windows.list()})>1:
             raise ValueError('Не удалось сопоставить окно с выбранным монитором.')
-        answer = self.vision.analyze(frame,'Опиши содержимое активного окна и что в нём происходит. Если оно не видно, скажи об этом.',progress,cancelled)
+        answer = self.vision.analyze(frame,question or 'Опиши содержимое активного окна и что в нём происходит. Если оно не видно, скажи об этом.',progress,cancelled)
         return 'Активное окно · '+active['app']+'\n'+answer
 
     @timed('tools')
     def run(self,request,question,progress,cancelled):
         kind, name = request
-        progress('', 'Рабочий стол · '+{'overview':'обзор','inventory':'файлы','remote':'ввод KDE',
+        progress('', 'Рабочий стол · '+{'overview':'обзор','inventory':'файлы','remote':'управление KDE',
+                    'wallpaper':'обзор без окон',
                     'back':'возврат','revoke':'отзыв доступа','inspect':'осмотр'}.get(kind,'окна KWin'))
         if cancelled():
             raise InterruptedError
@@ -148,6 +243,8 @@ class DesktopAgent:
             return self.controller.remote(name,cancelled)
         if kind=='shortcut':
             return 'Ищешь файл ярлыка .desktop или открытое окно приложения?'
+        if kind=='wallpaper':
+            return self.desktop_view(progress,cancelled)
         if kind=='inventory':
             return self.inventory.list(question,cancelled)
         if kind in ('overview','screen_overview'):
@@ -204,6 +301,8 @@ class DesktopAgent:
                     sections.insert(0,str(exc))
             return '\n\n'.join(sections)
         items = self.windows.list()
+        if kind.startswith('browser_'):
+            return self.firefox(kind,items,question,progress,cancelled)
         if kind=='previous_tab':
             return self.controller.previous_tab(items,cancelled)
         if kind=='close':

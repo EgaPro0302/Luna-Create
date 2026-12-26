@@ -13,13 +13,22 @@ SCRIPTING = 'org.kde.kwin.Scripting'
 BRIDGE = 'org.luna.WindowSnapshot'
 JS = """
 const windows = workspace.windowList().filter(w => (w.normalWindow || w.dialog) && !w.skipTaskbar);
+function eligible(w) {
+    return !w.minimized && !w.skipSwitcher &&
+        (!w.desktops.length || w.desktops.includes(workspace.currentDesktop)) &&
+        (!w.activities.length || w.activities.includes(workspace.currentActivity));
+}
 const target = windows.find(w => String(w.internalId) === TARGET);
-if (target && CLOSE_PID === null) workspace.activeWindow = target;
+const guard = GUARD;
+if (guard) {
+    if (target && target.pid === guard.pid && eligible(target) && workspace.activeWindow &&
+        String(workspace.activeWindow.internalId) === guard.before) workspace.activeWindow = target;
+} else if (target && CLOSE_PID === null) workspace.activeWindow = target;
 else if (target && target.pid === CLOSE_PID && target.closeable) target.closeWindow();
 const items = windows.map(w => ({
     id: String(w.internalId), title: String(w.caption).slice(0, 300),
     app: String(w.desktopFileName || w.resourceClass), resource: String(w.resourceClass),
-    active: w === workspace.activeWindow, minimized: w.minimized,
+    stack: w.stackingOrder, eligible: eligible(w), active: w === workspace.activeWindow, minimized: w.minimized,
     fullscreen: w.fullScreen, maximized: w.maximized, output: w.output ? w.output.name : '',
     rect: [w.frameGeometry.x, w.frameGeometry.y, w.frameGeometry.width, w.frameGeometry.height],
     cx: w.frameGeometry.x + w.frameGeometry.width/2, cy: w.frameGeometry.y + w.frameGeometry.height/2, pid: w.pid
@@ -30,7 +39,14 @@ callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", JSON.stringify(ite
 
 def snapshot(target):
     close_pid = None
-    if isinstance(target,dict):
+    guard = None
+    desktop = isinstance(target,dict) and 'desktop' in target
+    if desktop:
+        showing,target = target['desktop'],''
+    elif isinstance(target,dict) and 'focus' in target:
+        guard = dict(pid=target['pid'],before=target['before'])
+        target = target['focus']
+    elif isinstance(target,dict):
         close_pid,target = target['pid'],target['close']
         if type(close_pid)!=int or close_pid<=0 or not target:
             raise ValueError('Invalid close target')
@@ -44,6 +60,16 @@ def snapshot(target):
         params = GLib.Variant(signature, args) if signature else None
         return bus.call_sync(KWIN, path, interface, method, params, None,
                              Gio.DBusCallFlags.NONE, 2500, None)
+
+    def state():
+        return call('/KWin','org.freedesktop.DBus.Properties','Get','(ss)',(KWIN,'showingDesktop')).unpack()[0]
+
+    if desktop:
+        current = state()
+        if showing is None or current == showing:
+            return json.dumps(current)
+        if type(showing) is not bool:
+            raise ValueError('Invalid desktop state')
 
     owner, = bus.call_sync('org.freedesktop.DBus','/org/freedesktop/DBus','org.freedesktop.DBus',
                            'GetNameOwner',GLib.Variant('(s)',(KWIN,)),None,Gio.DBusCallFlags.NONE,2000,None).unpack()
@@ -60,7 +86,13 @@ def snapshot(target):
     name = 'luna-'+secrets.token_hex(12)
     with TemporaryDirectory(prefix='luna-kwin-') as directory:
         script = Path(directory)/'main.js'
-        script.write_text(JS.replace('CLOSE_PID',json.dumps(close_pid)).replace('TARGET',json.dumps(target)).replace('DEST',json.dumps(bus.get_unique_name())))
+        if desktop:
+            source = ('workspace.slotToggleShowDesktop();'
+                      'callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", "done");')
+        else:
+            source = (JS.replace('GUARD',json.dumps(guard)).replace('CLOSE_PID',json.dumps(close_pid))
+                      .replace('TARGET',json.dumps(target)))
+        script.write_text(source.replace('DEST',json.dumps(bus.get_unique_name())))
         number, = call('/Scripting', SCRIPTING, 'loadScript', '(ss)', (str(script), name)).unpack()
         if number < 0:
             raise RuntimeError('KWin refused script')
@@ -71,7 +103,7 @@ def snapshot(target):
             if not result:
                 raise TimeoutError('KWin did not return window metadata')
             GLib.source_remove(timer)
-            return result[0]
+            return json.dumps(state()) if desktop else result[0]
         finally:
             call('/Scripting', SCRIPTING, 'unloadScript', '(s)', (name,))
             bus.unregister_object(registration)

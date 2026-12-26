@@ -374,7 +374,7 @@ class Engine:
             if spec.conflict:
                 emit('Нужно только число или список имён?')
                 return 'Уточнение'
-            if spec.blocked and (action and action[0] in ('overview','screen_overview','inspect') or spec.visual):
+            if spec.blocked and (action and action[0] in ('overview','screen_overview','inspect','wallpaper','browser_page') or spec.visual):
                 emit('Без экрана могу проверить список по имени. Подойдёт?')
                 return 'Уточнение'
             if spec.visual and re.search(r'по расположению|по рядам|значок.*(?:слева|справа)',q):
@@ -429,8 +429,8 @@ class Engine:
                 self.completed_plan = (key,manifest)
                 emit(result)
                 return 'Локальные файлы'
-            overview = self.desktop and action==('screen_overview','')
-            if not overview and ((intent and visual_request(question)) or follow_screen):
+            explicit_desktop = self.desktop and action and action[0] in ('screen_overview','inventory','browser_title','browser_tabs','browser_page','wallpaper','remote')
+            if not explicit_desktop and ((intent and visual_request(question)) or follow_screen):
                 return screen_answer(self,question,emit,progress,cancelled)
             if re.match(r'^(?:луна,? )?(?:пожалуйста,? )?скопируй\b',question.strip(),re.I):
                 copy = re.fullmatch(r'(?:луна,? )?(?:пожалуйста,? )?скопируй (?:файл |документ )?'
@@ -465,7 +465,7 @@ class Engine:
                 emit(answer)
                 return 'Локальные файлы'
         if self.desktop:
-            if action and (action[0]=='revoke' or mode=='Авто' or mode=='Экран' and action[0] in ('overview','screen_overview','inspect')):
+            if action and (action[0]=='revoke' or mode=='Авто' or mode=='Экран' and action[0] in ('overview','screen_overview','inspect','wallpaper','browser_page')):
                 self.intent = 'Рабочий стол'
                 try:
                     if action[0]=='inventory':
@@ -505,7 +505,9 @@ class Engine:
                 emit(result)
                 from .vision import selected
                 from .config import model_label
-                return 'Рабочий стол' + (' · '+model_label(selected(self)) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
+                if action[0].startswith('browser_') and not result.startswith('Активное окно ·'):
+                    return 'Окна KWin'
+                return 'Рабочий стол' + (' · '+model_label(selected(self)) if action[0] in ('inspect','browser_page','wallpaper') or result.startswith('На мониторе ·') else '')
         if not spec.blocked and (mode=='Экран' or mode=='Авто' and intent):
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)

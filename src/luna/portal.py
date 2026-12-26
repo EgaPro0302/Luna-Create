@@ -197,7 +197,7 @@ REMOTE = 'org.freedesktop.portal.RemoteDesktop'
 def remote(action,target=None):
     """One visible, portal-authorized action. No text, buttons or arbitrary key codes."""
     moves = {'left':(-60,0), 'right':(60,0), 'up':(0,-60), 'down':(0,60)}
-    if action not in (*moves, 'alt-tab', 'alt-shift-tab') and not (action=='previous-tab' and target):
+    if action not in moves and not (action=='previous-tab' and target):
         raise ValueError
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     session = request(bus, 'CreateSession', '', (), interface=REMOTE,
@@ -218,19 +218,15 @@ def remote(action,target=None):
         if action in moves:
             notify('NotifyPointerMotion', 'dd', *moves[action])
         else:
-            if action=='previous-tab' or action.startswith('alt'):
-                # The portal may have changed focus during consent.
-                import subprocess
-                from pathlib import Path
-                response = subprocess.check_output(['/usr/bin/python3','-I',str(Path(__file__).with_name('kwin.py'))],timeout=5)
-                if not target or not any(w['active'] and w['id']==target and
-                         (action!='previous-tab' or w['resource'].casefold() in ('firefox','chromium','google-chrome'))
-                         for w in json.loads(response)):
-                    raise PermissionError
-            if action=='previous-tab':
-                keys = [29,104]
-            else:
-                keys = [56, 15] if action=='alt-tab' else [56, 42, 15]
+            # The portal may have changed focus during consent.
+            import subprocess
+            from pathlib import Path
+            response = subprocess.check_output(['/usr/bin/python3','-I',str(Path(__file__).with_name('kwin.py'))],timeout=5)
+            if not target or not any(w['active'] and w['id']==target and
+                    w['resource'].casefold() in ('firefox','chromium','google-chrome')
+                    for w in json.loads(response)):
+                raise PermissionError
+            keys = [29,104]
             held = []
             try:
                 for code in keys:
