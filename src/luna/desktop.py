@@ -23,6 +23,16 @@ def route(question):
     if re.fullmatch(r'какое (?:приложение|окно) (?:сейчас )?открыто',q):
         return 'active',''
     pointer = re.fullmatch(r'(?:сдвинь|перемести) (?:курсор|указатель|мышь) (влево|вправо|вверх|вниз)',q)
+    if q in ('открой браузер','запусти браузер','открой firefox','запусти firefox'):
+        return 'launch','firefox'
+    if q in ('открой vs code','запусти vs code','открой vscode','запусти vscode'):
+        return 'launch','code'
+    if q in ('открой предыдущую вкладку','переключись на предыдущую вкладку'):
+        return 'previous_tab',''
+    if q in ('закрой это окно','закрой активное окно'):
+        return 'close',''
+    if close:=re.fullmatch(r'закрой окно (.+)',text,re.I):
+        return 'close',close[1]
     if pointer:
         return 'remote',dict(влево='left',вправо='right',вверх='up',вниз='down')[pointer[1]]
     if launch := re.fullmatch(r'(?:запусти|открой) (?:приложение )?(kate|dolphin|kcalc|калькулятор)',q):
@@ -184,6 +194,11 @@ class DesktopAgent:
                     sections.insert(0,str(exc))
             return '\n\n'.join(sections)
         items = self.windows.list()
+        if kind=='previous_tab':
+            return self.controller.previous_tab(items,cancelled)
+        if kind=='close':
+            target = self.windows.match(items,name) if name else self.windows.active(items)
+            return self.controller.close_window(target,cancelled)
         if kind=='windows':
             if 'кроме' in question.casefold():
                 items = [w for w in items if w['app'].casefold()!='luna']

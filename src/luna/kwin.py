@@ -14,7 +14,8 @@ BRIDGE = 'org.luna.WindowSnapshot'
 JS = """
 const windows = workspace.windowList().filter(w => (w.normalWindow || w.dialog) && !w.skipTaskbar);
 const target = windows.find(w => String(w.internalId) === TARGET);
-if (target) workspace.activeWindow = target;
+if (target && CLOSE_PID === null) workspace.activeWindow = target;
+else if (target && target.pid === CLOSE_PID && target.closeable) target.closeWindow();
 const items = windows.map(w => ({
     id: String(w.internalId), title: String(w.caption).slice(0, 300),
     app: String(w.desktopFileName || w.resourceClass), resource: String(w.resourceClass),
@@ -28,6 +29,11 @@ callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", JSON.stringify(ite
 
 
 def snapshot(target):
+    close_pid = None
+    if isinstance(target,dict):
+        close_pid,target = target['pid'],target['close']
+        if type(close_pid)!=int or close_pid<=0 or not target:
+            raise ValueError('Invalid close target')
     if target and not re.fullmatch(r'\{?[0-9a-fA-F-]{36}\}?', target):
         raise ValueError('Invalid KWin id')
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
@@ -54,7 +60,7 @@ def snapshot(target):
     name = 'luna-'+secrets.token_hex(12)
     with TemporaryDirectory(prefix='luna-kwin-') as directory:
         script = Path(directory)/'main.js'
-        script.write_text(JS.replace('TARGET',json.dumps(target)).replace('DEST',json.dumps(bus.get_unique_name())))
+        script.write_text(JS.replace('CLOSE_PID',json.dumps(close_pid)).replace('TARGET',json.dumps(target)).replace('DEST',json.dumps(bus.get_unique_name())))
         number, = call('/Scripting', SCRIPTING, 'loadScript', '(ss)', (str(script), name)).unpack()
         if number < 0:
             raise RuntimeError('KWin refused script')

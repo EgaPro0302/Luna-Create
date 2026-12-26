@@ -194,10 +194,10 @@ def run(remember, restore, fps, width, source=1):
 REMOTE = 'org.freedesktop.portal.RemoteDesktop'
 
 
-def remote(action):
+def remote(action,target=None):
     """One visible, portal-authorized action. No text, buttons or arbitrary key codes."""
     moves = {'left':(-60,0), 'right':(60,0), 'up':(0,-60), 'down':(0,60)}
-    if action not in (*moves, 'alt-tab', 'alt-shift-tab'):
+    if action not in (*moves, 'alt-tab', 'alt-shift-tab') and not (action=='previous-tab' and target):
         raise ValueError
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     session = request(bus, 'CreateSession', '', (), interface=REMOTE,
@@ -218,7 +218,17 @@ def remote(action):
         if action in moves:
             notify('NotifyPointerMotion', 'dd', *moves[action])
         else:
-            keys = [56, 15] if action=='alt-tab' else [56, 42, 15]
+            if action=='previous-tab':
+                # After the portal dialog, verify the actual recipient before sending Ctrl+PageUp.
+                import subprocess
+                from pathlib import Path
+                response = subprocess.check_output(['/usr/bin/python3','-I',str(Path(__file__).with_name('kwin.py'))],timeout=5)
+                if not any(w['active'] and w['id']==target and w['resource'].casefold() in
+                           ('firefox','chromium','google-chrome') for w in json.loads(response)):
+                    raise PermissionError
+                keys = [29,104]
+            else:
+                keys = [56, 15] if action=='alt-tab' else [56, 42, 15]
             held = []
             try:
                 for code in keys:
@@ -236,8 +246,8 @@ def remote(action):
 
 if __name__ == '__main__':
     try:
-        if len(sys.argv)==2:
-            remote(sys.argv[1])
+        if len(sys.argv) in (2,3):
+            remote(*sys.argv[1:])
             send(done=True)
         else:
             run(**json.loads(sys.stdin.readline()))

@@ -109,15 +109,15 @@ class DesktopController:
         self.engine.access.settings().setValue('control',False)
 
     @contextmanager
-    def action(self, title, cancelled):
+    def action(self, title, cancelled, *, confirm=False):
         self.stop.clear()
         def check():
-            if cancelled() or self.stop.is_set():
+            if cancelled() or self.stop.is_set() or self.engine.access.preset in ('deny','read'):
                 raise InterruptedError
         e = self.engine
         if e.access.preset in ('deny','read'):
             raise ValueError('Управление запрещено в настройках доступа.')
-        if not e.access.settings().value('control',False,type=bool) and not e.approve(
+        if (confirm or not e.access.settings().value('control',False,type=bool)) and not e.approve(
                 'Управление компьютером',title,'Разрешить одно действие? Захват экрана и файлы имеют отдельные разрешения.'):
             raise ValueError('Управление не разрешено.')
         check()
@@ -132,16 +132,17 @@ class DesktopController:
             status = 'Выполнено'
         finally:
             self.busy = ''
-            e.access.record('Управление',title,status)
+            e.access.record('Управление','Закрытие окна' if confirm else title,status)
 
     def launch(self,name,cancelled):
         from PySide6.QtCore import QProcess
-        if name not in ('kcalc','kate','dolphin'):
+        if name not in ('kcalc','kate','dolphin','firefox','code'):
             raise ValueError('Приложение не разрешено.')
 
         def matches():
             return [w for w in self.windows.list()
-                    if w['app'].casefold() in (name,'org.kde.'+name)
+                    if w['app'].casefold() in (name,'org.kde.'+name,'org.mozilla.'+name)
+                    or name=='code' and w['app']=='VS Code'
                     or w.get('resource','').casefold()==name]
 
         existing = matches()
@@ -187,13 +188,43 @@ class DesktopController:
         self.activate(target,cancelled,True)
         return 'Возврат · '+target['app']
 
-    def remote(self,action,cancelled):
-        if action not in ('alt-tab','alt-shift-tab','left','right','up','down'):
+    def close_window(self,target,cancelled):
+        if not target or target.get('pid')==os.getpid() or target['app']=='Luna':
+            raise ValueError('Укажи другое окно по названию или идентификатору KWin.')
+        title = 'Закрыть окно '+target['app']+' · '+target['title'][:120]+'? Несохранённые изменения могут быть потеряны.'
+        with self.action(title,cancelled,confirm=True) as check:
+            current = self.windows.match(self.windows.list(),target['id'])
+            if any(current[k]!=target[k] for k in ('pid','id','app','title')):
+                raise ValueError('Окно изменилось. Закрытие отменено.')
+            check()
+            self.windows._query({'close':target['id'],'pid':target['pid']})
+            for _ in range(12):
+                check()
+                if not any(w['id']==target['id'] for w in self.windows.list()):
+                    return 'Окно закрыто · '+target['app']
+                self.stop.wait(.15)
+            raise ValueError('Окно осталось открытым. Проверь запрос на сохранение. Принудительного закрытия не было.')
+
+    def previous_tab(self,items,cancelled):
+        browsers = [w for w in items if w['resource'].casefold() in ('firefox','chromium','google-chrome')]
+        current = self.windows.active(browsers)
+        if not current and len(browsers)!=1:
+            raise ValueError('Нужен один браузер или активное окно браузера. Уточни окно.')
+        target = current or browsers[0]
+        if not current:
+            self.activate(target,cancelled)
+        return self.remote('previous-tab',cancelled,target)
+
+    def remote(self,action,cancelled,target=None):
+        if action not in ('alt-tab','alt-shift-tab','left','right','up','down') and not (target and action=='previous-tab'):
             raise ValueError('Недопустимое действие.')
         before = self.windows.active(self.windows.list()) if action.startswith('alt') else None
         with self.action('RemoteDesktop · '+action,cancelled) as check:
             check()
-            with subprocess.Popen(['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py')),action],
+            command = ['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py')),action]
+            if target:
+                command.append(target['id'])
+            with subprocess.Popen(command,
                                   stdin=subprocess.PIPE,stdout=subprocess.PIPE) as process:
                 try:
                     deadline = time.monotonic()+105
@@ -212,6 +243,13 @@ class DesktopController:
                     except subprocess.TimeoutExpired:
                         process.kill()
             check()
+            if target:
+                self.stop.wait(.35)
+                check()
+                after = self.windows.active(self.windows.list())
+                if not after or after['id']!=target['id'] or after['title']==target['title']:
+                    raise ValueError('Смена вкладки не подтверждена. Повторно клавиши не отправляла.')
+                return 'Заголовок браузера изменился · '+after['title'][:120]
             if not action.startswith('alt'):
                 return 'Команда перемещения указателя передана KDE.'
             self.stop.wait(.35)

@@ -166,3 +166,16 @@ class Scenarios(TestCase):
                   'Объясни как сделать снимок экрана','Без экрана объясни, что такое OCR'):
             self.assertIsNone(route(q))
             self.assertFalse(screen_intent(q))
+
+    def test_window_commands(self):
+        self.assertEqual(route('Открой браузер'),('launch','firefox'))
+        self.assertEqual(route('Открой VS Code'),('launch','code'))
+        self.assertEqual(route('Открой предыдущую вкладку'),('previous_tab',''))
+        self.assertIsNone(route('Что будет, если закрыть окно?'))
+        self.e.access.settings().setValue('control',True)
+        w = dict(app='Kate',title='Task',pid=5,active=True,id='temporary',resource='kate')
+        with patch.object(self.e.desktop.windows,'list',return_value=[w]), patch.object(self.e.desktop.windows,'_query') as send:
+            with self.assertRaises(ValueError):
+                self.ask('Закрой это окно')
+            self.e.approve.assert_called_once()
+            send.assert_not_called()
