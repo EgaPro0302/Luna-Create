@@ -287,6 +287,12 @@ class Engine:
 
     def _answer(self,history,question,paths,scope,emit,status,cancelled,progress):
         chat,previous,*settings = scope
+        if not paths:
+            from .arithmetic import answer as arithmetic
+            value = arithmetic(question)
+            if value is not None:
+                emit(value)
+                return 'Точная математика'
         self.screen_scope = (self.folder,chat,self.tool_root)
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer

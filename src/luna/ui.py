@@ -722,7 +722,7 @@ class Window(QWidget):
             name = 'Ты' if user else 'Luna'
             color = '#e2c6ff' if user else '#c9bedf'
             output = [f'<span style="color:{color};font-size:13px;font-weight:600">{name}</span>']
-            file_text = source in ('Источник · Локальные файлы','Источник · Рабочий стол')
+            file_text = source in ('Источник · Точная математика','Источник · Локальные файлы','Источник · Рабочий стол')
             if not user and source=='Источник · Интернет':
                 record = self.engine.web_sources.get((self.engine.folder,self.chat,self.engine.tool_root))
                 allowed = record[2] if record else ()
@@ -890,8 +890,10 @@ class Window(QWidget):
             self.close()
 
     def copy_last(self):
-        for role,text,_ in reversed(self.history):
+        for role,text,source in reversed(self.history):
             if role=='assistant':
+                if source=='Источник · Точная математика':
+                    text = text.rsplit('Ответ: ',1)[-1].rsplit(' = ',1)[-1]
                 QApplication.clipboard().setText(text)
                 return
 
