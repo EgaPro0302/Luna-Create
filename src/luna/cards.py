@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 from PySide6.QtCore import QProcess
 from .file_tools import components, directory, directory_root, regular, stamp, Receipt, TEXT
-from .documents import FORMATS
+from .documents import DOCUMENTS as FORMATS
 
 
 def checked(engine, item, preview=False):

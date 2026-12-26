@@ -133,3 +133,13 @@ class Scenarios(TestCase):
             weight.write_bytes(b'xyz')
             with self.assertRaises(ValueError):
                 verify(lambda:False)
+
+    def test_sources_are_data(self):
+        from luna.documents import read_chunks
+        path = self.root/'example.py'
+        path.write_text('raise RuntimeError("data")')
+        self.assertIn('RuntimeError',read_chunks(path)[0][1])
+        path = self.root/'bad.png'
+        path.write_text('wrong')
+        with self.assertRaises(ValueError):
+            read_chunks(path)

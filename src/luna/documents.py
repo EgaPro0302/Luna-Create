@@ -4,12 +4,37 @@ from threading import Lock
 from pathlib import Path
 from .router import classify
 
-FORMATS = '.md .txt .log .json .csv .pdf .docx .xlsx'.split()
+DOCUMENTS = '.md .txt .log .json .csv .pdf .docx .xlsx'.split()
+IMAGES = '.png .jpg .jpeg'.split()
+FORMATS = DOCUMENTS + IMAGES + '.py .go .rs .js .ts .cpp .h .toml .yaml .yml .sql'.split()
 
 def parts(path, cancelled=lambda:False, progress=lambda _:None, checkpoint=None):
     ext = path.suffix.lower()
     if ext not in FORMATS or not path.is_file() or path.stat().st_size > (100 if ext==".pdf" else 20)*1024**2:
         raise ValueError("Допустимый размер PDF — 100 МиБ, остальных документов — 20 МиБ.")
+    if ext in IMAGES:
+        from PySide6.QtGui import QImageReader
+        from .pdf_reader import run
+        import shutil
+        import tempfile
+        reader = QImageReader(str(path))
+        size = reader.size()
+        if (bytes(reader.format()) not in (b'png',b'jpeg') or size.isEmpty()
+                or size.width()*size.height()>20000000):
+            raise ValueError('Нужен PNG или JPEG до 20 мегапикселей.')
+        if not shutil.which('tesseract'):
+            raise ValueError('Для текста на изображениях нужен Tesseract.')
+        progress('Распознавание изображения')
+        with tempfile.TemporaryDirectory(prefix='luna-image-') as tmp:
+            safe = str(Path(tmp)/'page.png')
+            reader.setAutoTransform(True)
+            if not reader.read().save(safe,'PNG'):
+                raise ValueError('Не удалось декодировать изображение.')
+            text = run(['tesseract',safe,'stdout','-l','rus+eng'],cancelled).strip()
+        if not text:
+            raise ValueError('На изображении не распознан текст. Для графики нужен визуальный анализ.')
+        yield 'изображение · OCR',text
+        return
     if ext in ('.docx','.xlsx'):
         with zipfile.ZipFile(path) as archive:
             if sum(i.file_size for i in archive.infolist()) > 80*1024**2:

@@ -13,7 +13,7 @@ import unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 
-from .documents import parts, FORMATS
+from .documents import parts, DOCUMENTS as FORMATS
 
 ACTIONS = {
     'list_directory': 'Просмотр папки', 'search_files': 'Поиск файлов',
