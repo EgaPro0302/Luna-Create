@@ -62,7 +62,9 @@ def route(request, policy, default, warm=None):
     candidates = [m for m in choices if available>=catalog[m].ram*GIB]
     if not candidates:
         return choices[0]  # Engine.start checks RAM again and reports the minimum.
-    if not heavy and warm in candidates:
+    if request.intent=='Сравнение' and not request.paths and LARGER_MODEL in candidates:
+        return LARGER_MODEL
+    if not heavy and warm==default and warm in candidates:
         return warm
     return candidates[-1] if heavy else candidates[0]
 

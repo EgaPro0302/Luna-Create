@@ -17,11 +17,13 @@ def timed(attribute):
             trace = current.get()
             if trace is None:
                 return fn(*args,**kwargs)
+            previous = args[0].process if attribute=='startup' else None
             start = perf_counter()
             try:
                 return fn(*args,**kwargs)
             finally:
-                setattr(trace,attribute,getattr(trace,attribute)+(perf_counter()-start))
+                if attribute!='startup' or args[0].process is not previous:
+                    setattr(trace,attribute,getattr(trace,attribute)+(perf_counter()-start))
         return measured
     return decorate
 

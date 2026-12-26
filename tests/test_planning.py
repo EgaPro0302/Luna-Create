@@ -39,8 +39,10 @@ class Planning(unittest.TestCase):
         self.assertEqual(list(map(public_name,names)),['Luna Lite','Luna Medium','Luna Max'])
         with patch('luna.core.available_models',return_value=names), patch('luna.resources.memory') as ram:
             ram.return_value = {'MemAvailable':8*1024**3}
-            self.assertEqual(route(analyze('Привет',[],[]),'Авто',MODEL,LARGER_MODEL),LARGER_MODEL)
+            self.assertEqual(route(analyze('Привет',[],[]),'Авто',LARGER_MODEL,LARGER_MODEL),LARGER_MODEL)
             self.assertEqual(route(analyze('Обоснуй',[],[]),'Авто',MODEL,MODEL),PROFILE)
+            self.assertEqual(route(analyze('Сравни 3 и 5',[],[]),'Авто',MODEL,MODEL),LARGER_MODEL)
+            self.assertEqual(route(analyze('Как дела?',[],[]),'Авто',MODEL,LARGER_MODEL),MODEL)
             ram.return_value = {'MemAvailable':2*1024**3}
             self.assertEqual(route(analyze('Обоснуй',[],[]),'Авто',MODEL,PROFILE),MODEL)
 

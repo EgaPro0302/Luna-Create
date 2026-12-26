@@ -74,7 +74,7 @@ class Engine:
         current = identity()
         if self.process and self.process.poll() is None:
             try:
-                if self.identity==current:
+                if self.identity==current and all(current[-1]):
                     with self.client() as client:
                         if client.get('/health',timeout=3).is_success:
                             return
@@ -84,6 +84,8 @@ class Engine:
         self.identity = None
         Path(self.sock).unlink(missing_ok=True)
         model = paths[self.model][0]
+        if self.model==NAME and any(item is None for item in current[-1]):
+            raise ValueError('Нет весов для базового зрения.')
         from .resources import memory,GIB
         from .config import profiles
         minimum = 3 if self.model==NAME else profiles()[q.PROFILE if self.model==q.VISION else self.model].ram

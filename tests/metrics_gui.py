@@ -36,6 +36,7 @@ with tempfile.TemporaryDirectory() as tmp:
         data=json.loads(w.db.execute('SELECT data FROM response_metrics').fetchone()[0])
         print(data,flush=True)
         assert 0<data['ttft']<data['total'] and data['rate']>0
+        assert data['startup']==0
         assert 'tok/s' in w.view.toPlainText()
         desktop=root/'Desktop'
         desktop.mkdir()
