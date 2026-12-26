@@ -29,6 +29,7 @@ class Engine:
         self.created_files = {}
         self.receipts = {}
         self.receipt = None
+        self.pending_plan = self.completed_plan = None
         self.selections = {}
         self.request_id = ''
         self.seen_requests = set()
@@ -282,6 +283,23 @@ class Engine:
         key = (self.folder,chat,self.tool_root)
         from .scaffold import target, build as build_project
         manifest = target(question) if mode=='Авто' and not paths else None
+        resume = not paths and mode=='Авто' and re.fullmatch(
+            r'продолж(?:ай|и)(?: предыдущую задачу| задачу| план)?[.!]?',question.strip(),re.I)
+        if resume and self.pending_plan and self.pending_plan[0]==key:
+            manifest = self.pending_plan[1]
+        elif resume and 'задач' in question.lower():
+            raise ValueError('В этом диалоге нет прерванного плана. Уточни задачу.')
+        if not paths and re.fullmatch(r'отмени последнее действие[.!]?',question.strip(),re.I):
+            emit('Автоматический откат недоступен. Файлы и окна оставлены без изменений.')
+            return 'Проверка действий'
+        if not paths and re.fullmatch(r'ты точно это сделал[а]?[?!.]*',question.strip(),re.I):
+            if not self.completed_plan or self.completed_plan[0]!=key:
+                emit('Нет подтверждённого плана для повторной проверки. Уточни действие.')
+            else:
+                from .scaffold import recheck
+                emit(recheck(self,self.completed_plan[1],cancelled))
+            return 'Проверка действий'
+        self.completed_plan = None
         from .desktop import route as desktop_route
         from .screen_detail import follow_region,visual_request
         action = desktop_route(question)
@@ -301,7 +319,16 @@ class Engine:
                 if not self.tool_root:
                     raise ValueError('Выбери папку проекта в настройках доступа.')
                 self.intent = 'Проект'
-                emit(build_project(self,chat,manifest,progress,cancelled))
+                self.pending_plan = (key,manifest)
+                try:
+                    result = build_project(self,chat,manifest,progress,cancelled)
+                except (InterruptedError,ValueError):
+                    if self.access:
+                        self.access.record('План',manifest[0],'Прерван')
+                    raise
+                self.pending_plan = None
+                self.completed_plan = (key,manifest)
+                emit(result)
                 return 'Локальные файлы'
             overview = self.desktop and action==('screen_overview','')
             if not overview and ((intent and visual_request(question)) or follow_screen):
@@ -356,6 +383,7 @@ class Engine:
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)
         if request.reset:
+            self.pending_plan = None
             self.last_files.pop(key,None)
             self.selections.pop(key,None)
             self.receipts.pop(key,None)

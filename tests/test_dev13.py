@@ -73,3 +73,15 @@ class Scenarios(TestCase):
         self.assertTrue(f.fresh)
         m.stop()
         self.assertFalse(f.fresh)
+
+    def test_resume_and_verify(self):
+        def cancel():
+            return (self.root/'demo/a.txt').exists()
+        with self.assertRaises(InterruptedError):
+            self.e.answer([],'Создай папку demo, файлы a.txt «А», b.txt «Б»',[],(1,False),Mock(),Mock(),cancel)
+        self.assertIn('проверен',self.ask('Продолжай предыдущую задачу'))
+        self.assertIn('файлов 2',self.ask('Ты точно это сделал?'))
+        (self.root/'demo/b.txt').write_text('Х')
+        with self.assertRaises(ValueError):
+            self.ask('Ты точно это сделал?')
+        self.assertEqual((self.root/'demo/b.txt').read_text(),'Х')

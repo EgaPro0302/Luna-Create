@@ -153,3 +153,25 @@ def build(engine,chat,manifest,progress,cancelled):
     except OSError as exc:
         raise ValueError('Не удалось проверить проект. Проверь доступ и пути. Созданные файлы сохранены.') from exc
     return f'Проект проверен · {root/name}\n'+'\n'.join(files)
+
+
+def recheck(engine,manifest,cancelled):
+    """Reopen generated files for comparison. Never repair during verification."""
+    name,files,_ = manifest
+    root = validate_root(engine.tool_root)
+    with directory_root(root) as base:
+        for path,expected in files.items():
+            if cancelled():
+                raise InterruptedError
+            if not engine.access.allows(root,'read_file'):
+                raise ValueError('Нет доступа для проверки.')
+            *parents,leaf = path.split('/')
+            try:
+                with directory(base,[name,*parents]) as fd:
+                    info = regular(fd,leaf)
+                    if info.st_size!=len(expected.encode()) or snapshot(fd,leaf,info)!=expected.encode():
+                        raise ValueError('Содержимое изменилось · '+path)
+            except OSError as exc:
+                raise ValueError('Не удалось проверить '+path) from exc
+    engine.access.record('Повторная проверка',name,'Выполнено')
+    return f'Содержимое проверено · {name} · файлов {len(files)}'
