@@ -64,11 +64,12 @@ class Results(QObject):
         self.thread = root = QFrame(shell.body,objectName='fileThread')
         root.hide()
         self.ask = text(root,'',18,'#f0ecfc')
-        self.ask.setStyleSheet(self.ask.styleSheet()+';background:#292735;border:1px solid #393648;border-radius:20px;border-bottom-right-radius:5px;padding:0 21px')
+        self.ask.setStyleSheet(self.ask.styleSheet()+';background:#292735;border:1px solid #393648;border-radius:20px;border-bottom-right-radius:5px;padding:0 21px;letter-spacing:-.24px')
         self.logo = QLabel(root)
         self.logo.setPixmap(pix('logo',35))
         self.brand = text(root,'Luna',19,bold=True)
         self.answer = text(root,'',19)
+        self.answer.setStyleSheet(self.answer.styleSheet()+';letter-spacing:-.24px')
         for field in (self.ask,self.answer):
             field.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.rows = QListWidget(root,objectName='fileRows')
@@ -118,12 +119,12 @@ class Results(QObject):
         q = self.s.preview
         self.panel.setVisible(q>0)
         self.panel.setGeometry(round(W-432*q),74,432,h-74)
-        height = min(420,h-360)
-        self.paper.setGeometry(26,128,380,height)
-        self.body.setGeometry(23,93,334,height-107)
+        height = min(419,h-360)
+        self.paper.setGeometry(27,128,379,height)
+        self.body.setGeometry(23,90,333,height-104)
         self.meta.setGeometry(26,146+height,240,24)
         self.mode.setGeometry(310,146+height,99,24)
-        self.open.setGeometry(26,193+height,380,48)
+        self.open.setGeometry(27,194+height,379,48)
         if not self.items:
             return
         w = self.w

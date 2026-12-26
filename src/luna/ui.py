@@ -47,8 +47,14 @@ def row(layout):
 
 class Input(QPlainTextEdit):
     submit = Signal()
+    composing = False
+
+    def inputMethodEvent(self,event):
+        self.composing = bool(event.preeditString())
+        super().inputMethodEvent(event)
+
     def keyPressEvent(self,event):
-        if event.key() in (Qt.Key_Return,Qt.Key_Enter) and not event.modifiers():
+        if not self.composing and event.key() in (Qt.Key_Return,Qt.Key_Enter) and not event.modifiers():
             self.submit.emit()
         else:
             super().keyPressEvent(event)
@@ -1137,6 +1143,27 @@ class Window(QWidget):
             self.notice.setText(f'{kind} сохранена в текущем проекте')
             self.notice.setStyleSheet('color:#9bc9b7')
             return
+        forget = re.fullmatch(r'(?:забудь факт|удали из памяти)[ :,]+(.+)',q,re.I)
+        if forget:
+            from .memory import facts,canonical
+            wanted = canonical(forget[1].strip(' «»"'))
+            matches = [(key,body) for key,_,body in facts(self.db) if canonical(body)==wanted]
+            if len(matches)!=1:
+                self.notice.setText('Укажи точный текст одной записи из раздела «Память».')
+                return
+            key,body = matches[0]
+            confirm = QMessageBox(QMessageBox.Question,'Память',
+                'Удалить этот факт и историю его правок? Текст прежних диалогов сохранится.\n\n'+body,
+                QMessageBox.Yes|QMessageBox.No,self)
+            confirm.setTextFormat(Qt.PlainText)
+            confirm.setDefaultButton(QMessageBox.No)
+            if confirm.exec()==QMessageBox.Yes:
+                with self.db:
+                    removed = self.db.execute('DELETE FROM facts WHERE id=? AND body=?',(key,body)).rowcount
+                self.input.clear()
+                self.save_draft()
+                self.notice.setText('Факт удалён.' if removed else 'Запись изменилась. Проверь память.')
+            return
         command = COMMAND.match(q)
         if command:
             try:
@@ -1312,6 +1339,7 @@ class Window(QWidget):
             self.close()
 
     def closeEvent(self,event):
+        self.screen_timer.stop()
         self.kit.files.clear()
         self.engine.desktop.controller.stop.set()
         self.control_stop.hide()

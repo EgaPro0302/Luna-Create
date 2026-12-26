@@ -101,6 +101,34 @@ with tempfile.TemporaryDirectory() as tmp, patch('luna.engine.Engine.start'):
         wait(.85)
         assert not w.history
         shot('15')
+        from PySide6.QtCore import QTimer
+        from PySide6.QtGui import QInputMethodEvent
+        from PySide6.QtWidgets import QMessageBox
+        from luna.memory import facts
+        w.input.setPlainText('Запомни: люблю поездки на поезде')
+        app.sendEvent(w.input,QInputMethodEvent('т',[]))
+        QTest.keyClick(w.input,Qt.Key_Return)
+        assert not facts(w.db)
+        app.sendEvent(w.input,QInputMethodEvent())
+        w.input.setPlainText('Запомни: люблю поездки на поезде')
+        w.send()
+        assert len(facts(w.db))==1
+        w.input.setPlainText('Забудь факт: люблю поездки на поезде')
+        for choice in (QMessageBox.No,QMessageBox.Yes):
+            QTimer.singleShot(20,lambda: app.activeModalWidget().button(choice).click())
+            w.send()
+            assert bool(facts(w.db))==(choice==QMessageBox.No)
+        assert not w.db.execute('SELECT * FROM fact_log').fetchall()
+        with w.db:
+            for index in range(100):
+                w.db.execute("INSERT INTO chats VALUES(NULL,?,datetime('now'))",(str(index)+' Диалог'*25,))
+        w.reload(w.chat)
+        if app.platformName()=='offscreen':
+            for width,height in ((1280,720),(1920,1080)):
+                w.resize(width,height)
+                wait(.3)
+                assert w.kit.panel.rect().contains(w.input.geometry())
+                assert w.rect().contains(w.kit.panel.mapTo(w,w.kit.panel.rect().bottomRight()))
         print('Qt input, inventory, preview, revision, Esc, Ctrl+N OK')
     finally:
         w.close()

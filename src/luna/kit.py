@@ -455,7 +455,9 @@ class Shell(QObject):
             w.stop_screen.setAccessibleName(action)
             self.adjust()
         w.stop_screen.setEnabled(not self.stopping)
-        self.local.setToolTip(w.state.text()+' · '+w.usage.text())
+        from .config import model_label
+        self.local.setToolTip(w.state.text()+' · '+w.usage.text()+'\n'+model_label(w.engine.model)
+                              +'\n'+model_label(w.engine.vision_model)+' · '+title)
         key = (busy,w.notice.text(),w.sidebar.isHidden(),w.isMinimized(),w.effects['reduce'])
         if hasattr(w,'kit') and self.previous_layout!=key:
             self.previous_layout = key
@@ -511,7 +513,7 @@ class Shell(QObject):
                 b.full = b.text()
                 b.setToolTip(b.full.strip())
             b.setText('' if narrow else b.full)
-        pos(self.group,31,y-33,232,22)
+        pos(self.group,31,y-29,232,22)
         history = y+3*step+(25 if short else 54)
         pos(self.today,31,history-29,230,22)
         bottom = H-200
@@ -562,7 +564,7 @@ class Shell(QObject):
         pos(w.go,width-63+inset,h-62+inset,44-2*inset,44-2*inset)
         if w.job is None:
             w.go.setEnabled(bool(w.input.toPlainText().strip() or w.paths()))
-        pos(self.safe,x,H-55,width,38)
+        pos(self.safe,x,H-46,width,20)
         pos(w.notice,x,y+h+1,width,38)
         self.safe.setVisible(not w.notice.text())
         w.notice.setVisible(bool(w.notice.text()))
