@@ -23,15 +23,36 @@ def shortcut(q):
         return 'alt-shift-tab' if match[1] else 'alt-tab'
 
 
+def application_command(q):
+    """Match complete requests only. Keep the original file and window names intact."""
+    command = re.sub(r',? пожалуйста$','',q)
+    command = re.sub(r',? пожалуйста,? ', ' ',command)
+    if re.fullmatch(r'(?:аль?т[ -]?(?:абнись|табнись|тб)|перейди (?:в другое окно|к другому окну))',command):
+        return 'remote','alt-tab'
+    if command in ('перейди обратно','нет, верни предыдущее окно','нет верни предыдущее окно'):
+        return 'back',''
+    if re.fullmatch(r'можно (?:мне )?(?:лису|'+FIREFOX+r') открыть',command):
+        return 'launch','firefox'
+    target = re.fullmatch(r'(?:(?:открой|запусти)|(?:можешь|можно) (?:открыть|запустить)) '
+                          r'(?:мне )?(?:(?:приложение|браузер) )?(.+)',command)
+    if not target:
+        return
+    name = target[1]
+    if re.fullmatch(FIREFOX,name) or name in ('лису','с лисой'):
+        return 'launch','firefox'
+    if name in ('vs code','vscode','kate','dolphin','kcalc','калькулятор'):
+        return 'launch',{'vs code':'code','vscode':'code','калькулятор':'kcalc'}.get(name,name)
+
+
 def route(question):
-    text = re.sub(r'^(?:(?:луна|luna),? )?(?:пожалуйста,? )?', '', ' '.join(question.split()).strip(' !?.'),flags=re.I)
+    text = re.sub(r'^(?:(?:луна?|luna),? )?(?:пожалуйста,? )?', '', ' '.join(question.split()).strip(' !?.'),flags=re.I)
     q = text.casefold().replace('ё','е')
+    if command:=application_command(q):
+        return command
     if action:=shortcut(q):
         return 'remote',action
     if re.fullmatch(r'(?:переключи(?:сь)? (?:на |в )?(?:другое|следующее|предыдущее) окно|смени (?:активное )?окно|переключи окно)',q):
         return 'remote','alt-tab'
-    if re.fullmatch(r'(?:открой|запусти) '+FIREFOX,q):
-        return 'launch','firefox'
     if re.fullmatch(r'(?:переключись (?:на|в)|перейди (?:в|к)|активируй) (?:окно )?'+FIREFOX,q):
         return 'switch','firefox'
     browser = re.fullmatch(r'(?:(?:скажи|покажи|посмотри),? )?(?:что|какая (?:страница|вкладка)|какой сайт|какие вкладки|какие сайты)'
@@ -59,8 +80,6 @@ def route(question):
     pointer = re.fullmatch(r'(?:сдвинь|перемести) (?:курсор|указатель|мышь) (влево|вправо|вверх|вниз)',q)
     if q in ('открой браузер','запусти браузер','открой firefox','запусти firefox'):
         return 'launch','firefox'
-    if q in ('открой vs code','запусти vs code','открой vscode','запусти vscode'):
-        return 'launch','code'
     if q in ('открой предыдущую вкладку','переключись на предыдущую вкладку'):
         return 'previous_tab',''
     if q in ('закрой это окно','закрой активное окно'):
@@ -69,8 +88,6 @@ def route(question):
         return 'close',close[1]
     if pointer:
         return 'remote',dict(влево='left',вправо='right',вверх='up',вниз='down')[pointer[1]]
-    if launch := re.fullmatch(r'(?:запусти|открой) (?:приложение )?(kate|dolphin|kcalc|калькулятор)',q):
-        return 'launch','kcalc' if launch[1]=='калькулятор' else launch[1]
     switch = re.fullmatch(r'(?:переключись (?:в|на)|перейди (?:в|к)|активируй) (?:окно )?(.+?)( и (?:расскажи|посмотри|опиши|объясни).*)?',text,re.I)
     if switch and not re.search(r'\b(?:если|когда|не|или)\b',switch[1],re.I):
         return ('inspect' if switch[2] else 'switch'),switch[1]

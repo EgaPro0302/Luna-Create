@@ -15,6 +15,19 @@ def window(app, stack, active=False):
 
 
 class DesktopCommands(TestCase):
+    def test_speech(self):
+        for phrase in ('Лун, запусти мне, пожалуйста, фаер фокс','Лун, можно мне лису открыть?',
+                       'Открой приложение Файрфокс, пожалуйста','Можешь открыть Firefox?',
+                       'запусти браузер с лисой','Луна, открой браузер Firefox'):
+            self.assertEqual(route(phrase),('launch','firefox'),phrase)
+        for phrase in ('альтабнись','альт табнись','альт тб','перейди в другое окно'):
+            self.assertEqual(route(phrase),('remote','alt-tab'))
+        self.assertEqual(route('перейди обратно'),('back',''))
+        for phrase in ('не открывай Firefox','что значит альтабнуться?','открой файл Firefox.txt',
+                       'напиши фразу “запусти Firefox”','не открывай Firefox, открой VS Code',
+                       'как открыть приложение Firefox?', 'запусти Firefox или Kate'):
+            self.assertIsNone(route(phrase),phrase)
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
