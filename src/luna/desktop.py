@@ -37,6 +37,8 @@ def route(question):
     named = re.fullmatch(r'в каком окне открыт[ао]? (.+)',text,re.I)
     if named:
         return 'named',named[1]
+    if re.fullmatch(r'что (?:у меня )?(?:сейчас )?(?:у меня )?открыто (?:у меня )?на (?:экране|мониторе)',q):
+        return 'screen_overview',''
     from .screen_detail import visual_request
     if visual_request(q):
         return None
@@ -122,7 +124,8 @@ class DesktopAgent:
             return self.controller.remote(name,cancelled)
         if kind=='inventory':
             return self.inventory.list(question,cancelled)
-        if kind=='overview':
+        if kind in ('overview','screen_overview'):
+            include_files = kind=='overview'
             sections = []
             def files():
                 if not trusted and not re.search(r'файл|папк|папок|проект',question,re.I):
@@ -151,11 +154,14 @@ class DesktopAgent:
             frame = None if live else grab()
             with ThreadPoolExecutor(max_workers=2,thread_name_prefix='desktop') as pool:
                 window_task = pool.submit(windows)
-                trusted = self.engine.access.allows(self.inventory.root,'list_directory')
+                trusted = include_files and self.engine.access.allows(self.inventory.root,'list_directory')
                 file_task = pool.submit(files) if trusted else None
                 if live:
                     frame = grab()
-                for obtain in (window_task.result,file_task.result if file_task else files):
+                sources = [window_task.result]
+                if include_files:
+                    sources.append(file_task.result if file_task else files)
+                for obtain in sources:
                     try:
                         sections.append(obtain())
                     except InterruptedError:

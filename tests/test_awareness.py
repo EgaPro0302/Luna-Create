@@ -34,6 +34,15 @@ class Awareness(unittest.TestCase):
         self.engine.answer([],q,[],(1,False),result.append,Mock(),lambda:False)
         return ''.join(result)
 
+    def test_screen_summary_no_inventory(self):
+        self.engine.access.grant(self.root)
+        with patch.object(self.agent,'monitor',side_effect=ValueError('Монитор недоступен')), \
+             patch.object(self.agent.inventory,'list',side_effect=AssertionError), \
+             patch.object(self.agent.windows,'list',return_value=[dict(active=True,app='Kate',title='notes')]):
+            result = self.ask('Что сейчас открыто у меня на экране?')
+            self.assertIn('Kate',result)
+            self.assertIn('Монитор недоступен',result)
+
     def test_app_scope(self):
         self.assertEqual(route('Запусти калькулятор'),('launch','kcalc'))
         self.assertIsNone(route('Запусти kate --help'))
@@ -58,6 +67,10 @@ class Awareness(unittest.TestCase):
         self.assertEqual(self.ask('Последние 5 изменённых файлов на рабочем столе').splitlines(),
                          [f'{n:03}.txt' for n in range(104,99,-1)])
         self.assertEqual(self.ask('Количество файлов'),'105')
+        for name in ('A','B','C'):
+            (self.root/name).mkdir()
+        self.assertEqual(self.ask('Первые 2 папки'),'A/\nB/')
+        self.assertEqual(self.ask('Количество папок'),'3')
         self.assertEqual(route('Название активного окна')[0],'title')
 
     def test_routing(self):

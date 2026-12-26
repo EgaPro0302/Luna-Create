@@ -88,7 +88,7 @@ def order_question(q):
              r'как называ(?:ется|ются)|как зовут|что за),? )*'
              rf'(?:{number} )?{rank}(?: {number})?'
              r'(?:,? (?:каждый с новой строки|только названия?|пожалуйста))?')
-    reference = re.search(r'\b(?:файл\w*|папк\w*|из них|названи\w*)\b',q)
+    reference = re.search(r'\b(?:файл\w*|папк\w*|папок|из них|названи\w*)\b',q)
     numeric = re.fullmatch(r'(?:(?:а|и|теперь|покажи|назови|как называется) )*(?:с |№\s*|номер )?\d+[\dа-я ‑–-]*',q)
     return bool(reference or re.fullmatch(short,q) or numeric or 'предпоследн' in q) and position(q) is not None
 
@@ -133,7 +133,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
     if not (count or all_names or reading or order_question(q)):
         return
     pick = slice(0,100) if count or all_names else position(q)
-    if pick is None or 'измен' in q or 'папк' in q:
+    if pick is None or 'измен' in q or 'папк' in q or 'папок' in q:
         return
     entries = engine.selections.get(key)
     if (entries is None and not reading and engine.desktop and previous_desktop_list(history)):

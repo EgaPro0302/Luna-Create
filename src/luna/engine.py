@@ -301,7 +301,9 @@ class Engine:
                 emit(build_project(self,chat,name,progress,cancelled))
                 return 'Локальные файлы'
             from .screen_detail import follow_region,visual_request
-            if (intent and visual_request(question)) or follow_region(question,history):
+            from .desktop import route as desktop_route
+            overview = self.desktop and intent and desktop_route(question)==('screen_overview','')
+            if not overview and ((intent and visual_request(question)) or follow_region(question,history)):
                 return screen_answer(self,question,emit,progress,cancelled)
             from .cards import opening
             opened = opening(self,key,question,cancelled)
@@ -324,7 +326,7 @@ class Engine:
         if self.desktop:
             from .desktop import route as desktop_route
             action = desktop_route(question)
-            if action and (action[0]=='revoke' or mode=='Авто' or mode=='Экран' and action[0] in ('overview','inspect')):
+            if action and (action[0]=='revoke' or mode=='Авто' or mode=='Экран' and action[0] in ('overview','screen_overview','inspect')):
                 self.intent = 'Рабочий стол'
                 try:
                     if action[0]=='inventory':
