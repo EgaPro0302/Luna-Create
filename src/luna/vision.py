@@ -120,20 +120,13 @@ def changes(first, last):
     """Exact bounding box and count at capture resolution. No pixel thresholds for reuse."""
     if first==last:
         return None
-    import numpy as np
+    from .native_backend import rgba_diff
     a,b = (decoded(data).convertToFormat(QImage.Format_RGBA8888) for data in (first,last))
     if a.isNull() or b.isNull():
         raise ValueError('Повреждённый кадр.')
     if a.size()!=b.size():
         return 0,0,b.width(),b.height(),b.width()*b.height()
-    def pixels(image):
-        return np.frombuffer(image.constBits(),dtype=np.uint32).reshape(image.height(),image.width())
-    diff = pixels(a)!=pixels(b)
-    ys = np.flatnonzero(diff.any(axis=1))
-    if not ys.size:
-        return None
-    xs = np.flatnonzero(diff.any(axis=0))
-    return int(xs[0]),int(ys[0]),int(xs[-1]+1),int(ys[-1]+1),int(diff.sum())
+    return rgba_diff(a.constBits(),b.constBits(),a.width(),a.height(),a.bytesPerLine())
 
 
 def capture(cancelled, manager, count, guard=None):

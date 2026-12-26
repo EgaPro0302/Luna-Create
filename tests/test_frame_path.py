@@ -56,6 +56,7 @@ class Frames(unittest.TestCase):
         self.send(self.a)
         frame=self.m.frames[-1][1]
         engine=MagicMock(screen=self.m,access=self.m.access)
+        engine.vision.process.poll.return_value=None
         frame.sampled-=4
         with patch('luna.vision.describe',side_effect=AssertionError),self.assertRaisesRegex(ValueError,'устарел'):
             VisionEngine(engine).analyze(frame,'q',MagicMock(),lambda:False)

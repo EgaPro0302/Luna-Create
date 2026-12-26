@@ -12,3 +12,4 @@ screenshots/
 .install.*/
 
 assets/audio/*.wav
+native/luna_native/target/
