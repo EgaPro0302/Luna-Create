@@ -603,6 +603,7 @@ class Window(QWidget):
         self.find.clear()
         if self.chat and not self.history and not self.paths() and not self.input.toPlainText():
             self.input.setFocus()
+            self.cue("new")
             return
         with self.db:
             key = self.db.execute("INSERT INTO chats VALUES(NULL,'Новый диалог',datetime('now','localtime'))").lastrowid
@@ -756,13 +757,14 @@ class Window(QWidget):
                     output.append(f'<p><a style="color:#ccaaff" href="source:{key}">{title}</a> '
                                   f'<span style="color:#a49bb4">{html.escape(body[:95])}</span></p>')
             elif source and not file_text:
+                # Older vision receipts included internal identifiers. Leave stored data untouched.
+                if not user:
+                    source = re.sub(r' · Qwen[\w.-]+ · Q4_K_M(?= · (?:зрение|текст))','',source)
                 output.append('<p style="color:#B6AFC4;font-size:13px">'+html.escape(source).replace('\n','<br>')+'</p>')
             metric = ''
             if not user and stats.get(mid):
                 data = json.loads(stats[mid])
                 metric = caption(data)
-                if data.get("models"):
-                    metric += " · "+", ".join(s["base"]+" "+s["quantization"] for s in data["models"])
                 output.append('<p style="color:#aaa8bd;font-size:12px">'+html.escape(metric)+'</p>')
             longest = max((self.view.fontMetrics().horizontalAdvance(line[:180]) for line in text.splitlines()),default=0)
             ideal = 10000 if source or not user and ('|' in text or '```' in text) else max(255 if user else 160,longest+75)
@@ -775,6 +777,7 @@ class Window(QWidget):
         if self.partial:
             messages.append((True,'<b style="color:#c9bedf">Luna</b><!--stream-->',10000))
         self.stream_cursor = self.view.render(messages,self.partial,cards)
+        self.kit.requests.refresh()
         if self.partial:
             self.stream_key = (self.chat,len(self.history),self.count,self.view.font().pointSize())
             self.rendered = self.partial
@@ -1087,7 +1090,7 @@ class Window(QWidget):
                 self.engine.interrupt()
                 self.engine.model=chosen
                 self.start(None)
-            self.view.setStyleSheet(f'font-size:{size}pt')
+            self.view.setStyleSheet(f'font:{size}pt Inter;background:transparent;border:0;padding:0')
             self.draw()
         dialog.deleteLater()
 

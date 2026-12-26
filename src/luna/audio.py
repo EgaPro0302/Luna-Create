@@ -35,8 +35,9 @@ class Voice(QProcess):
         self.started.connect(self.begin)
         self.finished.connect(self.deleteLater)
         self.errorOccurred.connect(self.deleteLater)
+        # PulseAudio volume units are cubic. The UI slider specifies linear PCM gain.
         self.start(player,['--raw','--format=s16le','--rate=48000','--channels=2',
-                           '--latency-msec=45','--volume='+str(round(volume*655.36))])
+                           '--latency-msec=45','--volume='+str(round(65536*(volume/100)**(1/3)))])
 
     def begin(self):
         self.start_time=monotonic()
@@ -92,7 +93,11 @@ class Sound(QObject):
     def play(self,name,volume):
         if self.player and volume>0 and name in self.cues:
             try:
-                Voice(self,self.player,self.cues[name],min(100,volume))
+                # Preserve the established startup level independently of UI clicks.
+                gain = min(100,volume)
+                if name=='arrival':
+                    gain = 100*(gain/100)**3
+                Voice(self,self.player,self.cues[name],gain)
             except (OSError,ValueError,wave.Error,EOFError):
                 return
 

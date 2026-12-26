@@ -36,12 +36,14 @@ class Timeline(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=str(Path(tmp)/'window.ini')
             settings=QSettings(path,QSettings.IniFormat)
-            self.assertFalse(preferences(settings)['uiAudio'])
+            self.assertTrue(preferences(settings)['uiAudio'])
+            settings.setValue('effects/uiAudio',False)
             settings.setValue('effects/launch',False)
             settings.setValue('effects/quality',2)
             settings.sync()
             saved=preferences(QSettings(path,QSettings.IniFormat))
             self.assertFalse(saved['launch'])
+            self.assertFalse(saved['uiAudio'])
             self.assertEqual(saved['quality'],2)
 
     def test_synthetic_audio(self):

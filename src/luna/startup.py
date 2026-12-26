@@ -126,6 +126,6 @@ class Intro(QWidget):
 
 
 def preferences(settings):
-    defaults = dict(launch=True,launchAudio=True,launchVolume=45,uiAudio=False,uiVolume=25,
+    defaults = dict(launch=True,launchAudio=True,launchVolume=45,uiAudio=True,uiVolume=25,
                     reduce=False,quality=0)
     return {key:settings.value('effects/'+key,default,type=type(default)) for key,default in defaults.items()}

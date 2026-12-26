@@ -74,4 +74,4 @@ def model_identity(model):
 
 def model_label(model):
     spec = model_identity(model)
-    return f"{spec['profile']} · {spec['base']} · {spec['quantization']} · {spec['role']}"
+    return f"{spec['profile']} · {spec['role']}"

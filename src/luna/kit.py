@@ -275,7 +275,7 @@ class Shell(QObject):
         w.older = button(body,'Показать предыдущие сообщения',w.more)
         w.view = Transcript()
         w.view.setParent(body)
-        w.view.setStyleSheet(f"font:{w.settings.value('size',14)}pt Inter;background:transparent;border:0")
+        w.view.setStyleSheet(f"font:{w.settings.value('size',14)}pt Inter;background:transparent;border:0;padding:0")
         w.view.setOpenLinks(False)
         w.view.anchorClicked.connect(w.link)
         w.notice = text(body,'',14,'#f59b9b')
@@ -328,6 +328,13 @@ class Shell(QObject):
         self.reopen.raise_()
         from .file_panel import Results
         self.files = Results(self)
+        from .requests_nav import Requests
+        self.requests = Requests(w,body)
+        for key in (w.toggle,self.reopen,self.search,*self.nav,w.access,w.screen_status,
+                    w.project,self.local,w.export_btn,self.more,w.older,w.add,w.chip,
+                    self.mic,self.safe,w.copy,*self.quick.findChildren(QPushButton)):
+            key.pressed.connect(lambda:w.cue('focus'))
+        w.list.itemClicked.connect(lambda _:w.cue('focus'))
         self.fades = {}
         for widget in (self.files.thread,self.home):
             opacity = QGraphicsOpacityEffect(widget)
@@ -360,7 +367,7 @@ class Shell(QObject):
             stats = json.loads(data[0])
             body += '\n'+caption(stats)
             for model in stats.get('models',()):
-                body += '\n'+model['role']+' · '+model['id']+' · '+model['base']+' · '+model['quantization']
+                body += '\n'+model['role']+' · '+model.get('profile','Luna')
         QMessageBox.information(w,'Сведения об ответе',body)
 
     def look(self):
@@ -588,7 +595,11 @@ class Shell(QObject):
         w.moon.scale = scale
         w.moon.setVisible(hello>=155)
         pos(w.moon,(W-1190*scale)/2,hello-386*scale,1190*scale,430*scale)
-        pos(w.view,x,112,width,y-122)
+        pos(w.view,0,112,area,y-122)
+        # Keep the conversation centred and the native scrollbar against the window edge.
+        gutter = max(35,round(x))
+        w.view.setViewportMargins(gutter,0,max(0,gutter-w.view.verticalScrollBar().sizeHint().width()),0)
+        self.requests.arrange(round(y-122),self.chat>=.55 and not self.files.items)
         w.view.setVisible(self.chat>=.55)
         pos(w.older,x,75,width,35)
         pos(w.copy,x+width-40,76,40,32)
