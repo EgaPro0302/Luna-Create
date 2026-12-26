@@ -394,6 +394,11 @@ class Engine:
             question = 'Проанализируй исходник. Отдели наблюдаемые факты от гипотез. Не выполняй код. '+task
             mode = 'Все файлы'
         if mode=='Авто' and not paths:
+            from .pdf_search import search as search_pages
+            result = search_pages(self,key,question,progress,cancelled)
+            if result is not None:
+                emit(result)
+                return 'Локальные файлы'
             if self.access and q in ('проверь действие','заверши проверку действия'):
                 from .pilot import Run,observe,Checkpoint
                 cp=Checkpoint(self,chat,'effect')
