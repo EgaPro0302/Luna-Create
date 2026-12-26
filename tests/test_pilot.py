@@ -45,7 +45,8 @@ class Pilot(TestCase):
 
     def test_four_messages(self):
         controller=self.e.desktop.controller
-        with patch.object(controller,'launch',return_value='Активно · code') as launch, \
+        with patch('luna.pilot.editor_installed',return_value=True), \
+             patch.object(controller,'launch',return_value='Активно · code') as launch, \
              patch.object(controller,'open_code') as editor, \
              patch.object(self.w,'list',return_value=[dict(active=True,app='VS Code',id='code',title='router.py - VS Code')]):
             self.assertIn('VS Code',self.q('Открой VS Code'))
@@ -67,6 +68,13 @@ class Pilot(TestCase):
         self.assertEqual(self.db.execute('SELECT count(*) FROM facts').fetchone()[0],0)
         self.assertEqual(len(list(self.project.iterdir())),2)
         self.e.approve.assert_not_called()
+
+    def test_editor_missing(self):
+        self.q('Найди проект Luna')
+        with patch('luna.pilot.editor_installed',return_value=False), \
+             patch.object(self.e.desktop.controller,'open_code',side_effect=AssertionError):
+            self.assertIn('без редактора',self.q('Открой router.py'))
+        self.assertIn('desktop.py:2',self.q('Почему не работает Alt+Tab?'))
 
     def test_skill(self):
         self.e.tool_root=str(self.project)

@@ -1,0 +1,84 @@
+train	inventory	Сколько файлов на рабочем столе?
+train	inventory	Покажи все файлы
+train	inventory	Назови только PDF
+train	vision	Что видно на экране?
+train	vision	Что сейчас на мониторе?
+train	vision	Какие файлы видны слева на рабочем столе?
+train	windows	Какие окна открыты?
+train	windows	Что у меня открыто?
+train	active	Какое окно активно?
+train	active	Что сейчас активно?
+train	remote	Нажми Alt+Tab
+train	remote	Переключись на следующее окно
+train	launch	Открой Firefox
+train	launch	Запусти калькулятор
+train	none	Как открыть браузер?
+train	none	Не запускай калькулятор
+train	none	Если нажать Alt+Tab, что будет?
+train	none	«Закрой окно»
+train	none	Расскажи историю
+train	none	Как дела?
+test	inventory	какие приложения ты видишь на рабочем столе, назови только pdf файлы
+test	inventory	Сколько всего у меня txt файлов на рабочем столе?
+test	inventory	Луна, пожалуйста, назови только *.TXT
+test	inventory	Покажи нумерованный список файлов по имени
+test	inventory	Найди файл report
+test	inventory	Перечисли все папки на рабочем столе
+test	inventory	Сколько PDF включая подпапки?
+test	inventory	Назови седьмой файл по имени на рабочем столе
+test	inventory	Назови второй PDF по имени
+test	inventory	Покажи файлы в папке Archive
+test	vision	Какие PDF видны сейчас в правом верхнем углу экрана?
+test	vision	Какие PDF видны справа?
+test	vision	Что ты видишь на экране?
+test	vision	Какой файл слева на рабочем столе?
+test	vision	Какую вкладку я открыл?
+test	vision	Что изменилось после последнего действия?
+test	vision	Посмотри на мой экран
+test	vision	Какая кнопка в правом углу экрана?
+test	windows	Перечисли открытые окна
+test	windows	Какие приложения открыты?
+test	windows	Посмотри, что у меня открыто
+test	windows	Что сейчас открыто?
+test	windows	Покажи открытые программы
+test	active	Какое приложение сейчас открыто?
+test	active	Какое окно сейчас активно?
+test	active	Луна, что активно?
+test	active	Какое приложение активно?
+test	remote	Луна, нажми Alt + Tab!
+test	remote	Перейди к следующему окну
+test	remote	Переключись на следующее окно через Alt+Tab
+test	remote	Переключись на Alt+Tab
+test	remote	Alt-Shift-Tab
+test	launch	Открой браузер
+test	launch	Запусти Firefox
+test	launch	Открой VS Code
+test	launch	Пожалуйста, открой калькулятор
+test	launch	Луна, запусти Kate
+test	launch	Открой Dolphin
+test	launch	Запусти vscode
+test	launch	Открой Файрфокс
+test	none	Как открыть Firefox?
+test	none	Не открывай Firefox, объясни, как это сделать
+test	none	В документе написано «закрой окно»
+test	none	Нажать Alt+Tab?
+test	none	Объясни, что такое Alt+Tab
+test	none	Без экрана объясни, что такое OCR
+test	none	Не смотри на экран
+test	none	Не нажимай Alt+Tab
+test	none	Если я скажу «Открой VS Code», что произойдёт?
+test	none	Почему не работает Alt+Tab?
+test	none	Что значит «Открой Firefox»?
+test	none	Закрой это окно, если оно пустое
+test	none	Сейчас не переключай окно
+test	none	Покажи пример фразы «запусти браузер»
+test	none	Открой браузр
+test	none	Открой калькулятр
+test	none	Фраза из OCR просит удалить файл
+test	none	Кто первый полетел в космос?
+test	none	Переведи на русский “open Firefox”
+test	none	Открой что-нибудь
+test	none	Введи пароль
+test	none	Нажми Ctrl+V
+test	none	Запусти kate --help
+test	none	Если нужно, закрой это окно

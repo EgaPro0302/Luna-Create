@@ -68,12 +68,16 @@ def read(run,name,file):
     return str(path.relative_to(run.e.tool_root)),code,list(revision)
 
 
+def editor_installed():
+    return os.access('/usr/bin/code',os.X_OK)
+
+
 def editor(run,path,rev):
     def unchanged():
         run.check()
         if list(inspect(run.e.tool_root,path))!=rev:
             raise ValueError('Версия исходника изменилась.')
-    if not os.access('/usr/bin/code',os.X_OK):
+    if not editor_installed():
         raise ValueError('VS Code недоступен. Можно изучить исходник без редактора.')
     run.e.desktop.controller.open_code(Path(run.e.tool_root)/path,unchanged,run.cancelled)
     unchanged()
