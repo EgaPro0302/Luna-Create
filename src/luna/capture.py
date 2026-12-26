@@ -244,11 +244,16 @@ class ScreenCaptureManager:
                 self.condition.notify_all()
         raise RuntimeError('Поток экрана завершён.')
 
-    def collect(self, count, cancelled):
+    def collect(self, count, cancelled, *, expected_session=None):
         if count not in (1, 2, 3):
             raise ValueError('Допустимо от одного до трёх кадров.')
         with self.condition:
-            self.start()
+            if expected_session is None:
+                self.start()
+            elif (self.stop_event is not expected_session or expected_session.is_set()
+                  or self.state!='Активно' or not self.worker or not self.worker.is_alive()
+                  or self.access.preset=='deny'):
+                raise InterruptedError
             stop = self.stop_event
             deadline = monotonic()+110
             result = [self.previous] if count == 2 and self.previous else []

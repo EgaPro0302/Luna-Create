@@ -68,3 +68,30 @@ class Frames(unittest.TestCase):
         with patch('luna.vision.describe',side_effect=revoke),self.assertRaises(InterruptedError):
             VisionEngine(engine).analyze(frame,'q',MagicMock(),lambda:False)
         self.assertIsNone(self.m.analysis)
+
+    def test_cold_model_refreshes_once(self):
+        from luna.vision import screen_answer
+        self.send(self.a)
+        first=self.m.frames[-1][1]
+        self.send(self.b)
+        second=self.m.frames[-1][1]
+        engine=MagicMock(screen=self.m,access=self.m.access)
+        engine.vision.process.poll.return_value=None
+        def load(*_):
+            first.sampled-=5
+        engine.vision.start.side_effect=load
+        result=[]
+        with patch.object(self.m,'collect',side_effect=[[first],[second]]) as collect, \
+             patch('luna.vision.describe',return_value='fresh') as model:
+            screen_answer(engine,'Что видно на экране?',result.append,MagicMock(),lambda:False)
+        self.assertEqual(collect.call_count,2)
+        self.assertIs(collect.call_args.kwargs['expected_session'],self.m.stop_event)
+        self.assertEqual(model.call_args.args[1],[encode(second)])
+        model.assert_called_once()
+        engine.vision.close.assert_not_called()
+        self.assertIn('fresh',result[0])
+
+    def test_refresh_never_starts_session(self):
+        with patch.object(self.m,'start',side_effect=AssertionError):
+            with self.assertRaises(InterruptedError):
+                self.m.collect(1,lambda:False,expected_session=self.m.stop_event)

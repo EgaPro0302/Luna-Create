@@ -129,8 +129,12 @@ def changes(first, last):
     return rgba_diff(a.constBits(),b.constBits(),a.width(),a.height(),a.bytesPerLine())
 
 
-def capture(cancelled, manager, count, guard=None):
-    frames = manager.collect(count, cancelled)
+class StaleFrame(ValueError):
+    pass
+
+
+def capture(cancelled, manager, count, guard=None, **options):
+    frames = manager.collect(count, cancelled, **options)
     if guard:
         guard(frames[-1])
     unique = [frames[0]]
@@ -192,10 +196,24 @@ def screen_answer(engine, question, emit, progress, cancelled):
             if hasattr(frame,'session'):
                 frames.append(frame)
 
-        answer = inspect_screen(engine,question,progress,guarded,track,frames)
-        if guarded():
+        generation=getattr(engine.access,'generation',None)
+        try:
+            answer = inspect_screen(engine,question,progress,guarded,track,frames)
+        except StaleFrame:
+            # Only a single snapshot may be refreshed. Never replay a command,
+            # start another portal session or replace a comparison baseline.
+            from .capture import ScreenCaptureManager
+            if (not frames or frame_mode(question)!='single' or guarded()
+                    or not isinstance(engine.screen,ScreenCaptureManager)
+                    or generation!=getattr(engine.access,'generation',None)):
+                raise
+            session=frames[-1].session
+            frames[-1].stage='Устарел при подготовке'
+            progress('', 'Получение свежего кадра после запуска модели')
+            answer=inspect_screen(engine,question,progress,guarded,track,frames,expected_session=session)
+        if guarded() or generation!=getattr(engine.access,'generation',None):
             raise InterruptedError
-        for frame in frames:
+        for frame in frames[-1:]:
             frame.stage = 'Анализ завершён'
         if engine.screen and engine.screen.source!=1:
             answer = 'Источник · '+engine.screen.source_name+'\n'+answer
@@ -210,7 +228,7 @@ def screen_answer(engine, question, emit, progress, cancelled):
     return 'Снимок экрана · '+('OCR' if engine.screen_ocr else engine.screen_method)
 
 
-def inspect_screen(engine, question, progress, cancelled, guard=None, frames=()):
+def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(), **options):
     from .screen_detail import wants_text
     access = getattr(engine,'access',None)
     ocr_first = frame_mode(question)=='single' and wants_text(question)
@@ -229,7 +247,7 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=())
     length = digit_length(question)
     axes = region(question)
     if count==1 and (any(axes) or wants_text(question) or 'стол' in question.casefold()):
-        frame, = manager.collect(1,cancelled)
+        frame, = manager.collect(1,cancelled,**options)
         if guard:
             guard(frame)
         session = manager.stop_event
@@ -274,7 +292,7 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=())
             else:
                 question = 'Это выбранный фрагмент. '+question
     else:
-        image = capture(cancelled, manager, count,guard)
+        image = capture(cancelled, manager, count,guard,**options)
     if cancelled():
         raise InterruptedError
     if image==[]:
@@ -308,7 +326,7 @@ class VisionEngine:
         cache = screen if isinstance(screen,ScreenCaptureManager) else None
         session = cache.stop_event if cache else None
         generation = getattr(engine.access,'generation',None)
-        key = (selected(engine),generation,getattr(engine,"threads",4),question,tuple(hashlib.sha256(i.encode('ascii')).digest() for i in image))
+        key = (selected(engine),getattr(engine,'screen_scope',None),generation,getattr(engine,"threads",4),question,tuple(hashlib.sha256(i.encode('ascii')).digest() for i in image))
         def check():
             if (cancelled() or session and (session.is_set() or session is not cache.stop_event)
                     or any(f.session.is_set() or cache and f.session is not session for f in frames)
@@ -319,7 +337,7 @@ class VisionEngine:
                 raise InterruptedError
         check()
         if frames and not frames[-1].fresh:
-            raise ValueError('Кадр устарел до передачи модели. Повтори запрос.')
+            raise StaleFrame('Кадр устарел до передачи модели. Повтори запрос.')
         if len(image)==1 and cache and cache.analysis and vision and vision.process and vision.process.poll() is None:
             saved = cache.analysis
             if saved and saved[:3]==(session,vision.process.pid,key):
@@ -341,7 +359,7 @@ class VisionEngine:
                     check()
                     preview(piece)
                 if frames and not frames[-1].fresh:
-                    raise ValueError('Кадр устарел до передачи модели. Повтори запрос.')
+                    raise StaleFrame('Кадр устарел до передачи модели. Повтори запрос.')
                 for frame in frames:
                     frame.stage = 'Передача модели'
                 engine.screen_method = model_label(selected(engine))
@@ -352,6 +370,9 @@ class VisionEngine:
                         if session is cache.stop_event and not session.is_set():
                             cache.analysis = session,vision.process.pid,key,answer
                 return answer
+        except StaleFrame:
+            # A healthy server may take longer to load than the frame lifetime.
+            raise
         except Exception as exc:
             vision.close()
             engine.vision = None
