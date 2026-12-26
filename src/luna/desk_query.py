@@ -1,0 +1,36 @@
+"""Shared, side-effect-free interpretation of desktop metadata requests."""
+from dataclasses import dataclass
+import re
+
+@dataclass(frozen=True)
+class Query:
+    extension: str = ''
+    deep: bool = False
+    shallow: bool = False
+    numbered: bool = False
+    visual: bool = False
+    metadata: bool = False
+    blocked: bool = False
+
+def parse(text):
+    q = ' '.join(text.casefold().replace('ё','е').split()).strip(' !?')
+    blocked = bool(re.search(r'без экрана|не (?:смотри|используй|захватывай) (?:на )?экран',q))
+    if re.match(r'^(?:как |что такое |если |не |объясни )',q) and not q.startswith(('как называется','как называются')):
+        return Query(blocked=blocked)
+    if re.search(r'\b(?:прочитай|открой|создай|скопируй|переименуй|запиши|удали|замени|сохрани|перемести|исправь)\b',q):
+        return Query(blocked=blocked)
+    m = re.search(r'(?<![\w.])(?:\*?\.)?(pdf|txt)\b(?!\.\w)|(?<![\w.])([a-z][a-z0-9]{0,9})(?=[- ]файл)',q)
+    ext = (m[1] or m[2]) if m and not re.search(r'по названию|с именем',q) else ''
+    if re.search(r'\b(?:найди файл|в папке|из папки)\s+\S+\.',q) and not re.search(r'\b(?:pdf|txt)[- ]файл',q):
+        ext = ''
+    deep = bool(re.search(r'включая (?:все )?подпапки|с подпапками|во? (?:всех )?(?:вложенных папках|подпапках)|рекурсивно',q))
+    shallow = bool(re.search(r'без подпапок|только в этой папке|верхнего уровня',q))
+    numbered = 'нумерованн' in q
+    spatial = re.search(r'справа|слева|углу|по рядам|расположени|значк|значок|иконк|на экране',q)
+    visual = bool((ext or 'файл' in q or 'знач' in q) and
+                  (spatial or re.search(r'\bвид(?:ен|на|но|ны|им\w*)\b',q)))
+    desk = re.search(r'рабочем столе|на столе|в папке|в этой папке',q)
+    metadata = bool(not visual and (numbered or (ext and
+        (desk or re.search(r'назови|покажи|найди|сколько|количество|перечисли|какие|по имени|из этих',q)))
+        or desk and re.search(r'объект|файл|папк',q) and 'по имени' in q))
+    return Query(ext,deep,shallow,numbered,visual,metadata,blocked)

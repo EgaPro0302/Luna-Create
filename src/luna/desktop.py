@@ -55,6 +55,14 @@ def route(question):
         return 'named',named[1]
     if re.fullmatch(r'что (?:у меня )?(?:сейчас )?(?:у меня )?открыто (?:у меня )?на (?:экране|мониторе)',q):
         return 'screen_overview',''
+    from .desk_query import parse
+    spec = parse(q)
+    if spec.metadata:
+        return 'inventory',''
+    if spec.visual:
+        return None
+    if re.fullmatch(r'(?:покажи|назови) (?:любое )?приложение на рабочем столе',q):
+        return 'shortcut',''
     from .screen_detail import visual_request
     if visual_request(q):
         return None
@@ -138,6 +146,8 @@ class DesktopAgent:
             return self.controller.back(cancelled)
         if kind=='remote':
             return self.controller.remote(name,cancelled)
+        if kind=='shortcut':
+            return 'Ищешь файл ярлыка .desktop или открытое окно приложения?'
         if kind=='inventory':
             return self.inventory.list(question,cancelled)
         if kind in ('overview','screen_overview'):

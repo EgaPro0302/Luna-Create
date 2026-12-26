@@ -24,6 +24,12 @@ def region(question):
 
 
 def visual_request(question):
+    from .desk_query import parse
+    spec = parse(question)
+    if spec.metadata or spec.blocked:
+        return False
+    if spec.visual:
+        return True
     q = question.casefold().replace('ё','е').strip()
     if re.search(r'\b(?:не смотри|не используй экран|без экрана|создай|изменить|удали|запиши|переименуй|перемести|открой)\b',q):
         return False

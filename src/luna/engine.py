@@ -31,6 +31,8 @@ class Engine:
         self.receipt = None
         self.pending_plan = self.completed_plan = None
         self.selections = {}
+        self.order_prompts = {}
+        self.name_order = set()
         self.request_id = ''
         self.seen_requests = set()
         self.screen = self.vision = self.access = None
@@ -313,9 +315,21 @@ class Engine:
         self.completed_plan = None
         from .desktop import route as desktop_route
         from .screen_detail import follow_region,visual_request
+        from .desk_query import parse
+        spec = parse(question)
+        pending = self.order_prompts.pop(key,None)
+        q = question.casefold().replace('ё','е').strip(' .!?')
+        if not paths and mode=='Авто' and pending and q in ('по имени','по названию','по расположению','по расположению значков','на экране'):
+            question = pending + (' по имени' if q in ('по имени','по названию') else ' по расположению значков')
+            spec = parse(question)
+            q = question.casefold()
+            intent = screen_intent(question)
         action = desktop_route(question)
-        follow_screen = not paths and mode=='Авто' and follow_region(question,history)
+        follow_screen = not paths and mode=='Авто' and not (spec.blocked or spec.metadata or action==('inventory','')) and follow_region(question,history)
         if self.access and self.access.preset=='deny':
+            self.selections.pop(key,None)
+            self.receipts.pop(key,None)
+            self.last_files.pop(key,None)
             if action and action[0]=='revoke':
                 self.desktop.controller.revoke()
                 emit('Управление остановлено.')
@@ -334,6 +348,30 @@ class Engine:
             question = 'Проанализируй исходник. Отдели наблюдаемые факты от гипотез. Не выполняй код. '+task
             mode = 'Все файлы'
         if mode=='Авто' and not paths:
+            if spec.blocked and (action and action[0] in ('overview','screen_overview','inspect') or spec.visual):
+                emit('Без экрана могу проверить список по имени. Подойдёт?')
+                return 'Уточнение'
+            if spec.visual and re.search(r'по расположению|по рядам|значок.*(?:слева|справа)',q):
+                emit('Не могу подтвердить расположение значков. Показать нумерованный список файлов по имени?')
+                return 'Уточнение'
+            if action==('inventory','') and self.desktop:
+                from .selection import position
+                rank = position(q)
+                if rank is None and re.search(r'файл (?:номер|№)\s*$',q):
+                    emit('Какой номер файла нужен?')
+                    return 'Уточнение'
+                if 'по имени' in q or spec.numbered:
+                    self.name_order.add(key)
+                if (rank and key not in self.name_order and 'файл' in q and
+                        re.search(r'по счету|\b(?:второй|третий|четвертый|пятый|шестой|седьмой|восьмой|девятый|десятый) файл на рабочем столе',q)
+                        and not re.search(r'с конца|измен|из них|по дате',q)):
+                    self.desktop.inventory.trace = dict(route='clarify',reason='order',seen=0)
+                    self.order_prompts[key] = question
+                    self.selections.pop(key,None)
+                    self.receipts.pop(key,None)
+                    self.last_files.pop(key,None)
+                    emit('Считать по имени или по расположению значков на экране?')
+                    return 'Уточнение'
             if self.access and not manifest:
                 from .skills import dispatch
                 result = dispatch(self,question,progress,cancelled)
@@ -386,7 +424,7 @@ class Engine:
                     self.intent = 'Локальные файлы'
                     return perform(self,None,question,chat,emit,progress,cancelled)
             from .selection import follow
-            answer = follow(self,key,question,cancelled,progress,policy,default,history)
+            answer = None if spec.metadata and 'из этих' not in q else follow(self,key,question,cancelled,progress,policy,default,history)
             if answer is not None:
                 emit(answer)
                 return 'Локальные файлы'
@@ -421,7 +459,7 @@ class Engine:
                 from .vision import selected
                 from .config import model_label
                 return 'Рабочий стол' + (' · '+model_label(selected(self)) if action[0]=='inspect' or result.startswith('На мониторе ·') else '')
-        if mode=='Экран' or (mode=='Авто' and intent):
+        if not spec.blocked and (mode=='Экран' or mode=='Авто' and intent):
             return screen_answer(self,question,emit,progress,cancelled)
         request = analyze(question,paths,history,mode)
         if request.reset:

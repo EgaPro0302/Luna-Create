@@ -34,6 +34,13 @@ class DesktopInventory:
         self.root = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
 
     def list(self, question, cancelled, overview=False):
+        from .desk_query import parse
+        from uuid import uuid4
+        spec = parse(question)
+        self.trace = trace = dict(id=uuid4().hex,route='inventory',scope='desktop',seen=0,
+                                  accepted=0,complete=False,reason='access',order='name',
+                                  unsafe=0,filtered=0,extension=spec.extension)
+        self.shown = ()
         self.query = question
         e = self.engine
         self.selection = ()
@@ -42,22 +49,32 @@ class DesktopInventory:
             raise ValueError('Выбери «Рабочий стол» в разделе «Настройки → Доступ».')
         root = validate_root(self.root)
         sub = re.search(r'(?i)\b(?:в папке|из папки|содержимое папки|покажи папку)\s+(.+)', question)
-        names = components(sub[1].strip(' «»"?!')) if sub and not overview else []
+        names = []
         q = question.casefold()
         folder = re.search(r'\b(?:есть ли (?:у меня )?папка|найди папку|найди проект)\s+(.+)',q)
-        ext = None if overview else re.search(r'\b([a-z][a-z0-9]{0,9})[- ]файл',q)
+        ext = '' if overview else spec.extension
         term = re.search(r'\b(?:по названию|с именем|найди файл(?: по названию| с именем)?)\s+(.+)',q)
         if term and re.fullmatch(r'(?:№|номер)\s*\d+',term[1].strip(' !?.')):
             term = None
         search = None if overview else (folder or term)
         needle = search[1].strip(' «»"?!') if search else ''
-        recursive = bool(ext or search) and not overview
+        if spec.deep and spec.shallow:
+            raise ValueError('Считать только в этой папке или включить подпапки?')
+        recursive = not overview and not spec.shallow and (spec.deep or bool(search))
+        if sub and not overview:
+            names = components(re.split(r',| включая | без подпапок| с подпапками| на рабочем столе',sub[1],flags=re.I)[0].strip(' «»"?!'))
+        if 'в этой папке' in q and not sub and not re.search('стол',q):
+            raise ValueError('Укажи имя папки на рабочем столе.')
         if term and 'подробн' in needle:
             needle = re.sub(r',? подробн\w*$','',needle)
         detail = bool(re.search(r'подробн|размер|дата|метаданн',q))
-        dirs = not overview and (folder or 'проект' in q or ('папк' in q and 'файл' not in q and not sub or 'папок' in q))
-        files = not overview and not dirs and ('файл' in q and ('папк' not in q or sub) or ext or term)
+        unit = re.sub(r'подпап\w*|вложенных папках|в этой папке','',q)
+        dirs = not overview and not ext and (folder or 'проект' in q or
+            not sub and 'файл' not in unit and re.search(r'папк|папок',unit))
+        files = not overview and not dirs and ('файл' in q and ('папк' not in unit or sub) or ext or term)
         action = 'search_files' if recursive else 'list_directory'
+        trace.update(operation=action,recursive=recursive,kind='folder' if dirs else 'file' if files else 'object')
+        generation = e.access.generation
         if e.access.preset in ('read','deny') and not e.access.allows(root,action):
             raise ValueError('Нет разрешения на список файлов в этой папке.')
         with directory_root(root) as base:
@@ -70,6 +87,19 @@ class DesktopInventory:
                 if not os.path.samestat(os.fstat(base),os.fstat(current)):
                     raise ValueError('Папка изменилась.')
             rows, remaining, skipped = [], 5000, False
+            trace['reason'] = ''
+            def incomplete(reason):
+                nonlocal skipped
+                skipped = True
+                trace['reason'] = trace['reason'] or reason
+
+            def check():
+                if cancelled():
+                    trace['reason'] = 'cancelled'
+                    raise InterruptedError
+                if generation != e.access.generation:
+                    trace['reason'] = 'access'
+                    raise ValueError('Доступ изменился. Запроси список заново.')
 
             def version(fd):
                 s = os.fstat(fd)
@@ -81,15 +111,17 @@ class DesktopInventory:
                 key = version(fd),needle,recursive
                 if key in self.names:
                     self.names.move_to_end(key)
-                    yield from self.names[key]
+                    cached,excluded = self.names[key]
+                    trace['unsafe'] += excluded
+                    yield from cached
                     return
+                prior = trace['unsafe']
                 found = []
                 pos = 0
                 budget = remaining
                 with os.scandir(fd) as entries:
                     for pos,item in enumerate(entries,1):
-                        if cancelled():
-                            raise InterruptedError
+                        check()
                         if pos>budget:
                             break
                         name = item.name
@@ -98,25 +130,26 @@ class DesktopInventory:
                                 continue
                             components(name)
                         except ValueError:
+                            trace['unsafe'] += 1
                             continue
                         found.append((pos,name))
                     found.append((pos,None))
                 if pos<=budget and key[0]==version(fd) and len(needle)<=256:
-                    self.names[key] = tuple(found)
-                    while len(self.names)>32 or sum(map(len,self.names.values()))>6000:
+                    self.names[key] = tuple(found),trace['unsafe']-prior
+                    while len(self.names)>32 or sum(len(items) for items,_ in self.names.values())>6000:
                         self.names.popitem(last=False)
                 yield from found
 
             def walk(fd, prefix, depth):
                 nonlocal remaining, skipped
+                before = version(fd)
                 last = 0
                 for pos,name in candidates(fd):
-                    if cancelled():
-                        raise InterruptedError
+                    check()
                     remaining -= pos-last
                     last = pos
                     if remaining<0:
-                        skipped = True
+                        incomplete('limit')
                         return
                     if name is None:
                         break
@@ -124,40 +157,64 @@ class DesktopInventory:
                         info = os.stat(name,dir_fd=fd,follow_symlinks=False)
                         is_dir = stat.S_ISDIR(info.st_mode)
                         if is_dir and recursive and depth>=8:
-                            skipped = True
+                            incomplete('depth')
                         if is_dir and recursive and depth<8:
                             with directory(fd,[name]) as child:
                                 walk(child,prefix+name+'/',depth+1)
                         if not is_dir and (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1):
+                            trace['unsafe'] += 1
                             continue
                         if (dirs and not is_dir) or (files and is_dir) or needle not in name.casefold():
                             continue
                         if folder and q.startswith('есть ли') and needle!=name.casefold():
                             continue
-                        if ext and Path(name).suffix.casefold()!='.'+ext[1]:
+                        if ext and Path(name).suffix.casefold()!='.'+ext:
                             continue
                         suffix = '' if overview or not detail else metadata(name,is_dir,info.st_size,info.st_mtime_ns)
                         rows.append((prefix+name,is_dir,stamp(info),suffix))
+                    except PermissionError:
+                        incomplete('access')
+                    except FileNotFoundError:
+                        incomplete('changed')
                     except OSError:
-                        skipped = True
+                        incomplete('read')
+                if before != version(fd):
+                    incomplete('changed')
             with directory(base,names) as fd:
-                walk(fd,'',0)
+                try:
+                    walk(fd,'',0)
+                except PermissionError:
+                    incomplete('access')
+                except OSError:
+                    incomplete('read')
+                check()
+                if self.once is None and not e.access.allows(root,action):
+                    incomplete('access')
+                with directory_root(root) as current:
+                    if not os.path.samestat(os.fstat(base),os.fstat(current)):
+                        incomplete('changed')
+        seen = min(5000,5000-remaining)
+        trace.update(seen=seen,accepted=len(rows),filtered=max(0,seen-len(rows)-trace['unsafe']),complete=not skipped)
+        if skipped:
+            e.access.record('Список рабочего стола',str(root),'Неполный обход')
+            reason = dict(limit='достигнут предел 5000 записей',depth='превышена глубина 8',
+                          read='ошибка чтения',access='нет доступа',changed='каталог изменился')
+            return 'Обход неполный — '+reason[trace['reason']]+'. Уточни папку или повтори запрос.'
         e.access.record('Список рабочего стола',str(root),'Выполнено')
         from .selection import position
         rows.sort(key=lambda row:natural_key(row[0]))
         if overview and not re.search(r'какие файлы|какие папки|список|перечисли|подробн|все файлы',q):
-            if skipped:
-                return 'Не удалось проверить весь рабочий стол.'
             folders = sum(bool(row[1]) for row in rows)
             result = f'На рабочем столе файлов — {len(rows)-folders}, папок — {folders}.'
             if len(rows)==1:
                 result += ' '+rows[0][0]
             return result
         if not overview and re.search(r'\b(?:сколько|количество)\b',q):
-            if skipped:
-                return 'Обход неполный. Точное количество неизвестно.'
+            if ext:
+                self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
             return str(len(rows))
         if 'измен' in q and 'последн' in q or recent_request(question):
+            trace['order'] = 'mtime'
             rows.sort(key=lambda row:-row[2][3])
             requested = position(q)
             if requested and requested.start is not None and requested.start < 0:
@@ -167,24 +224,26 @@ class DesktopInventory:
         else:
             pick = position(q) if not overview and not search else None
         self.pick = pick
-        if pick and skipped:
-            return 'Обход неполный. Не могу подтвердить порядок.'
+        trace['position'] = (pick.start,pick.stop) if pick else None
         compact = not (overview or detail or search or re.search(r'\b(?:все|весь|полный|перечисли|список|только)\b',q))
         full = re.search(r'\bвсе (?:файлы|папки)\b',q)
-        limit = 5000 if full else 5 if compact and len(rows)>12 else 100
+        limit = 5000 if full or spec.numbered or ext and 'только' in q else 5 if compact and len(rows)>12 else 100
         shown = rows[pick] if pick else rows[:limit]
-        if not skipped and not overview and all(not row[1] for row in rows):
+        if not overview and all(not row[1] for row in rows):
             self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
+            self.shown = self.selection[pick] if pick else self.selection[:limit]
         if pick and not shown:
             return f'Такого номера нет. Всего в списке — {len(rows)}.'
         labels = [name+('/' if folder else '')+suffix for name,folder,_,suffix in shown]
+        if spec.numbered and labels:
+            return '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
         if overview or detail:
             title = 'Файловая система · '+str(root.joinpath(*names))+'\n'
         elif dirs and 'проект' in q:
             title = 'Папки (возможные проекты)\n'
         else:
             title = ''
-        if not title and not pick and files and not skipped and 1<=len(labels)<=12 and 'только' not in q and not full:
+        if not title and not pick and files and 1<=len(labels)<=12 and 'только' not in q and not full:
             n = len(labels)
             if recursive or names:
                 title = 'Найдено'
@@ -197,8 +256,8 @@ class DesktopInventory:
                 result += '\nКакой файл нужен?'
             return result
         result = title+('\n'.join(labels) or 'Совпадений нет.')
-        if not skipped and limit==5 and not pick:
+        if limit==5 and not pick:
             return f'Всего — {len(rows)}. Первые пять по имени\n'+result+'\nДля полного списка скажи «Покажи все файлы на рабочем столе».'
-        if skipped or len(rows)>limit and not pick:
+        if len(rows)>limit and not pick:
             result += '\nПоказана часть результатов.'
         return result

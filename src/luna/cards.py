@@ -64,6 +64,14 @@ def opening(engine,key,question,cancelled):
         item = engine.receipts.get(key)
         if not item or item.path!=engine.last_files.get(key):
             raise ValueError('Уточни, какой документ открыть.')
+    elif name.casefold().endswith(' из них'):
+        from .selection import Listing,fresh,position
+        listing = engine.selections.get(key)
+        pick = position(name)
+        if not isinstance(listing,Listing) or not pick or len(listing.shown[pick])!=1:
+            raise ValueError('Уточни номер в показанном списке.')
+        fresh(engine,listing,cancelled)
+        item, = listing.shown[pick]
     elif re.fullmatch(r'(?:первый|второй|третий|четв[её]ртый|пятый|шестой|седьмой|восьмой|девятый|десятый|последний|\d{1,5}(?:-й)?) файл|(?:номер |№\s*)?\d{1,5}',name,re.I):
         from .selection import fresh,position
         entries = fresh(engine,engine.selections.get(key),cancelled)

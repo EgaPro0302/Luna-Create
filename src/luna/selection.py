@@ -13,6 +13,7 @@ ORDINALS = ('перв','втор','трет','четверт','пят','шест
 class NamesOnly:
     names: tuple[str,...]
     generation: int
+    shown: tuple = ()
 
 
 def positive(value):
@@ -54,6 +55,8 @@ def numbered(q):
 def position(text):
     """Return a slice of the ordered result, never the directory iteration order."""
     q = ' '.join(text.casefold().replace('ё','е').split()).strip(' !?.')
+    if re.search(r'(?:^|\s|№)-\d+\b',q):
+        raise ValueError('Укажи номер от 1 до 5000.')
     number = r'(\d{1,4}|'+'|'.join(NUMBERS)+r')'
     side = r'(перв|последн)(?:ые|ие|ых|их)'
     match = re.search(r'\b'+side+r'\s+'+number+r'\b',q)
@@ -97,6 +100,7 @@ def order_question(q):
 class Listing:
     query: str
     items: tuple
+    shown: tuple = ()
 
 
 def fresh(engine,entries,cancelled,*,aggregate=False):
@@ -106,6 +110,8 @@ def fresh(engine,entries,cancelled,*,aggregate=False):
     if not engine.access.allows(inv.root,'list_directory'):
         raise ValueError('Нет разрешения на список файлов.')
     inv.list(entries.query,cancelled)
+    if not inv.trace['complete']:
+        raise ValueError('Обход неполный. Запроси список заново.')
     if inv.once is not None or (not aggregate and entries.items!=inv.selection):
         raise ValueError('Список изменился. Запроси список заново.')
     return inv.selection
@@ -113,8 +119,8 @@ def fresh(engine,entries,cancelled,*,aggregate=False):
 
 def snapshot(inventory):
     if inventory.selection and inventory.once is not None:
-        return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once)
-    return Listing(inventory.query,inventory.selection)
+        return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once,tuple(item.path for item in inventory.shown))
+    return Listing(inventory.query,inventory.selection,inventory.shown)
 
 
 def previous_desktop_list(history):
@@ -148,25 +154,36 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
     reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
     count = re.fullmatch(r'(?:а )?сколько (?:их|всего|там)(?: всего| файлов)?',q)
     all_names = re.fullmatch(r'(?:а )?(?:покажи|назови|перечисли)(?: теперь)? (?:все|все имена|весь список)',q)
-    if not (count or all_names or reading or order_question(q)):
+    explicit = re.search(r'из этих (?:\*?\.)?(txt|pdf)\b',q)
+    if not (count or all_names or reading or explicit or order_question(q)):
         return
     pick = slice(0,100) if count or all_names else position(q)
     if pick is None or 'измен' in q or 'папк' in q or 'папок' in q:
         return
     entries = engine.selections.get(key)
-    if (entries is None and not reading and engine.desktop and previous_desktop_list(history)):
+    if (entries is None and not reading and engine.desktop and 'из них' not in q and previous_desktop_list(history)):
         # Rebuild only a plain desktop list using today's permissions, never replay a turn.
         inventory = engine.desktop.inventory
         inventory.list('Какие файлы на рабочем столе?',cancelled)
         entries = engine.selections[key] = snapshot(inventory)
+    if explicit:
+        from .desk_query import parse
+        if not isinstance(entries,Listing) or parse(entries.query).extension!=explicit[1]:
+            raise ValueError('Уточни предыдущую выборку файлов.')
     def format_names(names,total):
         result='\n'.join(names)
         if all_names and total>100:
             result+=f'\nПоказаны первые 100 из {total}. Можно запросить следующий диапазон.'
         return result
 
+    referred = 'из них' in q or 'из показан' in q
     if isinstance(entries,Listing):
+        shown = entries.shown
         entries = fresh(engine,entries,cancelled,aggregate=count or all_names)
+        if referred:
+            entries = shown
+            if not entries[pick]:
+                raise ValueError('В показанном списке нет такого номера. Запроси полный список.')
         if count:
             return str(len(entries))
     if isinstance(entries,NamesOnly):
@@ -174,7 +191,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             raise ValueError('Для этого действия нужен доступ к файлам. Запроси список заново.')
         if count:
             return str(len(entries.names))
-        chosen = entries.names[pick]
+        chosen = (entries.shown if referred else entries.names)[pick]
         if not chosen:
             raise ValueError('Такого номера в списке нет.')
         if cancelled():
@@ -194,7 +211,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         return str(len(entries))
     chosen = entries[pick]
     if not chosen:
-        raise ValueError('Такого номера в списке нет.')
+        raise ValueError(f'Такого номера нет. Всего в списке — {len(entries)}.')
     for item in chosen:
         if inspect(engine.tool_root,item.path)!=item.revision:
             raise ValueError('Файл изменился. Запроси список заново.')

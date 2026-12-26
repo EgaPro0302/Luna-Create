@@ -74,6 +74,12 @@ def verify(cancelled):
 
 
 def screen_intent(question):
+    from .desk_query import parse
+    spec = parse(question)
+    if spec.metadata or spec.blocked:
+        return ''
+    if spec.visual:
+        return frame_mode(question)
     q = ' '.join(question.casefold().replace('ё','е').split()).strip(' !?.')
     if re.fullmatch(r'(?:луна,? )?(?:останови|прекрати|выключи) (?:наблюдение|захват|показ экрана|зрение)(?: за .*)?', q):
         return 'stop'
