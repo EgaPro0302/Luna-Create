@@ -1,5 +1,5 @@
 """Real local generation, transcript reload and an inventory-only request."""
-import json,tempfile,time
+import json,tempfile,time,re,os
 from pathlib import Path
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QSettings
@@ -29,6 +29,8 @@ with tempfile.TemporaryDirectory() as tmp:
     try:
         w.show()
         wait()
+        if dest:=os.getenv('LUNA_SCREEN_DIR'):
+            w.grab().save(dest+'/Luna-start.png')
         w.input.setPlainText('Напиши короткую историю про маяк в двух предложениях.')
         w.send()
         assert '00:' in w.state.text()
@@ -38,6 +40,15 @@ with tempfile.TemporaryDirectory() as tmp:
         assert 0<data['ttft']<data['total'] and data['rate']>0
         assert data['startup']==0
         assert 'tok/s' in w.view.toPlainText()
+        text=w.history[-1][1]
+        assert len(re.findall(r'[.!?]',text))==2 and not re.search('[a-zA-Z]',text),text
+        assert 'маяк' in text.lower(),text
+        print(text,flush=True)
+        if dest:
+            for _ in range(45):
+                app.processEvents()
+                time.sleep(.01)
+            w.grab().save(dest+'/Luna-chat.png')
         desktop=root/'Desktop'
         desktop.mkdir()
         (desktop/'note.txt').touch()

@@ -69,3 +69,19 @@ def generate(client,model,messages,spec):
     if len(set(rows))<.7*len(rows):
         raise ValueError('Слишком много повторов в ответе. Попробуй уточнить тему.')
     return render(spec,rows)
+
+
+def sentences(question):
+    """Exact, short Russian prose only. Leave code, translations and quotations alone."""
+    q = ' '.join(question.casefold().split())
+    if not re.match(r'^(?:напиши|сочини|придумай|расскажи|опиши|объясни) ',q):
+        return
+    if re.search(r'[a-z«»"]|\b(?:не|переведи|код|английск\w*|французск\w*|немецк\w*)\b',q):
+        return
+    match = re.search(r'\bв (?:ровно )?(одном|двух|тр[её]х|четыр[её]х|пяти|[1-5]) предложени(?:и|ях)\b',q)
+    if not match:
+        return
+    word = match[1].replace('ё','е')
+    n = int(word) if word.isdigit() else ('одном','двух','трех','четырех','пяти').index(word)+1
+    return 'root ::= '+(' " " '.join(['sentence']*n))+'\n'+(
+        'sentence ::= [А-ЯЁ] [а-яёА-ЯЁ0-9 ,:—–«»()-]{2,160} [.!?]')

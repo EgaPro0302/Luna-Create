@@ -389,7 +389,7 @@ class Engine:
         self.start(cancelled)
         progress('', 'Подбор контекста')
         with serving(self) as c:
-            from .structure import shape,generate
+            from .structure import shape,generate,sentences
             spec = shape(question) if not paths and not any(ext in question.lower() for ext in ('.txt','.md','файл','экран')) else None
             if not spec and self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
                 from .tools import perform, needs_planner
@@ -413,6 +413,10 @@ class Engine:
                 payload['messages'] = messages[:-1]+[dict(role='user',content=messages[-1]['content']+
                     '\nДай прямой ответ одним словом без вступления и пунктуации.')]
                 payload['temperature'] = 0
+            elif not groups and (grammar:=sentences(question)):
+                payload['grammar'] = grammar
+                payload['messages'] = messages[:-1]+[dict(role='user',content=messages[-1]['content']+
+                    '\nНачни сразу с сути, пиши по-русски, без заголовка.')]
             from .output_filter import VisibleText
             visible = VisibleText()
             complete = False

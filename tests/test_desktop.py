@@ -141,6 +141,12 @@ class Desktop(unittest.TestCase):
         self.engine.approve.assert_not_called()
         self.assertEqual(len(self.engine.access.settings().value('journal',[],type=list)),3)
 
+    def test_sentences(self):
+        from luna.structure import sentences
+        self.assertEqual(sentences('Опиши лес в трёх предложениях').splitlines()[0].count('sentence'),3)
+        self.assertIsNone(sentences('Напиши на английском в двух предложениях'))
+        self.assertIsNone(sentences('Опиши не в двух предложениях, а подробнее'))
+
     def test_shape(self):
         spec = shape('Напиши стих из восьми четверостиший')
         lines = [str(i) for i in range(32)]
