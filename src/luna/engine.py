@@ -74,7 +74,7 @@ class Engine:
         current = identity()
         if self.process and self.process.poll() is None:
             try:
-                if self.identity==current and all(current[-1]):
+                if self.identity==current:
                     with self.client() as client:
                         if client.get('/health',timeout=3).is_success:
                             return
