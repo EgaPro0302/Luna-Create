@@ -34,6 +34,19 @@ class Awareness(unittest.TestCase):
         self.engine.answer([],q,[],(1,False),result.append,Mock(),lambda:False)
         return ''.join(result)
 
+    def test_exact_inventory(self):
+        self.engine.access.grant(self.root)
+        for n in range(105):
+            path = self.root/f'{n:03}.txt'
+            path.touch()
+            os.utime(path,(n,n))
+        self.assertEqual(self.ask('Как называется четвёртый файл?'),'003.txt')
+        self.assertEqual(self.ask('Покажи все файлы на рабочем столе').count('.txt'),105)
+        self.assertEqual(self.ask('Последние 5 изменённых файлов на рабочем столе').splitlines(),
+                         [f'{n:03}.txt' for n in range(104,99,-1)])
+        self.assertEqual(self.ask('Количество файлов'),'105')
+        self.assertEqual(route('Название активного окна')[0],'title')
+
     def test_routing(self):
         for q,want in (
                 ('Какие файлы у меня на рабочем столе?', 'inventory'),

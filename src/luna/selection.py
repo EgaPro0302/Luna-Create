@@ -161,7 +161,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         engine.last_files.pop(key,None)
         return format_names(chosen,len(entries.names))
     if not entries:
-        if re.search(r'\d',q) and 'файл' in q and not reading:
+        if not reading and 'файл' in q and (engine.desktop and entries is None and q.startswith('как называется') or re.search(r'\d',q)):
             return
         if not re.search(r'файл|из них|названи|во втором|в первом',q):
             return

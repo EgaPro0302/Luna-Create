@@ -31,6 +31,7 @@ class DesktopInventory:
     def list(self, question, cancelled, overview=False):
         e = self.engine
         self.selection = ()
+        self.pick = None
         if not e.tool_root or Path(e.tool_root) != self.root:
             raise ValueError('Выбери «Рабочий стол» в разделе «Настройки → Доступ».')
         root = validate_root(self.root)
@@ -152,14 +153,19 @@ class DesktopInventory:
             return str(len(rows))
         if 'измен' in q and 'последн' in q:
             rows.sort(key=lambda row:-row[2][3])
-            pick = slice(0,1)
+            requested = position(q)
+            if requested and requested.start is not None and requested.start < 0:
+                pick = slice(0,-requested.start)
+            else:
+                pick = requested or slice(0,1)
         else:
             pick = position(q) if not overview and not search else None
         self.pick = pick
         if pick and skipped:
             return 'Обход неполный. Не могу подтвердить порядок.'
         compact = not (overview or detail or search or re.search(r'\b(?:все|весь|полный|перечисли|список|только)\b',q))
-        limit = 5 if compact and len(rows)>12 else 100
+        full = re.search(r'\bвсе (?:файлы|папки)\b',q)
+        limit = 5000 if full else 5 if compact and len(rows)>12 else 100
         shown = rows[pick] if pick else rows[:limit]
         if not skipped and not overview and all(not row[1] for row in rows):
             self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
@@ -172,7 +178,7 @@ class DesktopInventory:
             title = 'Папки (возможные проекты)\n'
         else:
             title = ''
-        if not title and not pick and files and not skipped and 1<=len(labels)<=12 and 'только' not in q:
+        if not title and not pick and files and not skipped and 1<=len(labels)<=12 and 'только' not in q and not full:
             n = len(labels)
             if recursive or names:
                 title = 'Найдено'
@@ -187,6 +193,6 @@ class DesktopInventory:
         result = title+('\n'.join(labels) or 'Совпадений нет.')
         if not skipped and limit==5 and not pick:
             return f'Всего — {len(rows)}. Первые пять по имени\n'+result+'\nДля полного списка скажи «Покажи все файлы на рабочем столе».'
-        if skipped or len(rows)>100 and not pick:
+        if skipped or len(rows)>limit and not pick:
             result += '\nПоказана часть результатов.'
         return result

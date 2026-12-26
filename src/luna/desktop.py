@@ -27,6 +27,10 @@ def route(question):
         return None
     if re.match(r'^(?:какое приложение|какое окно|что) (?:сейчас )?активн',q):
         return 'active',''
+    if re.fullmatch(r'(?:как называется|название|заголовок) (?:активное окно|активного окна)',q):
+        return 'title',''
+    if re.fullmatch(r'(?:(?:покажи|назови|перечисли) )?(?:все (?:файлы|папки)|количество (?:файлов|папок)|сколько (?:файлов|папок))',q):
+        return 'inventory',''
     named = re.fullmatch(r'в каком окне открыт[ао]? (.+)',text,re.I)
     if named:
         return 'named',named[1]
@@ -37,6 +41,8 @@ def route(question):
     if ('файл' in q or 'папк' in q or 'папок' in q) and order_question(q) and not re.search(r'приложени|программ|слева|справа',q):
         return 'inventory',''
     desk = re.search(r'\b(?:рабоч(?:ем|ий)|раб\.?) стол|\bна столе\b',q)
+    if desk and re.search(r'\bвсе (?:файлы|папки)\b',q) and 'открыт' not in q:
+        return 'inventory',''
     if desk and re.search(r'сколько|количество',q) and re.search('файл|папк|папок',q):
         return 'inventory',''
     if desk and re.search(r'первы\w* .*файл|последн\w* измен',q) and 'экран' not in q:
@@ -164,6 +170,9 @@ class DesktopAgent:
             if 'кроме' in question.casefold():
                 items = [w for w in items if w['app'].casefold()!='luna']
             return self.windows.format(items)
+        if kind=='title':
+            active = self.windows.active(items)
+            return (active and active['title']) or 'Не удалось определить заголовок активного окна.'
         if kind=='active':
             return self.windows.format([w for w in items if w['active']])
         target = self.windows.match(items,name)
