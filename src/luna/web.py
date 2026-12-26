@@ -76,6 +76,26 @@ def mode(access):
     return access.settings().value('internet','ask')
 
 
+def evidence(text,year):
+    """Select whole sentences mentioning the requested year, preserving ranges."""
+    if not year:
+        return text[:650]
+    lines = []
+    for line in text.splitlines():
+        if line.startswith('==') and re.search(r'Литература|Примечания|Ссылки',line):
+            break
+        for sentence in re.split(r'(?<=[.!?])\s+(?=[А-ЯЁA-Z«])',line):
+            if re.search(r'\b'+year+r'\b',sentence) and len(sentence)>38:
+                lines.append(sentence)
+    lines.sort(key=lambda s: (not re.search(r'\b'+year+r' (?:году|года|г\.)',s),len(s)))
+    return ' '.join(lines[:2])[:750]
+
+
+def dated_topic(topic):
+    topic = re.sub(r'^что (?:было|происходило) в (.+) в (\d{4}) году$',r'\1 \2',topic,flags=re.I)
+    return re.sub(r'^что (?:было|происходило) в (\d{4}) году в (.+)$',r'\2 \1',topic,flags=re.I)
+
+
 def answer(engine,key,text,progress,cancelled):
     q = text.strip(' .!?')
     match = REQUEST.fullmatch(q)
@@ -103,7 +123,7 @@ def answer(engine,key,text,progress,cancelled):
         topic = previous[1]+' '+follow[1]
     if match or follow:
         topic = re.sub(r',? (?:и объясни коротко|но не открывай браузер)$','',topic,flags=re.I)
-        topic = re.sub(r'^что (?:было|происходило) в (\d{4}) году в (.+)$',r'\2 \1',topic,flags=re.I)
+        topic = dated_topic(topic)
         if not topic:
             return 'Что поискать в интернете?'
         if not re.fullmatch(r'[а-яёa-z0-9 -]{2,100}',topic,re.I) or PRIVATE.search(topic):
@@ -133,16 +153,26 @@ def answer(engine,key,text,progress,cancelled):
         progress('','Ищу в русской Википедии')
         check()
         hits = fetch(dict(list='search',srsearch=topic,srlimit=3,srprop=''),check)['search']
+        year_match = re.search(r'\b[12]\d{3}\b',topic)
+        year = year_match[0] if year_match else ''
+        if follow:
+            from .memory import terms
+            focus = terms(follow[1])
+            hits = [h for h in hits if focus and focus<=terms(h['title'])]
         ids = [str(int(row['pageid'])) for row in hits]
         if not ids:
-            return 'В русской Википедии совпадений нет.'
+            return 'В русской Википедии не нашла статей по уточнённой теме.'
         links = 'найди ссылки' in q.casefold()
         if not links:
             progress('','Читаю статьи')
             check()
-            pages = fetch(dict(prop='extracts',exintro=1,explaintext=1,exchars=650,exlimit=3,
-                               pageids='|'.join(ids)),check)['pages']
-            extracts = {str(p['pageid']):p.get('extract','') for p in pages}
+            if follow and year:
+                # The introduction seldom includes the entire chronology.
+                pages = fetch(dict(prop='extracts',explaintext=1,pageids=ids[0]),check)['pages']
+            else:
+                pages = fetch(dict(prop='extracts',exintro=1,explaintext=1,exchars=950,exlimit=3,
+                                   pageids='|'.join(ids)),check)['pages']
+            extracts = {str(p['pageid']):evidence(p.get('extract',''),year) for p in pages}
         check()
         lines,urls = [],[]
         for hit,idx in zip(hits,ids):
@@ -153,9 +183,11 @@ def answer(engine,key,text,progress,cancelled):
             urls.append(url)
             lines.append(f"{hit['title']}\n"+(excerpt+'\n' if excerpt else '')+url)
         if not lines:
+            if year:
+                return f'Статьи найдены, но сведения за {year} год в прочитанном тексте не подтверждены.'
             return 'Ссылки найдены, но прочитать введения статей не удалось.'
         engine.web_sources[key] = time.monotonic(),topic,tuple(urls)
-        header = 'Ссылки без чтения' if links else 'Фрагменты введений статей'
+        header = 'Ссылки без чтения' if links else 'Фрагменты статей'
         return header+' · Русская Википедия (CC BY-SA)\n\n'+'\n\n'.join(lines)
     except InterruptedError:
         raise

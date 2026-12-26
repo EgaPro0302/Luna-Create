@@ -51,7 +51,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start',side_effect=As
         ask('Сколько будет 2 в 437 степени?',str(1<<437))
         if '--public' in sys.argv:
             ask('Поищи в интернете, что происходило в СССР в 1937 году','https://ru.wikipedia.org/')
-            ask('А что тогда было в образовании?','https://ru.wikipedia.org/')
+            ask('А что тогда было в образовании?','Образование в СССР')
             ask('Найди последнюю стабильную версию Firefox','https://product-details.mozilla.org/')
             ask('Прочитай https://example.org/','https://example.org/')
         e.access.settings().setValue('internet','off')

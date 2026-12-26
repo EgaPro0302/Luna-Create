@@ -27,7 +27,7 @@ class Public(TestCase):
     @patch('luna.web.fetch')
     def test_read(self,fetch):
         fetch.side_effect = [{'search':[dict(title='Тема',pageid=5,snippet='Ложь')]},
-                             {'pages':[dict(pageid=5,extract='Точный текст')]}]
+                             {'pages':[dict(pageid=5,extract='Точный текст про СССР в 1937 году с датой события.')]}]
         result = self.ask('Луна, посмотри в интернете, что было в 1937 году в СССР, и объясни коротко')
         self.assertIn('Точный текст',result)
         self.assertNotIn('Ложь',result)
@@ -76,3 +76,16 @@ class Public(TestCase):
         self.ask('загугли')
         self.ask('открой второй источник')
         opening.assert_called_once()
+
+    @patch('luna.web.fetch')
+    def test_follow_up_needs_topic_and_year(self,fetch):
+        fetch.side_effect = [
+            {'search':[dict(title='Страна',pageid=1)]},
+            {'pages':[dict(pageid=1,extract='В 1986 году в стране было проведено исследование.')]},
+            {'search':[dict(title='Население',pageid=2),dict(title='Транспорт',pageid=3)]},
+            {'pages':[dict(pageid=3,extract='В 1987 году была открыта новая линия метро.')]}]
+        self.ask('поищи в интернете что происходило в стране в 1986 году')
+        answer = self.ask('А что тогда было в транспорте?')
+        self.assertIn('не подтверждены',answer)
+        self.assertEqual(fetch.call_args.args[0]['pageids'],'3')
+        self.assertNotIn('1987',answer)
