@@ -383,7 +383,7 @@ e.answer([], 'Добавь в run.txt строку «вторая»', [], (1,Fal
                 with self.subTest(q=q):
                     self.assertEqual(self.ask(q),'\n'.join(f'Снимок {i:03}.png' for i in expected))
             self.assertEqual(self.ask('А сколько их всего?'),'104')
-            self.assertIn('100 из 104',self.ask('Покажи весь список'))
+            self.assertEqual(self.ask('Покажи весь список').splitlines(),[f'Снимок {i:03}.png' for i in range(1,105)])
             self.assertIn('104',self.ask('Сколько файлов на рабочем столе?'))
             self.assertNotIn('.png',self.ask('Сколько файлов на рабочем столе?'))
             self.assertNotIn('.png',self.ask('Как называется 105 файл на рабочем столе?'))

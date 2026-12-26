@@ -9,6 +9,28 @@ from luna.selection import position
 PDF = '\n'.join(FILES[i] for i in (1,6,10))
 
 class Inventory(unittest.TestCase):
+    def test_preview_total(self):
+        for name in FILES:
+            (self.d/name).unlink()
+        for n in (0,1,5,6,7,12,13,30,40,101,200,12):
+            for file in self.d.glob('entry*'):
+                file.unlink()
+            names = [f'entry{i}.txt' for i in range(1,n+1)]
+            for name in reversed(names):
+                (self.d/name).touch()
+            answer = self.query('какие есть файлы на моем рабочем столе?')
+            if n>12:
+                self.assertIn(f'Показаны 5 из {n}',answer)
+                self.assertEqual(self.query('Покажи все').splitlines(),names)
+                self.assertEqual(self.query("седьмой из них"),names[6])
+            self.assertEqual(self.query(QUESTIONS[3]),names[6] if n>=7 else f'Такого номера нет. Всего в списке — {n}.')
+
+    def test_order_scope(self):
+        for word in ('моём ','моем ',''):
+            self.e.name_order.clear()
+            self.assertIn('расположению',self.query(f'Назови седьмой файл на {word}рабочем столе'))
+            self.assertEqual(self.query('по имени'),FILES[6])
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)

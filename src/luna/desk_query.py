@@ -12,6 +12,7 @@ class Query:
     metadata: bool = False
     blocked: bool = False
     conflict: bool = False
+    desktop: bool = False
 
 def parse(text):
     q = ' '.join(text.casefold().replace('ё','е').split()).strip(' !?')
@@ -39,4 +40,4 @@ def parse(text):
         or desk and re.search(r'объект|файл|папк',q) and 'по имени' in q))
     conflict = bool(re.search(r'\bтолько (?:число|количество)\b',q) and
                     re.search(r'\b(?:назови|перечисли|покажи) (?:только )?(?:имена|названия)\b',q))
-    return Query(ext,deep,shallow,numbered,visual,metadata,blocked,conflict)
+    return Query(ext,deep,shallow,numbered,visual,metadata,blocked,conflict,'рабочем столе' in q)

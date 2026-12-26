@@ -157,7 +157,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
     explicit = re.search(r'из этих (?:\*?\.)?(txt|pdf)\b',q)
     if not (count or all_names or reading or explicit or order_question(q)):
         return
-    pick = slice(0,100) if count or all_names else position(q)
+    pick = slice(None) if count or all_names else position(q)
     if pick is None or 'измен' in q or 'папк' in q or 'папок' in q:
         return
     entries = engine.selections.get(key)
@@ -172,14 +172,15 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             raise ValueError('Уточни предыдущую выборку файлов.')
     def format_names(names,total):
         result='\n'.join(names)
-        if all_names and total>100:
-            result+=f'\nПоказаны первые 100 из {total}. Можно запросить следующий диапазон.'
         return result
 
     referred = 'из них' in q or 'из показан' in q
     if isinstance(entries,Listing):
+        original = entries
         shown = entries.shown
         entries = fresh(engine,entries,cancelled,aggregate=count or all_names)
+        if all_names:
+            engine.selections[key] = Listing(original.query,entries,entries)
         if explicit and not entries[pick]:
             return f'Такого номера нет. Всего в списке — {len(entries)}.'
         if referred:

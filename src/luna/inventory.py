@@ -243,6 +243,11 @@ class DesktopInventory:
             title = 'Папки (возможные проекты)\n'
         else:
             title = ''
+        trace.update(displayed=len(shown),limit=limit)
+        if not pick and len(shown)<len(rows):
+            preview = '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
+            return (title+f'Показаны {len(shown)} из {len(rows)} по имени.\n'+preview+
+                    ('\nЧтобы раскрыть список, скажи «Покажи все».' if files else ''))
         if not title and not pick and files and 1<=len(labels)<=12 and 'только' not in q and not full:
             n = len(labels)
             if recursive or names:
@@ -252,12 +257,10 @@ class DesktopInventory:
             unit = 'файл' if n==1 else 'файла' if n<=4 else 'файлов'
             names_text = ', '.join(labels[:-1])+' и '+labels[-1] if n>1 else labels[0]
             result = f'{title} {n} {unit} — '+names_text
+            if compact and n>1:
+                result += ' (по имени)'
             if term and n>1:
                 result += '\nКакой файл нужен?'
             return result
         result = title+('\n'.join(labels) or 'Совпадений нет.')
-        if limit==5 and not pick:
-            return f'Всего — {len(rows)}. Первые пять по имени\n'+result+'\nДля полного списка скажи «Покажи все файлы на рабочем столе».'
-        if len(rows)>limit and not pick:
-            result += '\nПоказана часть результатов.'
         return result

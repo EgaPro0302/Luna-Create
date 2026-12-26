@@ -388,7 +388,7 @@ class Engine:
                     return 'Уточнение'
                 ambiguous = (rank and rank.start is not None and rank.start>=0 and
                              rank.stop==rank.start+1 and 'файл' in q and
-                             ('по счету' in q or rank.start>0 and 'на рабочем столе' in q
+                             ('по счету' in q or rank.start>0 and spec.desktop
                               and not re.search(r'\d|номер|№',q)) and
                              not re.search(r'с конца|измен|из них|по дате|по имени|первых',q))
                 if ambiguous and not spec.extension and key not in self.name_order:
