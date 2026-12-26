@@ -11,7 +11,8 @@ from luna.tools import plan
 
 
 class OptionalModel(unittest.TestCase):
-    def test_corrupt(self):
+    @patch('luna.resources.memory', return_value={'MemAvailable': 8*1024**3})
+    def test_corrupt(self, memory):
         with TemporaryDirectory() as tmp:
             p = Path(tmp)/'model'
             p.write_bytes(b'bad')

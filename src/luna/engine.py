@@ -80,9 +80,21 @@ class Engine:
             self.stop()
         Path(self.sock).unlink(missing_ok=True)
         model = paths[self.model][0]
+        from .resources import memory,GIB
+        minimum = {q.PROFILE:5, q.VISION:5, NAME:3, LARGER_MODEL:4, MODEL:1.5}[self.model]
+
+        def check_memory():
+            available = memory().get('MemAvailable')
+            if available is not None and available<minimum*GIB:
+                raise ValueError(f'Для загрузки модели освободи минимум {minimum} ГиБ RAM.')
+
+        # Avoid reading gigabytes when loading is already impossible. Recheck
+        # after a long verification, even if it succeeded.
+        check_memory()
+        verifying = self.model in (q.PROFILE,q.VISION,LARGER_MODEL) and self.verified!=current
         extra = []
         if self.model in (q.PROFILE,q.VISION):
-            if self.verified!=current:
+            if verifying:
                 q.MODEL.verify(cancelled)
                 if self.model==q.VISION:
                     q.PROJECTOR.verify(cancelled)
@@ -98,8 +110,7 @@ class Engine:
             model = LARGER_FILE
             if not model.is_file() or model.stat().st_size!=LARGER_SIZE:
                 raise ValueError('Модель 3B недоступна. Выбери 1.5B в настройках.')
-            stamp = current
-            if self.verified!=stamp:
+            if verifying:
                 checksum = hashlib.sha256()
                 with model.open('rb') as stream:
                     while block:=stream.read(2**20):
@@ -108,14 +119,13 @@ class Engine:
                         checksum.update(block)
                 if checksum.hexdigest()!=LARGER_SHA:
                     raise ValueError('Не совпадает SHA-256 модели 3B. Выбери 1.5B в настройках.')
-                self.verified = stamp
+                self.verified = current
         elif not model.exists() or model.stat().st_size != 1117320736:
             raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
-        from .resources import memory,GIB
-        available = memory().get('MemAvailable')
-        minimum = 5 if self.model in (q.PROFILE,q.VISION) else 3 if self.model==NAME else 4 if self.model==LARGER_MODEL else 1.5
-        if available is not None and available<minimum*GIB:
-            raise ValueError(f'Для загрузки модели освободи минимум {minimum} ГиБ RAM.')
+        if verifying:
+            check_memory()
+        if cancelled():
+            raise InterruptedError
         self.running_threads = self.threads
         if self.resources and self.resources.load.pressure:
             self.running_threads = min(3,self.threads)
