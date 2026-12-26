@@ -29,6 +29,26 @@ class Desktop(unittest.TestCase):
         self.engine.tool_root = str(self.files)
         self.engine.approve = Mock(return_value=False)
 
+    def test_go_plan(self):
+        q = 'Создай папку для проекта, создай в ней структуру Go API и добавь README'
+        result = []
+        def ask(cancel=lambda:False):
+            return self.engine.answer([],q,[],(1,False),result.append,Mock(),cancel)
+        with self.assertRaises(ValueError):
+            ask()
+        self.engine.access.grant(self.files)
+        project = self.files/'go-api'
+        with self.assertRaises(InterruptedError):
+            ask(lambda:(project/'go.mod').exists())
+        self.assertFalse(result)
+        self.assertIsNone(self.engine.receipt)
+        self.assertEqual(ask(),'Локальные файлы')
+        self.assertIn('/health',(project/'cmd/api/main.go').read_text())
+        self.assertIn('go run',(project/'README.md').read_text())
+        with self.assertRaises(ValueError):
+            ask()
+        self.assertEqual(len(result),1)
+
     def test_access(self):
         access = self.engine.access
         access.grant(self.files)

@@ -231,7 +231,7 @@ def publish(fd, name, data, previous):
             pass
 
 
-def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None, *, revision=None, line=False, verified=None, observed=None, request_id="", recheck=None):
+def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=None, *, revision=None, line=False, verified=None, observed=None, request_id="", recheck=None, template=None, plan_guard=None):
     if tool not in ACTIONS or not isinstance(path,str) or not isinstance(value,str) or len(value)>8192:
         raise ValueError('Некорректные параметры инструмента.')
     root = validate_root(root)
@@ -248,7 +248,12 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
             if revision is not None and stamp(info)!=revision:
                 raise ValueError('Версия документа изменилась. Прочитай его заново.')
         if not listing and tool!='create_directory':
-            if suffix not in (FORMATS if tool in ('read_file','move_file','rename_file','trash_file') else TEXT):
+            if template is not None:
+                from .scaffold import FILES
+                if (tool!='create_file' or template not in FILES or '/'.join(items[1:])!=template
+                        or FILES[template]!=value or not plan_guard):
+                    raise ValueError('Файл не соответствует плану проекта.')
+            elif suffix not in (FORMATS if tool in ('read_file','move_file','rename_file','trash_file') else TEXT):
                 raise ValueError('Неподдерживаемый тип документа. Для записи выбери TXT, MD, CSV, LOG или JSON.')
         moving = tool in ('move_file','rename_file')
         if moving:
@@ -269,6 +274,8 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
         with directory_root(root) as current, directory(current,items if listing else items[:-1]) as check:
             if not os.path.samestat(os.fstat(fd),os.fstat(check)):
                 raise ValueError('Папка изменилась. Повтори запрос.')
+        if plan_guard:
+            plan_guard()
         if listing:
             if tool=='search_content':
                 return browse(fd,'*',cancelled,value)

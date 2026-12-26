@@ -276,6 +276,13 @@ class Engine:
                 raise ValueError('Инструменты запрещены в настройках доступа.')
             mode = 'Без файлов'
         if mode=='Авто' and not paths:
+            from .scaffold import target, build as build_project
+            if name:=target(question):
+                if not self.tool_root:
+                    raise ValueError('Выбери папку проекта в настройках доступа.')
+                self.intent = 'Проект'
+                emit(build_project(self,chat,name,progress,cancelled))
+                return 'Локальные файлы'
             from .screen_detail import follow_region,visual_request
             if (intent and visual_request(question)) or follow_region(question,history):
                 return screen_answer(self,question,emit,progress,cancelled)

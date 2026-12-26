@@ -145,7 +145,7 @@ def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=Fals
                          (lambda *_:access.allows(engine.tool_root,tool)) if trusted else engine.approve,
                          cancelled,expected,request_id=engine.request_id,
                          recheck=(lambda:access.allows(engine.tool_root,tool)) if trusted else None,
-                         verified=lambda r:setattr(engine,'receipt',r),**options)
+                         verified=None if 'template' in options else lambda r:setattr(engine,'receipt',r),**options)
         status = 'Выполнено'
         return result
     finally:
