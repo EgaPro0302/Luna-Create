@@ -48,6 +48,7 @@ class ScreenCaptureManager:
     def __init__(self, access):
         self.access = access
         self.condition = Condition()
+        self.generation = 0
         self.sequence = 0
         self.frames = deque(maxlen=5)
         self.previous = None
@@ -93,6 +94,7 @@ class ScreenCaptureManager:
             self.error = ''
             self.state = 'Подключение'
             self.stop_event = Event()
+            self.generation += 1
             self.worker = Thread(target=self._run, args=(self.stop_event, self.worker, choose), daemon=True)
             self.worker.start()
 
@@ -242,6 +244,7 @@ class ScreenCaptureManager:
                         size = image.width(),image.height()
                     self.sequence += 1
                     sample = Frame(data,self.sequence,sampled,self.source,size,stop)
+                    sample.generation = self.generation
                     sample._decoded = image
                     # Retain decoded buffers for the newest pair only. Older
                     # samples remain usable from their original PNG bytes.

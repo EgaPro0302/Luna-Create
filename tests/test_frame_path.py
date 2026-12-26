@@ -7,6 +7,17 @@ from luna.screen_detail import png,crop
 from luna.vision import changes,encode,VisionEngine
 
 class Frames(unittest.TestCase):
+    def test_trace_has_no_pixels(self):
+        from luna.metrics import Trace
+        self.send(self.a)
+        trace = Trace(request_id='test')
+        trace.capture(self.m.frames[-1][1])
+        data = trace.finish('ok')
+        self.assertEqual(data['frames'][0]['sequence'],1)
+        self.assertEqual(data['frames'][0]['resolution'],(128,96))
+        self.assertEqual(set(data['frames'][0]),{'session','source','sequence','sampled','received','resolution','format'})
+        self.assertNotIn('base64',json.dumps(data))
+
     def test_age(self):
         self.m.state = 'Активно'
         self.assertIn('Нет подтверждённого',self.m.status_text)

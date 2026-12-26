@@ -46,6 +46,12 @@ class Trace:
     operation_id: str = ''
     model: str = ''
     models: list = field(default_factory=list)
+    frames: list = field(default_factory=list)
+
+    def capture(self,frame):
+        self.frames.append(dict(session=getattr(frame,'generation',0),source=frame.source,
+                                sequence=frame.seq,sampled=frame.sampled,received=frame.received,
+                                resolution=frame.resolution,format='PNG'))
 
     def token(self):
         if self.ttft is None:
@@ -71,7 +77,7 @@ class Trace:
     def finish(self,outcome):
         valid = self.measured==self.calls and self.generation>0 and outcome=='ok'
         ids = {name:getattr(self,name) for name in ('task_id','step_id','operation_id') if getattr(self,name)}
-        return dict(**ids,request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
+        return dict(**ids,frames=self.frames.copy(),request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
                     ttft=self.ttft,tools=self.tools,startup=self.startup,calls=self.calls,
                     generation=self.generation if valid else None,
                     decode_tokens=self.tokens if valid else None,

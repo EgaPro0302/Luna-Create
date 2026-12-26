@@ -1,6 +1,7 @@
 """Persistent portal capture and a separate, offline vision server."""
 import base64
 import hashlib
+from time import monotonic
 import re
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from .capture import decoded
 from .config import ROOT,model_label
 from . import qwen35 as q35
 from .tools import complete
-from .metrics import timed
+from .metrics import current,timed
 
 NAME = 'Qwen3-VL-2B-Instruct'
 WEIGHTS = [(ROOT/name,checksum) for checksum,name in
@@ -136,7 +137,8 @@ class StaleFrame(ValueError):
 def capture(cancelled, manager, count, guard=None, **options):
     frames = manager.collect(count, cancelled, **options)
     if guard:
-        guard(frames[-1])
+        for frame in frames:
+            guard(frame)
     unique = [frames[0]]
     for frame in frames[1:]:
         box = changes(unique[-1],frame)
@@ -195,6 +197,8 @@ def screen_answer(engine, question, emit, progress, cancelled):
         def track(frame):
             if hasattr(frame,'session'):
                 frames.append(frame)
+                if trace:=current.get():
+                    trace.capture(frame)
 
         generation=getattr(engine.access,'generation',None)
         try:
@@ -261,6 +265,8 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(),
         if reason:
             return reason
         area = crop(frame,axes)
+        if (trace:=current.get()) and trace.frames:
+            trace.frames[-1].update(region=axes,crop_size=(area.width(),area.height()))
         if area.width()>1 and area.height()>1:
             probe=area.scaled(32,32,Qt.IgnoreAspectRatio,Qt.SmoothTransformation)
             gray=probe.convertToFormat(QImage.Format_Grayscale8)
@@ -372,6 +378,8 @@ class VisionEngine:
                     raise StaleFrame('Кадр устарел до передачи модели. Повтори запрос.')
                 for frame in frames:
                     frame.stage = 'Передача модели'
+                if (trace:=current.get()) and trace.frames and not attachment:
+                    trace.frames[-1].update(model=selected(engine),submitted=monotonic())
                 engine.screen_method = model_label(selected(engine))
                 answer = describe(client,image,question,stream if preview else None,model=selected(engine))
                 check()
