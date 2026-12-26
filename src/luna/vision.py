@@ -330,13 +330,13 @@ class VisionEngine:
         return self.respond([encode(frame)],question,progress,stopped,streaming=streaming,
                             frames=(frame,) if hasattr(frame,'session') else ())
 
-    def respond(self,image,question,progress,cancelled,*,streaming=True,frames=()):
+    def respond(self,image,question,progress,cancelled,*,streaming=True,frames=(),attachment=False):
         from .engine import serving
         engine = self.engine
         vision = engine.vision
         from .capture import ScreenCaptureManager
         screen = engine.screen
-        cache = screen if isinstance(screen,ScreenCaptureManager) else None
+        cache = screen if not attachment and isinstance(screen,ScreenCaptureManager) else None
         session = cache.stop_event if cache else None
         generation = getattr(engine.access,'generation',None)
         key = (selected(engine),getattr(engine,'screen_scope',None),generation,getattr(engine,"threads",4),question,tuple(hashlib.sha256(i.encode('ascii')).digest() for i in image))

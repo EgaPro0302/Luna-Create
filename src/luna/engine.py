@@ -379,6 +379,12 @@ class Engine:
                     question.strip(),re.I):
                 raise ValueError('Инструменты запрещены в настройках доступа.')
             mode = 'Без файлов'
+        if paths and mode not in ('Без файлов','Экран'):
+            from .study import solve
+            result = solve(self,paths,question,cancelled,progress)
+            if result is not None:
+                emit(result)
+                return 'Фото · локальная проверка'
         if review:
             if not self.tool_root or not self.access:
                 raise ValueError('Выбери папку проектов и разреши чтение.')
