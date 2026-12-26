@@ -1,4 +1,6 @@
 import json
+from time import perf_counter
+from .metrics import Trace, caption, current
 from .provenance import history_for, complete_codes
 from .config import FLASH, VERSION
 import os, sys, html, logging
@@ -59,6 +61,7 @@ class Job(QThread):
     def __init__(self,engine,args=None):
         super().__init__()
         import uuid
+        self.trace = Trace()
         self.request_id = uuid.uuid4().hex
         self.engine,self.args = engine,args
         self.error = self.source = ''
@@ -73,6 +76,7 @@ class Job(QThread):
         return request['allowed']
 
     def run(self):
+        token = current.set(self.trace)
         try:
             if self.args is None:
                 self.engine.start(self.isInterruptionRequested)
@@ -94,6 +98,7 @@ class Job(QThread):
             self.error = str(exc) if isinstance(exc,(ValueError,RuntimeError)) else 'Нет ответа от модели. Повторите запрос или запустите bash setup.sh для восстановления.'
 
         finally:
+            current.reset(token)
             self.engine.preview = None
             self.engine.approve = None
 
@@ -840,8 +845,9 @@ class Window(QWidget):
         self.actions = {}
         evidence = dict(self.db.execute("""SELECT message,meta FROM evidence JOIN messages ON messages.id=message
             WHERE chat=? ORDER BY message DESC LIMIT ?""",(self.chat,self.count)))
-        ids = [r[0] for r in self.db.execute('SELECT id FROM messages WHERE chat=? ORDER BY id DESC LIMIT ?',
-               (self.chat,self.count))][::-1]
+        stats = dict(self.db.execute('SELECT id,data FROM messages LEFT JOIN response_metrics ON id=message '
+                                     'WHERE chat=? ORDER BY id DESC LIMIT ?',(self.chat,self.count)))
+        ids = reversed(stats)
         for mid,(role,text,source) in zip(ids,self.history[-self.count:]):
             user = role=='user'
             name = 'Ты' if user else 'Luna'
@@ -889,8 +895,14 @@ class Window(QWidget):
                                   f'<span style="color:#a49bb4">{html.escape(body[:95])}</span></p>')
             elif source and not file_text:
                 output.append('<p style="color:#B6AFC4;font-size:13px">'+html.escape(source).replace('\n','<br>')+'</p>')
+            metric = ''
+            if not user and stats.get(mid):
+                metric = caption(json.loads(stats[mid]))
+                output.append('<p style="color:#aaa8bd;font-size:12px">'+html.escape(metric)+'</p>')
             longest = max((self.view.fontMetrics().horizontalAdvance(line[:180]) for line in text.splitlines()),default=0)
             ideal = 10000 if source or not user and ('|' in text or '```' in text) else max(255 if user else 160,longest+75)
+            if metric:
+                ideal = max(ideal,self.view.fontMetrics().horizontalAdvance(metric)+50)
             messages.append((not user,''.join(output),ideal))
         bar = self.view.verticalScrollBar()
         follow = bar.maximum()-bar.value()<30 or not self.partial
@@ -1026,10 +1038,14 @@ class Window(QWidget):
         self.show_files()
 
     def file_status(self,path,state):
+        if isinstance(self.sender(),Job) and self.sender()!=self.job:
+            return
         if not path:
             self.phase = state
-            self.state.setText(state)
+            self.animate()
             return
+        self.phase = state
+        self.animate()
         self.states[path] = state
         self.show_files()
 
@@ -1211,9 +1227,11 @@ class Window(QWidget):
         dialog.deleteLater()
 
     def animate(self):
-        self.frame = (self.frame+1)%4
-        text = self.phase if self.job and self.job.args else 'Загрузка модели'
-        self.state.setText(text+' ·'*(1+self.frame))
+        if not self.job or self.job.cancelled:
+            return
+        mins,secs = divmod(int(perf_counter()-self.job.trace.start),60)
+        text = self.phase if self.job.args else 'Загрузка модели'
+        self.state.setText(f'{mins:02}:{secs:02}  ·  '+text)
 
     def set_usage(self,n):
         if self.job and self.job.args:
@@ -1236,6 +1254,7 @@ class Window(QWidget):
             self.send()
 
     def send(self):
+        started = perf_counter()
         q = self.input.toPlainText().strip()
         if self.job or self.intro or not q:
             return
@@ -1287,9 +1306,9 @@ class Window(QWidget):
         self.count = 60
         self.save_draft()
         self.reload(self.chat)
-        self.start(args)
+        self.start(args,started)
 
-    def start(self,args):
+    def start(self,args,started=None):
         self.model_picker.setEnabled(False)
         self.notice.clear()
         self.project.setEnabled(False)
@@ -1298,11 +1317,13 @@ class Window(QWidget):
         self.activity('thinking')
         if args:
             self.cue('send')
-        self.phase = 'Luna отвечает'
+        self.phase = 'Анализ запроса'
         self.usage.clear()
         self.access.setEnabled(False)
         self.engine.resources.begin('Запрос' if args else 'Загрузка')
         self.job = Job(self.engine,args)
+        if started is not None:
+            self.job.trace.start = started
         self.job.permission.connect(self.authorize)
         self.previewing = False
         self.job.preview.connect(self.preview_chunk)
@@ -1316,7 +1337,7 @@ class Window(QWidget):
         self.go.setEnabled(args is not None)
         if args is not None:
             self.go.setText('Остановить')
-            self.state.setText('◌   Luna отвечает…')
+            self.animate()
             for w in (self.project,self.list,self.new,self.add,self.tray,self.chip):
                 w.setEnabled(False)
         self.job.start()
@@ -1338,6 +1359,8 @@ class Window(QWidget):
             self.draw_timer.start()
 
     def done(self):
+        job = self.job
+        metrics = job.trace.finish('cancelled' if job.cancelled else 'error' if job.error else 'ok')
         self.engine.resources.finish()
         self.sync_picker()
         self.model_picker.setEnabled(True)
@@ -1380,6 +1403,7 @@ class Window(QWidget):
                         text += verify(text,self.engine.evidence)
                 with self.db:
                     key = self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,?)",(self.chat,text,source)).lastrowid
+                    self.db.execute('INSERT INTO response_metrics VALUES(?,?)',(key,json.dumps(metrics)))
                     item = self.engine.receipt
                     if item and not stopped and not job.error:
                         self.db.execute('INSERT INTO file_receipts VALUES(?,?,?,?)',
@@ -1389,7 +1413,8 @@ class Window(QWidget):
                 self.history.append(('assistant',text,source))
             elif job.error and not stopped:
                 with self.db:
-                    self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,'')",(self.chat,job.error))
+                    key = self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,'')",(self.chat,job.error)).lastrowid
+                    self.db.execute('INSERT INTO response_metrics VALUES(?,?)',(key,json.dumps(metrics)))
                 self.history.append(('assistant',job.error,''))
             elif not stopped:
                 self.notice.setText('Модель вернула пустой ответ.')

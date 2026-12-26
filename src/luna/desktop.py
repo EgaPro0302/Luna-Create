@@ -2,6 +2,7 @@
 import re
 from concurrent.futures import ThreadPoolExecutor
 from .inventory import DesktopInventory
+from .metrics import timed
 from .windows import WindowManager, DesktopController
 from .vision import VisionEngine
 
@@ -103,6 +104,7 @@ class DesktopAgent:
         answer = self.vision.analyze(frame,'Опиши содержимое активного окна и что в нём происходит. Если оно не видно, скажи об этом.',progress,cancelled)
         return 'Активное окно · '+active['app']+'\n'+answer
 
+    @timed('tools')
     def run(self,request,question,progress,cancelled):
         kind, name = request
         progress('', 'Рабочий стол · '+{'overview':'обзор','inventory':'файлы','remote':'ввод KDE',

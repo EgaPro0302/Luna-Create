@@ -8,6 +8,7 @@ from .documents import documents
 from .core import analyze, route, context
 from .provenance import revision
 from .context import build
+from .metrics import current as active_trace, timed
 
 @contextmanager
 def serving(engine):
@@ -49,6 +50,7 @@ class Engine:
         return httpx.Client(transport=httpx.HTTPTransport(uds=self.sock),
                             base_url='http://localhost',timeout=httpx.Timeout(150,connect=3),trust_env=False)
 
+    @timed('startup')
     def start(self,cancelled=lambda:False):
         if cancelled():
             raise InterruptedError
@@ -362,7 +364,9 @@ class Engine:
         extracts = []
         if cancelled():
             raise InterruptedError()
+        progress('', 'Подготовка модели')
         self.start(cancelled)
+        progress('', 'Подбор контекста')
         with serving(self) as c:
             from .structure import shape,generate
             spec = shape(question) if not paths and not any(ext in question.lower() for ext in ('.txt','.md','файл','экран')) else None
@@ -391,6 +395,10 @@ class Engine:
             from .output_filter import VisibleText
             visible = VisibleText()
             complete = False
+            trace = active_trace.get()
+            usage_packet = {}
+            payload['stream_options'] = {'include_usage':True}
+            progress('', 'Генерация ответа')
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
                 for line in response.iter_lines():
@@ -401,6 +409,8 @@ class Engine:
                     if not line.startswith('data:'):
                         continue
                     packet = json.loads(line[5:])
+                    if packet.get('timings'):
+                        usage_packet = packet
                     if not packet.get('choices') and packet.get('usage'):
                         continue
                     if not packet.get('choices'):
@@ -410,6 +420,8 @@ class Engine:
                     if not isinstance(delta,dict) or delta.get('tool_calls') or delta.get('function_call'):
                         raise ValueError('Модель предложила неподдерживаемое действие.')
                     if piece:=visible.feed(choice['delta'].get('content') or ''):
+                        if trace:
+                            trace.token()
                         emit(piece)
                     if choice.get('finish_reason'):
                         if choice['finish_reason'] not in ('stop','length'):
@@ -417,6 +429,8 @@ class Engine:
                         complete = True
                     if choice.get('finish_reason')=='length':
                         emit('\n\n[Достигнут лимит ответа]')
+            if trace:
+                trace.record(self.model,usage_packet)
             if not cancelled():
                 visible.finish()
             if not complete and not cancelled():

@@ -11,6 +11,7 @@ from PySide6.QtGui import QImage
 from .config import ROOT,public_name
 from . import qwen35 as q35
 from .tools import complete
+from .metrics import timed
 
 NAME = 'Qwen3-VL-2B-Instruct'
 WEIGHTS = [(ROOT/name,checksum) for checksum,name in
@@ -155,6 +156,7 @@ def describe(client, image, question, stream_piece=None, model=NAME):
     return complete(client,model,messages,384,allow_partial=True,repeat_penalty=1.1,stream_piece=stream_piece)
 
 
+@timed('tools')
 def screen_answer(engine, question, emit, progress, cancelled):
     if not engine.approve:
         raise ValueError('Требуется разрешение на снимок.')

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from .file_tools import ACTIONS, execute
 from .output_filter import VisibleText
+from .metrics import current, timed
 
 TOOLS = {**ACTIONS, 'proofread':'Исправление текста', 'get_desktop_screenshot':'Снимок экрана', 'chat':'Ответ без инструментов'}
 SCHEMA = dict(type='object', properties={
@@ -46,9 +47,14 @@ proofread найти, прочитать и исправить ошибки до
 def complete(client, model, messages, tokens, *, allow_partial=False, stream_piece=None, **options):
     payload = dict(model=model,messages=messages,temperature=options.pop('temperature',0),
                    max_tokens=tokens,**options)
+    trace = current.get()
     if stream_piece is None:
         result = client.post('/v1/chat/completions',json=payload).raise_for_status().json()
+        if trace:
+            trace.record(model,result)
     else:
+        usage_packet = {}
+        payload['stream_options'] = {'include_usage':True}
         visible = VisibleText()
         parts = []
         reason = None
@@ -59,14 +65,23 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
                     break
                 if not line.startswith('data:'):
                     continue
-                item = json.loads(line[5:])['choices'][0]
+                packet = json.loads(line[5:])
+                if packet.get('timings'):
+                    usage_packet = packet
+                if not packet.get('choices') and packet.get('usage'):
+                    continue
+                item = packet['choices'][0]
                 delta = item.get('delta')
                 if not isinstance(delta,dict) or delta.get('tool_calls') or delta.get('function_call'):
                     raise ValueError('Неожиданный ответ модели. Действие отменено.')
                 if piece:=visible.feed(delta.get('content') or ''):
+                    if trace:
+                        trace.token()
                     stream_piece(piece)
                     parts.append(piece)
                 reason = item.get('finish_reason') or reason
+        if trace:
+            trace.record(model,usage_packet)
         visible.finish()
         result = {'choices':[{'message':{'content':''.join(parts)},'finish_reason':reason}]}
     try:
@@ -133,6 +148,7 @@ def export_notes(folder):
     return '\n\n'.join(chunks)
 
 
+@timed('tools')
 def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=False,**options):
     access = engine.access
     if access and access.preset in ('deny','read') and not access.allows(engine.tool_root,tool):
