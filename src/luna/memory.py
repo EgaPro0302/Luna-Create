@@ -168,7 +168,7 @@ def personal(db,question):
     return [text for _,text in sorted(scored,key=lambda x:-x[0])[:6]]
 
 
-def recall(file, chat, question, previous=True):
+def recall(file, chat, question, previous=False):
     db = sqlite3.connect(file)
     try:
         for (key,) in db.execute('''SELECT chat FROM messages
@@ -250,3 +250,23 @@ def related(folder,query,cancelled):
         if not lines:
             return 'Не нашла похожих записей среди последних 64.'
         return 'Похожие записи среди последних 64\n'+'\n'.join(lines)
+
+
+def search_chats(folder,chat,topic,cancelled):
+    """Return user quotes directly. The source tag keeps this turn out of prompts."""
+    from contextlib import closing
+    keys = terms(topic)
+    if not keys or SECRET.search(topic):
+        return 'Уточни тему без секретных данных.'
+    hits = []
+    with closing(sqlite3.connect((folder/'history.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
+        for (text,) in db.execute("""SELECT body FROM messages WHERE chat<>?
+                AND role='user' AND coalesce(source,'')='' AND length(body)<=2048
+                ORDER BY id DESC LIMIT 3000""",(chat,)):
+            if cancelled():
+                raise InterruptedError
+            if not (SECRET.search(text) or COMMAND.match(text)) and keys <= terms(text[:400]):
+                hits.append('«'+text[:400]+'»')
+                if len(hits)==3:
+                    break
+    return 'Из прошлых диалогов\n'+'\n'.join(hits) if hits else 'В последних 3000 доступных репликах совпадений нет.'

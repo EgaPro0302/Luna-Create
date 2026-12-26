@@ -277,6 +277,14 @@ class Engine:
         self.screen_scope = (self.folder,chat,self.tool_root)
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer
+        if not paths and (lookup:=re.fullmatch(
+                r'(?:луна,? )?(?:вспомни,? что я спрашивал[аи]?|найди) в (?:прошлых|старых) (?:чатах|диалогах) (?:про |о )?(.+)',
+                question.strip(' ?!.'),re.I)):
+            if not (previous and memory):
+                raise ValueError('Включи память и разреши поиск по явной просьбе в настройках.')
+            from .memory import search_chats
+            emit(search_chats(self.folder,chat,lookup[1],cancelled))
+            return 'Прошлые диалоги'
         if not paths and (lookup:=re.fullmatch(r'найди в памяти[ :]+(.+)',question.strip(),re.I)):
             if not memory:
                 raise ValueError('Память отключена.')
@@ -489,7 +497,7 @@ class Engine:
                 if action[0]=='inventory':
                     from .selection import snapshot
                     inventory = self.desktop.inventory
-                    if inventory.trace.get('complete') and ('по имени' in q or spec.numbered):
+                    if inventory.trace.get('complete') and ('по имени' in q or spec.numbered or inventory.trace.get('preview')):
                         self.name_order.add(key)
                     if not inventory.trace.get('complete'):
                         self.name_order.discard(key)

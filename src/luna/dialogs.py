@@ -259,7 +259,7 @@ class Settings(Panel):
         self.context.setCurrentText(str(s.value('context',DEFAULT_CONTEXT)))
         form.addRow('Окно контекста, токенов',self.context)
         self.box.addLayout(form)
-        self.previous = QCheckBox('Искать по прошлым диалогам')
+        self.previous = QCheckBox('Разрешить поиск в прошлых диалогах только по явной просьбе')
         self.previous.setChecked(s.value('previous',True,type=bool))
         self.box.addWidget(self.previous)
         for key,title in [('memory','Использовать память и сводки'),('notes','Подбирать заметки и задачи проекта')]:

@@ -33,7 +33,7 @@ class DesktopInventory:
         self.names = OrderedDict()
         self.root = Path(QStandardPaths.writableLocation(QStandardPaths.DesktopLocation))
 
-    def list(self, question, cancelled, overview=False):
+    def list(self, question, cancelled, overview=False, *, objects=False):
         from .desk_query import parse
         from uuid import uuid4
         spec = parse(question)
@@ -203,6 +203,8 @@ class DesktopInventory:
         e.access.record('Список рабочего стола',str(root),'Выполнено')
         from .selection import position
         rows.sort(key=lambda row:natural_key(row[0]))
+        if objects:
+            return tuple((name,folder) for name,folder,_,_ in rows)
         if overview and not re.search(r'какие файлы|какие папки|список|перечисли|подробн|все файлы',q):
             folders = sum(bool(row[1]) for row in rows)
             result = f'На рабочем столе файлов — {len(rows)-folders}, папок — {folders}.'
@@ -245,6 +247,7 @@ class DesktopInventory:
             title = ''
         trace.update(displayed=len(shown),limit=limit)
         if not pick and len(shown)<len(rows):
+            trace['preview'] = True
             preview = '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
             return (title+f'Показаны {len(shown)} из {len(rows)} по имени.\n'+preview+
                     ('\nЧтобы раскрыть список, скажи «Покажи все».' if files else ''))

@@ -9,6 +9,16 @@ from luna.selection import position
 PDF = '\n'.join(FILES[i] for i in (1,6,10))
 
 class Inventory(unittest.TestCase):
+    def test_dispute(self):
+        (self.d/'Project 90 Day').mkdir()
+        self.query(QUESTIONS[3])
+        self.assertIn('Уточни',self.query('А разве там не папка project 90day?'))
+        answer = self.query('А разве там не папка project 90 day?')
+        self.assertIn('Project 90 Day — папка',answer)
+        for i in [6,7,8]:
+            self.assertIn(f'{i}. Файл · {FILES[i-1]}',answer)
+        self.assertIn('Какой список',ask(self.e,'А разве там не папка project 90 day?',chat=55)[0])
+
     def test_preview_total(self):
         for name in FILES:
             (self.d/name).unlink()

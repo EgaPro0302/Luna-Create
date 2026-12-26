@@ -37,7 +37,7 @@ class Personal(unittest.TestCase):
                 db.execute("INSERT INTO chats VALUES(1,'test','')")
                 db.executemany("INSERT INTO messages(chat,role,body,source) VALUES(1,'user',?,'')",
                                [(t,) for t in ('Проект Север','Проект пароль: ExampleSecret','яблоко','груша','вишня','мандарин')])
-            result = str(recall(root/'history.sqlite3',2,'Север'))
+            result = str(recall(root/'history.sqlite3',2,'Север',True))
             self.assertIn('Север',result)
             self.assertNotIn('ExampleSecret',result)
             self.assertNotIn('мандарин',result)

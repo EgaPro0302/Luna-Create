@@ -80,7 +80,7 @@ def context(folder, request, history, files, question, chat, previous, memory=Tr
             if files or request.reset or boundary is not None:
                 rows = personal(db,question)
             else:
-                rows = recall(file,chat,question,previous)
+                rows = recall(file,chat,question,False)
         if notes and request.intent=='Проект' and (folder/'project.json').is_file():
             from .projects import projects
             for path,name,desc in projects(folder.parent.parent):

@@ -69,7 +69,7 @@ class TextTests(unittest.TestCase):
             db.execute("INSERT INTO messages(chat,role,body) VALUES(1,'user',?)",(msg,))
         save(db,'Факты','Мой любимый цвет бирюзовый')
         save(db,'Проекты','Судно Альбатрос')
-        data = recall(self.root/'history.sqlite3',2,'Какой мой любимый цвет? Что решили про поезд?')
+        data = recall(self.root/'history.sqlite3',2,'Какой мой любимый цвет? Что решили про поезд?',True)
         self.assertIn('бирюзовый',data[0])
         self.assertNotIn('Альбатрос',str(data))
         self.assertIn('Решение: Решили взять поезд.',str(data))

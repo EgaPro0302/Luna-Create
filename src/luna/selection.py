@@ -141,6 +141,35 @@ def previous_desktop_list(history):
 
 
 def follow(engine,key,question,cancelled,progress,policy,default,history=()):
+    dispute = re.fullmatch(r'(?:а )?(?:разве |точно )?там (?:не )?(?:папка|файл) (.+)',question.strip(' ?!'),re.I)
+    if dispute:
+        listing = engine.selections.get(key)
+        if not isinstance(listing,Listing) or not listing.items or not engine.desktop:
+            return 'Какой список перепроверить?'
+        if re.search(r'в папке|из папки|подпапк|рекурсивно|найди',listing.query,re.I):
+            return 'Уточни папку для сверки.'
+        inv = engine.desktop.inventory
+        if not engine.access.allows(inv.root,'list_directory'):
+            raise ValueError('Нет разрешения на список файлов.')
+        rows = inv.list('Объекты на рабочем столе',cancelled,objects=True)
+        if not inv.trace['complete']:
+            return rows
+        target = dispute[1].strip(' «»"').casefold()
+        matches = [(name,folder) for name,folder in rows if name.casefold()==target]
+        if len(matches)!=1:
+            similar = [name for name,_ in rows if name.casefold().replace(' ','')==target.replace(' ','')]
+            return ('Уточни точное имя: '+', '.join(similar[:5])) if similar else 'Такого имени на рабочем столе не нашла.'
+        name,folder = matches[0]
+        answer = name+(' — папка. В список файлов она не входит.' if folder else ' — файл.')
+        current = fresh(engine,listing,cancelled,aggregate=True)
+        if current!=listing.items:
+            return answer+' Список изменился. Запроси его заново.'
+        pick = position(listing.query)
+        if pick and pick.start is not None and pick.start>=0 and pick.stop==pick.start+1:
+            start = max(0,pick.start-1)
+            answer += '\n'+ '\n'.join(f'{i}. Файл · {item.path}' for i,item in
+                                     enumerate(current[start:pick.stop+1],start+1))
+        return answer
     q = ' '.join(question.casefold().split()).replace('ё','е').strip(' .!?')
     if 'рабоч' in q or 'экран' in q or 'столе' in q:
         return

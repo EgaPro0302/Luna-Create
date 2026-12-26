@@ -9,6 +9,29 @@ from luna.documents import ranked,documents
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_chat_scope(self):
+        from uuid import uuid4
+        from luna.core import context,analyze
+        from luna.engine import Engine
+        db = self.db()
+        marker = uuid4().hex
+        with db:
+            db.execute("INSERT INTO chats VALUES(1,'A','')")
+            db.execute("INSERT INTO messages(chat,role,body,source) VALUES(1,'user',?,'')",('Где билеты '+marker+'?',))
+        q = 'Где билеты?'
+        self.assertFalse(recall(self.file,2,q))
+        engine = Engine(self.root)
+        self.addCleanup(engine.close)
+        request = 'Вспомни, что я спрашивал в прошлых чатах про билеты'
+        output = []
+        args = output.append,lambda *_:None,lambda:False
+        with self.assertRaises(ValueError):
+            engine.answer([],request,[],(2,False),*args)
+        tag = engine.answer([],request,[],(2,True),*args)
+        self.assertIn(marker,output[0])
+        history = [('user',request,''),('assistant',output[0],tag)]
+        self.assertNotIn(marker,str(context(self.root,analyze(q,[],history),history,{},q,2,True)))
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -51,7 +74,7 @@ class ReleaseTests(unittest.TestCase):
             db.execute("INSERT INTO messages(chat,role,body) VALUES(1,'assistant','парусник фантом')")
         self.assertFalse(recall(self.file,2,'парусник',False))
         for _ in range(2):
-            rows = recall(self.file,2,'парусник')
+            rows = recall(self.file,2,'парусник',True)
             self.assertTrue(any('Сводка' in r for r in rows))
             self.assertNotIn('фантом',' '.join(rows))
             self.assertEqual(db.execute('SELECT count(*) FROM digests').fetchone()[0],2)
