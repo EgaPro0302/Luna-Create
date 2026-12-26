@@ -280,6 +280,8 @@ class Engine:
             emit('Наблюдение остановлено.')
             return 'Экран'
         key = (self.folder,chat,self.tool_root)
+        from .scaffold import target, build as build_project
+        manifest = target(question) if mode=='Авто' and not paths else None
         if self.access and self.access.preset=='deny':
             from .desktop import route as desktop_route
             action = desktop_route(question)
@@ -287,18 +289,17 @@ class Engine:
                 self.desktop.controller.revoke()
                 emit('Управление остановлено.')
                 return 'Рабочий стол'
-            if paths or action or intent or mode=='Экран' or re.search(
+            if paths or action or intent or manifest or mode=='Экран' or re.search(
                     r'^(?:луна,? )?(?:открой|удали|прочитай|запиши|сохрани|замени|переименуй|перемести|создай файл|добавь в файл)\b',
                     question.strip(),re.I):
                 raise ValueError('Инструменты запрещены в настройках доступа.')
             mode = 'Без файлов'
         if mode=='Авто' and not paths:
-            from .scaffold import target, build as build_project
-            if name:=target(question):
+            if manifest:
                 if not self.tool_root:
                     raise ValueError('Выбери папку проекта в настройках доступа.')
                 self.intent = 'Проект'
-                emit(build_project(self,chat,name,progress,cancelled))
+                emit(build_project(self,chat,manifest,progress,cancelled))
                 return 'Локальные файлы'
             from .screen_detail import follow_region,visual_request
             from .desktop import route as desktop_route

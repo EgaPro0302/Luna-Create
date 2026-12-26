@@ -45,6 +45,37 @@ class Desktop(unittest.TestCase):
                                    out.append,Mock(),lambda:False)
         self.assertEqual(path.read_text(),'начало')
 
+    def test_manifest(self):
+        self.engine.access.grant(self.files)
+        out = []
+        def ask(q):
+            self.engine.answer([],q,[],(1,False),out.append,Mock(),lambda:False)
+        prefix = 'Создай папку «Новый проект» и добавь в неё файлы '
+        project = self.files/'Новый проект'
+        for bad in ['a.txt «текст», ../b.md «текст»','a.txt «текст», data.json «bad»',
+                    'a.txt «a», a.txt «b»', 'cmd.go «не шаблон»',
+                    ', '.join(f'{i}.txt «a»' for i in range(12))]:
+            with self.assertRaises(ValueError):
+                ask(prefix+bad)
+            self.assertFalse(project.exists())
+        ask(prefix+'a.txt «первая\nвторая», readme.md «# План» и test.json «{"a":1}»')
+        self.assertEqual((project/'a.txt').read_text(),'первая\nвторая')
+        self.assertEqual((project/'test.json').read_text(),'{"a":1}')
+        self.assertEqual(len(out),1)
+        self.assertEqual(len(list(project.iterdir())),3)
+
+    def test_resume_refuses_changed_files(self):
+        self.engine.access.grant(self.files)
+        q = 'Создай папку Test и файлы a.md «первый», b.md «второй»'
+        first = self.files/'Test/a.md'
+        with self.assertRaises(InterruptedError):
+            self.engine.answer([],q,[],(1,False),Mock(),Mock(),first.exists)
+        first.write_text('правка')
+        with self.assertRaisesRegex(ValueError,'изменилось'):
+            self.engine.answer([],q,[],(1,False),Mock(),Mock(),lambda:False)
+        self.assertEqual(first.read_text(),'правка')
+        self.assertFalse((self.files/'Test/b.md').exists())
+
     def test_go_plan(self):
         q = 'Создай папку для проекта, создай в ней структуру Go API и добавь README'
         result = []

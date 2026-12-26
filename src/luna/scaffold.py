@@ -1,5 +1,6 @@
-"""A fixed local plan. No generated code or commands are executed."""
+"""Bounded, create-only local plans. No generated code or commands are executed."""
 import hashlib
+import json
 import os
 import re
 from time import perf_counter
@@ -40,10 +41,43 @@ def target(question):
         r'создай (?:папку для проекта,? (?:создай в ней |сделай )?структуру |проект |структуру )'
         r'go api(?: (?:в папке |с именем )?«?([a-z0-9_-]{1,64})»?)?'
         r'(?:,? и добавь| с) readme(?:\.md)?',q,re.I)
-    return (match[1] or 'go-api') if match else None
+    if match:
+        return match[1] or 'go-api', FILES, DIRS
+    # Parse a complete manifest before making any change. Quoted values stay literal.
+    header = re.match(r'создай папку (?:«([\w -]{1,64})»|([\w-]{1,64}))(?:,? затем|,? и|,|:)\s*'
+                      r'(?:создай |добавь )?(?:в ней |в нее |в неё )?файлы? ',question.strip(),re.I)
+    if not header:
+        return
+    name = (header[1] or header[2]).strip()
+    files = {}
+    rest = question.strip()[header.end():]
+    if not name or len(question)>24000:
+        raise ValueError('Уточни имя папки и сократи запрос.')
+    while rest:
+        entry = re.match(r'([\w-]{1,80}\.(?:md|txt|log|csv|json))\s*(?:с текстом|со строкой|:|—)?\s*«([^«»]*)»',rest,re.I)
+        if not entry:
+            raise ValueError('Укажи имя и текст каждого файла, например plan.md «План».')
+        path,value = entry.groups()
+        if path in files or len(value)>8192:
+            raise ValueError('Проверь повторяющиеся имена и размер текста.')
+        if path.lower().endswith('.json'):
+            try:
+                json.loads(value)
+            except (ValueError,RecursionError):
+                raise ValueError('Не удалось проверить JSON в '+path+'.') from None
+        files[path] = value
+        rest = rest[entry.end():].strip()
+        if rest in ('','.','!'):
+            break
+        sep = re.match(r'(?:,|;|и\b)\s*(?:затем )?(?:создай |добавь )?(?:файл )?',rest,re.I)
+        if not sep or not rest[sep.end():]:
+            raise ValueError('Уточни порядок файлов. Запись не начата.')
+        rest = rest[sep.end():]
+    return name,files,('',)
 
 
-def build(engine,chat,name,progress,cancelled):
+def build(engine,chat,manifest,progress,cancelled):
+    name, files, dirs = manifest
     root = validate_root(engine.tool_root)
     access = engine.access
     if not access or not all(access.allows(root,t) for t in ('create_directory','create_file','read_file')):
@@ -51,8 +85,8 @@ def build(engine,chat,name,progress,cancelled):
     deadline = perf_counter()+30
     generation = access.generation
     prefs = access.settings()
-    key = 'plans/'+hashlib.sha256(repr((engine.folder,chat,root,name)).encode()).hexdigest()
-    plan = [*DIRS,*FILES]
+    key = 'plans/'+hashlib.sha256(repr((engine.folder,chat,root,name,files)).encode()).hexdigest()
+    plan = [*dirs,*files]
 
     def check():
         if cancelled():
@@ -77,15 +111,17 @@ def build(engine,chat,name,progress,cancelled):
         with directory(base,[name]) as project:
             if identity(project)!=prefs.value(key):
                 raise ValueError('Папка уже существует или заменена. Выбери другое имя проекта.')
-            if part in DIRS:
+            if part in dirs:
                 with directory(project,part.split('/') if part else []):
                     return
             *parents,file = part.split('/')
             with directory(project,parents) as folder:
                 info = regular(folder,file)
-                if info.st_size!=len(FILES[part].encode()) or snapshot(folder,file,info)!=FILES[part].encode():
+                if info.st_size!=len(files[part].encode()) or snapshot(folder,file,info)!=files[part].encode():
                     raise ValueError('Содержимое изменилось. Проверь '+part+'. Перезаписи не было.')
 
+    if not files:
+        raise ValueError('Укажи хотя бы один файл.')
     if len(plan)>12:
         raise ValueError('Слишком много шагов.')
     try:
@@ -97,9 +133,9 @@ def build(engine,chat,name,progress,cancelled):
                 try:
                     verify(base,part)
                 except FileNotFoundError:
-                    tool = 'create_directory' if part in DIRS else 'create_file'
-                    run_file(engine,tool,path,FILES.get(part,''),cancelled,progress,
-                             template=part,plan_guard=guard)
+                    tool = 'create_directory' if part in dirs else 'create_file'
+                    run_file(engine,tool,path,files.get(part,''),cancelled,progress,
+                             template=part if files is FILES else None,plan_guard=guard)
                     if not part:
                         with directory(base,[name]) as new:
                             prefs.setValue(key,identity(new))
@@ -116,4 +152,4 @@ def build(engine,chat,name,progress,cancelled):
         raise
     except OSError as exc:
         raise ValueError('Не удалось проверить проект. Проверь доступ и пути. Созданные файлы сохранены.') from exc
-    return f'Проект проверен · {root/name}\n'+'\n'.join(FILES)
+    return f'Проект проверен · {root/name}\n'+'\n'.join(files)
