@@ -78,6 +78,7 @@ class Engine:
             except httpx.HTTPError:
                 pass
             self.stop()
+        self.identity = None
         Path(self.sock).unlink(missing_ok=True)
         model = paths[self.model][0]
         from .resources import memory,GIB
@@ -132,33 +133,44 @@ class Engine:
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
             '--offline','--cache-ram','256', *extra, '--host', self.sock, '--no-webui', '-t',str(self.running_threads),'-c',str(self.requested),'-np','1','-a',self.model],
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+        try:
+            limit = self._wait_ready(cancelled)
+            if cancelled():
+                raise InterruptedError
+            if current!=identity():
+                raise ValueError('Модель изменилась во время запуска.')
+            if limit != self.requested:
+                raise RuntimeError(f'Запрошено {self.requested} токенов, сервер выделил {limit}.')
+            self.limit = limit
+            self.identity = current
+        finally:
+            if self.identity is None:
+                self.stop()
+
+    def _wait_ready(self,cancelled):
         with self.client() as c:
             deadline = time.monotonic()+60
             while time.monotonic()<deadline:
                 if cancelled():
-                    self.stop()
                     raise InterruptedError
                 if self.process.poll() is not None:
                     raise RuntimeError('Не удалось запустить llama-server.')
                 try:
                     if c.get('/health',timeout=1).is_success:
                         aliases = c.get('/v1/models',timeout=3).raise_for_status().json()['data']
-                        if not any(row['id']==self.model for row in aliases) or current!=identity():
-                            self.stop()
-                            raise ValueError('Модель изменилась или сервер сообщил другое имя.')
-                        self.identity = current
-                        self.limit = c.get('/props',timeout=3).raise_for_status().json()['default_generation_settings']['n_ctx']
-                        if self.limit != self.requested:
-                            self.stop()
-                            raise RuntimeError(f'Запрошено {self.requested} токенов, сервер выделил {self.limit}.')
-                        return
+                        if not any(row['id']==self.model for row in aliases):
+                            raise ValueError('Сервер сообщил другое имя модели.')
+                        props = c.get('/props',timeout=3).raise_for_status().json()
+                        return props['default_generation_settings']['n_ctx']
                 except httpx.HTTPError:
                     pass
+                except (KeyError,TypeError,json.JSONDecodeError) as exc:
+                    raise RuntimeError('Некорректные параметры llama-server.') from exc
                 time.sleep(.15)
-        self.stop()
         raise RuntimeError('Истекло время загрузки модели.')
 
     def stop(self):
+        self.identity = None
         if self.process and self.process.poll() is None:
             self.process.terminate()
             try:
