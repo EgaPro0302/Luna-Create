@@ -15,6 +15,27 @@ def window(app, stack, active=False):
 
 
 class DesktopCommands(TestCase):
+    @patch('luna.applications.installed',return_value=True)
+    def test_only_confirmed_targets(self,installed):
+        from luna.applications import application_command
+        text = 'Луна, можешь открыть Ви Эс Код?'
+        self.assertEqual(application_command(text).original,text)
+        self.assertEqual(route(text),('launch','code'))
+        for action in ['открой фаерфок','запусти kalkulator','открой калькулятр']:
+            command = route(action)
+            self.assertTrue(command is None or command[0]=='clarify')
+        with patch('luna.applications.os.access',return_value=True):
+            self.assertEqual(route('Открой браузер')[0],'clarify')
+        self.assertIsNone(route('запусти программу /usr/bin/test'))
+        self.windows._query.assert_not_called()
+
+    @patch('luna.applications.installed',return_value=False)
+    def test_not_installed(self,installed):
+        self.windows.list.return_value = [self.luna]
+        with self.assertRaisesRegex(ValueError,'не установлено'):
+            ask(self.e,'Запусти приложение Firefox')
+        self.e.approve.assert_not_called()
+
     def test_return_scope(self):
         self.e.access.settings().setValue('control',True)
         def focus(data):

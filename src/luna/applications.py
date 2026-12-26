@@ -1,0 +1,67 @@
+"""The fixed launch catalog is independent of model output and desktop file contents."""
+from dataclasses import dataclass
+from difflib import SequenceMatcher
+from pathlib import Path
+import os
+import re
+
+FIREFOX = r'(?:fire\s*fox|фа[йи]?[еэ]?р[ -]?фокс)(?:е|а|у|ом)?'
+CATALOG = {
+    'firefox': ('firefox','фаерфокс','файрфокс','лису','с лисой'),
+    'code': ('vs code','vscode','ви эс код','визуал студио код'),
+    'kate': ('kate','кейт'),
+    'dolphin': ('dolphin','долфин','дельфин'),
+    'kcalc': ('kcalc','калькулятор','кей кальк'),
+}
+
+
+@dataclass(frozen=True)
+class Command:
+    original: str
+    kind: str
+    target: str = ''
+    clarification: str = ''
+
+
+def installed(name):
+    if name not in CATALOG:
+        return False
+    binary = Path('/usr/bin')/name
+    return binary.is_file() and os.access(binary,os.X_OK)
+
+
+def application_command(text):
+    q = ' '.join(text.casefold().replace('ё','е').split()).strip(' !?.')
+    q = re.sub(r'^(?:(?:луна?|luna),? )?(?:пожалуйста,? )?', '',q)
+    command = re.sub(r',? пожалуйста$','',q)
+    command = re.sub(r',? пожалуйста,? ', ' ',command)
+    command = re.sub(r'^(открой|запусти)(?:,? \1)+ ',r'\1 ',command)
+    if re.fullmatch(r'(?:аль?т[ -]?(?:абнись|табнись|тб)|перейди (?:в другое окно|к другому окну))',command):
+        return Command(text,'remote','alt-tab')
+    if command in ('перейди обратно','нет, верни предыдущее окно','нет верни предыдущее окно'):
+        return Command(text,'back')
+    if re.fullmatch(r'можно (?:мне )?(?:лису|'+FIREFOX+r') открыть',command):
+        return Command(text,'launch','firefox')
+    target = re.fullmatch(r'(?:(?:открой|запусти)|(?:можешь|можно) (?:открыть|запустить)) '
+                          r'(?:мне )?(?:(?:приложение|браузер) )?(.+)',command)
+    if not target:
+        return
+    name = target[1]
+    if name=='браузер':
+        choices = [item for item in ('firefox','chromium','google-chrome','brave-browser')
+                   if os.access('/usr/bin/'+item,os.X_OK)]
+        if len(choices)>1:
+            return Command(text,'clarify',clarification='Какой браузер нужен? Для запуска разрешён Firefox.')
+        return Command(text,'launch','firefox')
+    if re.fullmatch(FIREFOX,name):
+        return Command(text,'launch','firefox')
+    for key,aliases in CATALOG.items():
+        if name in aliases:
+            return Command(text,'launch',key)
+    # A phonetic guess can only request clarification, never activate a window.
+    if not re.fullmatch('[a-zа-я]{5,20}',name):
+        return
+    candidates = [key for key,aliases in CATALOG.items() if installed(key)
+                  and any(SequenceMatcher(None,name,alias).ratio()>=.84 for alias in aliases)]
+    if candidates:
+        return Command(text,'clarify',clarification='Уточни приложение. Возможно, '+ ' или '.join(candidates)+'?')

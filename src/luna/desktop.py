@@ -8,7 +8,8 @@ from .windows import WindowManager, DesktopController
 from .vision import VisionEngine
 
 
-FIREFOX = r'(?:fire\s*fox|фа[йи]?[еэ]?р[ -]?фокс)(?:е|а|у|ом)?'
+from .applications import FIREFOX,application_command
+
 MODIFIER = r'(?:alt|альт|алт)'
 SEP = r'(?:\s*(?:[+＋‑–—-]|плюс)\s*|\s+)'
 
@@ -23,32 +24,11 @@ def shortcut(q):
         return 'alt-shift-tab' if match[1] else 'alt-tab'
 
 
-def application_command(q):
-    """Match complete requests only. Keep the original file and window names intact."""
-    command = re.sub(r',? пожалуйста$','',q)
-    command = re.sub(r',? пожалуйста,? ', ' ',command)
-    if re.fullmatch(r'(?:аль?т[ -]?(?:абнись|табнись|тб)|перейди (?:в другое окно|к другому окну))',command):
-        return 'remote','alt-tab'
-    if command in ('перейди обратно','нет, верни предыдущее окно','нет верни предыдущее окно'):
-        return 'back',''
-    if re.fullmatch(r'можно (?:мне )?(?:лису|'+FIREFOX+r') открыть',command):
-        return 'launch','firefox'
-    target = re.fullmatch(r'(?:(?:открой|запусти)|(?:можешь|можно) (?:открыть|запустить)) '
-                          r'(?:мне )?(?:(?:приложение|браузер) )?(.+)',command)
-    if not target:
-        return
-    name = target[1]
-    if re.fullmatch(FIREFOX,name) or name in ('лису','с лисой'):
-        return 'launch','firefox'
-    if name in ('vs code','vscode','kate','dolphin','kcalc','калькулятор'):
-        return 'launch',{'vs code':'code','vscode':'code','калькулятор':'kcalc'}.get(name,name)
-
-
 def route(question):
     text = re.sub(r'^(?:(?:луна?|luna),? )?(?:пожалуйста,? )?', '', ' '.join(question.split()).strip(' !?.'),flags=re.I)
     q = text.casefold().replace('ё','е')
-    if command:=application_command(q):
-        return command
+    if command:=application_command(question):
+        return command.kind,command.clarification or command.target
     if action:=shortcut(q):
         return 'remote',action
     if re.fullmatch(r'(?:переключи(?:сь)? (?:на |в )?(?:другое|следующее|предыдущее) окно|смени (?:активное )?окно|переключи окно)',q):
@@ -78,8 +58,6 @@ def route(question):
     if re.fullmatch(r'какое (?:приложение|окно) (?:сейчас )?открыто',q):
         return 'active',''
     pointer = re.fullmatch(r'(?:сдвинь|перемести) (?:курсор|указатель|мышь) (влево|вправо|вверх|вниз)',q)
-    if q in ('открой браузер','запусти браузер','открой firefox','запусти firefox'):
-        return 'launch','firefox'
     if q in ('открой предыдущую вкладку','переключись на предыдущую вкладку'):
         return 'previous_tab',''
     if q in ('закрой это окно','закрой активное окно'):
@@ -262,6 +240,8 @@ class DesktopAgent:
         if kind=='revoke':
             self.controller.revoke()
             return 'Управление остановлено. Сохранённое разрешение отозвано.'
+        if kind=='clarify':
+            return name
         if kind=='launch':
             return self.controller.launch(name,cancelled)
         if kind=='back':

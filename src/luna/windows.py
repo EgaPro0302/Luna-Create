@@ -147,7 +147,8 @@ class DesktopController:
 
     def launch(self,name,cancelled):
         from PySide6.QtCore import QProcess
-        if name not in ('kcalc','kate','dolphin','firefox','code'):
+        from .applications import CATALOG,installed
+        if name not in CATALOG:
             raise ValueError('Приложение не разрешено.')
 
         def matches():
@@ -162,6 +163,8 @@ class DesktopController:
         if existing:
             self.activate(existing[0],cancelled)
             return 'Активно · '+name
+        if not installed(name):
+            raise ValueError('Приложение не установлено в системном каталоге.')
         with self.action('Запуск · '+name,cancelled) as check:
             check()
             started,_ = QProcess.startDetached('/usr/bin/'+name,[])
