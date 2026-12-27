@@ -1,0 +1,13 @@
+{'Rss': 64496, 'Pss': 48818, 'fd': 5, 'threads': 1, 'children': 1}
+1 73 0.225 152.1 {'Rss': 71784, 'Pss': 55828, 'fd': 5, 'threads': 1, 'children': 1}
+2 72 0.123 302.0 {'Rss': 69620, 'Pss': 53664, 'fd': 5, 'threads': 1, 'children': 1}
+3 72 0.137 452.0 {'Rss': 69648, 'Pss': 53692, 'fd': 5, 'threads': 1, 'children': 1}
+4 72 0.131 601.9 {'Rss': 69676, 'Pss': 53720, 'fd': 5, 'threads': 1, 'children': 1}
+5 72 0.215 751.9 {'Rss': 69696, 'Pss': 53090, 'fd': 5, 'threads': 1, 'children': 1}
+6 72 0.169 901.9 {'Rss': 69756, 'Pss': 53800, 'fd': 5, 'threads': 1, 'children': 1}
+7 72 0.132 1051.9 {'Rss': 69768, 'Pss': 53506, 'fd': 5, 'threads': 1, 'children': 1}
+8 72 0.126 1201.8 {'Rss': 69788, 'Pss': 53832, 'fd': 5, 'threads': 1, 'children': 1}
+9 72 0.122 1351.7 {'Rss': 69788, 'Pss': 52668, 'fd': 5, 'threads': 1, 'children': 1}
+10 72 0.145 1501.6 {'Rss': 69788, 'Pss': 53413, 'fd': 5, 'threads': 1, 'children': 1}
+11 72 0.145 1651.7 {'Rss': 42864, 'Pss': 26905, 'fd': 5, 'threads': 1, 'children': 1}
+12 72 0.175 1801.7 {'Rss': 42168, 'Pss': 26209, 'fd': 5, 'threads': 1, 'children': 1}
