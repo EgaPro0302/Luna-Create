@@ -153,7 +153,7 @@ class Control(QDialog):
         proc.start(args[0],args[1:])
 
     def verify(self,checked=False,move=False):
-        base=(ROOT/'SHA256SUMS').read_text().splitlines()[1].split()[0]
+        base=(ROOT/'OFFLINE.SHA256SUMS').read_text().splitlines()[1].split()[0]
         path=RUNTIME/'qwen.gguf' if move else self.path
         digest=q.MODEL.sha if path==q.MODEL.path else LARGER_SHA if path==LARGER_FILE else base
         self.command(['sha256sum','-c','-'],move)

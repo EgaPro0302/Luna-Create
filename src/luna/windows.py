@@ -167,6 +167,8 @@ class DesktopController:
                     or name=='code' and w['app']=='VS Code'
                     or w.get('resource','').casefold()==name]
 
+        if not self.engine.access or self.engine.access.preset in ('deny','read'):
+            raise ValueError('Управление запрещено в настройках доступа.')
         existing = matches()
         if len(existing)>1:
             raise ValueError('Открыто несколько окон. Уточни заголовок окна.')
@@ -196,11 +198,13 @@ class DesktopController:
         before = self.windows.active(self.windows.list())
         with self.action('Переключение · '+target['app'],cancelled) as check:
             check()
-            self.windows._query(target['id'])
+            if not before or not target.get('pid'):
+                raise ValueError('Не могу подтвердить фокус или процесс. Выбери окно вручную.')
+            self.windows._query(dict(focus=target['id'],pid=target['pid'],before=before['id']))
             for _ in range(10):
                 check()
                 current = self.windows.active(self.windows.list())
-                if current and current['id']==target['id']:
+                if current and current['id']==target['id'] and current['pid']==target['pid']:
                     if back:
                         self.previous = None
                     elif not before or before['id']!=target['id']:
@@ -272,7 +276,7 @@ class DesktopController:
                 for _ in range(10):
                     check()
                     current = self.windows.active(self.windows.list())
-                    if current and current['id']==target['id']:
+                    if current and current['id']==target['id'] and current['pid']==target['pid']:
                         self.remember_window(before)
                         return current
                     self.stop.wait(.1)

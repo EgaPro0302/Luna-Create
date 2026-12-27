@@ -1,6 +1,13 @@
 #!/bin/bash
 set -euo pipefail
+if [[ $# == 2 && $1 == --offline-from ]]; then
+    source_dir=$(realpath -- "$2")
+elif (( $# )); then
+    echo 'bash setup.sh [--offline-from /путь/к/offline]' >&2
+    exit 2
+fi
 cd "$(dirname "$0")"
+if [[ -f SHA256SUMS ]]; then sha256sum --quiet -c SHA256SUMS; fi
 python3 - <<'PY'
 import platform,sys,sqlite3
 if sys.version_info < (3,11):
@@ -13,13 +20,25 @@ if required != f'=={sys.version_info.major}.{sys.version_info.minor}.*' or platf
     sys.exit(f'Для этого комплекта требуются Python {required} и x86_64.')
 PY
 mkdir -p offline/wheels
+if [[ -n ${source_dir:-} ]]; then
+    while read -r hash path; do
+        original="$source_dir/${path#offline/}"
+        if [[ -e "$path" ]]; then
+            echo "$hash  $path" | sha256sum --quiet -c -
+        else
+            cp --no-clobber --reflink=auto -- "$original" "$path"
+        fi
+    done < OFFLINE.SHA256SUMS
+    sha256sum --quiet -c OFFLINE.SHA256SUMS
+    export PIP_NO_INDEX=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+fi
 fetch() {
     local expected
-    expected=$(awk -v path="$1" '$2==path {print $1}' SHA256SUMS)
+    expected=$(awk -v path="$1" '$2==path {print $1}' OFFLINE.SHA256SUMS)
     if [[ -f "$1" ]] && echo "$expected  $1" | sha256sum --quiet -c -; then
         return
     fi
-    curl -fL --retry 3 "$2" -o "$1.part"
+    curl --proto "=https" --proto-redir "=https" -fL --retry 3 "$2" -o "$1.part"
     echo "$expected  $1.part" | sha256sum --quiet -c -
     mv "$1.part" "$1"
 }
@@ -30,15 +49,17 @@ fetch offline/vocab.txt https://huggingface.co/Vuy/rubert-tiny2-onnx/resolve/b30
 python3 -m venv .venv
 stage=$(mktemp -d .install.XXXXXX)
 trap 'rm -rf -- "$stage"' EXIT
-if ! grep '  offline/wheels/' SHA256SUMS | sha256sum --quiet -c - 2>/dev/null; then
+if ! grep '  offline/wheels/' OFFLINE.SHA256SUMS | sha256sum --quiet -c - 2>/dev/null; then
     .venv/bin/python -m pip download --only-binary=:all: -d "$stage" -r requirements.txt
     while read -r hash file; do
         wheel="$stage/${file##*/}"
         echo "$hash  $wheel" | sha256sum --quiet -c -
         mv "$wheel" "$file"
-    done < <(grep '  offline/wheels/' SHA256SUMS)
+    done < <(grep '  offline/wheels/' OFFLINE.SHA256SUMS)
 fi
-.venv/bin/python -m pip install --no-index --find-links=offline/wheels -r requirements.txt
+sha256sum --quiet -c OFFLINE.SHA256SUMS
+mapfile -t wheels < <(awk '$2 ~ /^offline\/wheels\// {print $2}' OFFLINE.SHA256SUMS)
+.venv/bin/python -m pip install --no-index --no-deps "${wheels[@]}"
 .venv/bin/python -m pip check
 .venv/bin/python src/luna/chimes.py
 if ! command -v paplay >/dev/null; then echo "Звук отключён. В Fedora для звука нужен пакет pulseaudio-utils."; fi

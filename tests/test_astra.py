@@ -134,3 +134,17 @@ class CoreTest(TestCase):
             with self.assertRaises(ValueError):
                 ask(self.e,'Открой VS Code на other.go в проекте One')
             opened.assert_called_once()
+
+    def test_existing_process(self):
+        target=dict(id='target',app='kcalc',pid=12,active=False)
+        before=dict(id='before',app='Luna',pid=20,active=True)
+        self.e.access.settings().setValue('control',True)
+        wm=self.c.windows
+        wm.list=Mock(return_value=[before,target])
+        def switch(cmd):
+            self.assertEqual(cmd,dict(focus='target',pid=12,before='before'))
+            before['active']=False
+            target['active']=True
+        wm._query=Mock(side_effect=switch)
+        with patch('luna.applications.installed',side_effect=AssertionError),patch('PySide6.QtCore.QProcess.startDetached',side_effect=AssertionError):
+            self.assertIn('Активно',ask(self.e,'Запусти калькулятор')[0])

@@ -29,7 +29,7 @@ jobs:
           mkdir -p offline
           for file in model_optimized.onnx vocab.txt; do
             curl -fL --retry 3 "https://huggingface.co/Vuy/rubert-tiny2-onnx/resolve/b30bfc9ab0662a1996b61c89c97e04dd90904d9d/$file" -o "offline/$file"
-            grep -F "  offline/$file" SHA256SUMS | sha256sum -c -
+            grep -F "  offline/$file" OFFLINE.SHA256SUMS | sha256sum -c -
           done
       - run: |
           .venv/bin/python -m compileall -q src tests
