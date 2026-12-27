@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Luna
+Name=Luna Astra dev21
 Comment=Локальный ассистент
 Exec="@ROOT@/run.sh"
 Icon=@ROOT@/assets/luna.svg
 Terminal=false
-StartupWMClass=Luna
+StartupWMClass=Luna-Astra
 Categories=Utility;Qt;

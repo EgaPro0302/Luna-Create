@@ -1402,8 +1402,8 @@ class Window(QWidget):
 def main():
     os.umask(0o077)
     app = QApplication(sys.argv)
-    app.setApplicationName('Luna-Compare' if os.getenv('LUNA_COMPARE')=='1' else 'Luna')
-    app.setDesktopFileName("luna-local")
+    app.setApplicationName('Luna-Compare' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra')
+    app.setDesktopFileName("Luna-Astra")
     app.setStyle('Fusion')
     app.setStyleSheet((ASSETS/'style.qss').read_text())
     folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))

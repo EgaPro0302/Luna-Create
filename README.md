@@ -1,4 +1,4 @@
-# Luna 0.3.0.dev20 для Fedora KDE
+# Luna 0.3.0.dev21 Astra для Fedora KDE
 
 На Fedora x86_64 с Python 3.14 распакуй автономный комплект, перейди в каталог Luna и запусти `bash setup.sh`, затем `./run.sh`. Нужен CPU, Rust и дискретная видеокарта не требуются. Базовый режим использует NumPy и штатный llama-server. При установке из исходников без offline нужны загрузки.
 

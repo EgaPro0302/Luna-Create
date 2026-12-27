@@ -43,7 +43,8 @@ class Awareness(unittest.TestCase):
             self.assertIn('Kate',result)
             self.assertIn('Монитор недоступен',result)
 
-    def test_app_scope(self):
+    @patch('luna.applications.installed',return_value=True)
+    def test_app_scope(self,installed):
         self.assertEqual(route('Запусти калькулятор'),('launch','kcalc'))
         self.assertIsNone(route('Запусти kate --help'))
         with patch.object(self.agent.windows,'list',return_value=[]), patch('PySide6.QtCore.QProcess.startDetached') as launch:

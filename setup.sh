@@ -57,13 +57,10 @@ import os
 from pathlib import Path
 root = Path.cwd()
 text = (root/'Luna.desktop.in').read_text().replace('@ROOT@',str(root))
-menu = Path(os.getenv('XDG_DATA_HOME') or Path.home()/'.local/share')/'applications'
-menu.mkdir(parents=True,exist_ok=True)
-for path in (root/'Luna.desktop',menu/'luna-local.desktop'):
+for path in (root/'Luna-Astra.desktop',):
     tmp = path.with_suffix('.desktop.tmp')
     tmp.write_text(text)
     tmp.chmod(0o755)
     tmp.replace(path)
 PY
-if command -v kbuildsycoca6 >/dev/null; then kbuildsycoca6 --noincremental >/dev/null 2>&1 || echo "Обновление меню отложено."; fi
-echo "Готово. Запустите Luna из меню KDE или через ./run.sh"
+echo "Готово. Запустите Luna через ./run.sh"
