@@ -17,6 +17,35 @@ class WindowManager:
     def __init__(self):
         self.lock = Lock()
         self.worker = None
+        self.watcher = None
+        self.transition = None
+
+    def track(self,enabled):
+        # Called from the GUI thread. Ignore stale signals after revocation.
+        from PySide6.QtCore import QProcess
+        if self.watcher and not enabled:
+            child,self.watcher=self.watcher,None
+            self.transition=None
+            child.closeWriteChannel()
+            child.waitForFinished(3000)
+        if enabled and not self.watcher:
+            child=self.watcher=QProcess()
+            def receive():
+                while self.watcher is child and child.canReadLine():
+                    ident,pid=json.loads(bytes(child.readLine()))
+                    old=self.transition
+                    if not ident:
+                        self.transition=None
+                    elif not old or old[1]!=(ident,pid):
+                        self.transition=(old[1] if old else None,(ident,pid))
+            child.readyReadStandardOutput.connect(receive)
+            child.finished.connect(lambda *_: self._lost(child))
+            child.start('/usr/bin/python3',['-I',str(Path(__file__).with_name('kwin.py')),'--watch'])
+
+    def _lost(self,child):
+        if self.watcher is child:
+            self.transition=None
+            self.watcher=None
 
     def _close(self):
         worker,self.worker = self.worker,None
@@ -30,6 +59,7 @@ class WindowManager:
                 worker.wait()
 
     def close(self):
+        self.track(False)
         with self.lock:
             self._close()
 
@@ -118,6 +148,8 @@ class DesktopController:
         self.stop.set()
         self.previous = None
         self.engine.access.settings().setValue('control',False)
+        if isinstance(self.windows,WindowManager):
+            self.windows.track(False)
 
     @contextmanager
     def action(self, title, cancelled, *, confirm=False):
@@ -212,6 +244,40 @@ class DesktopController:
                     return
                 self.stop.wait(.1)
             raise ValueError('KWin не подтвердил переключение. Выбери окно вручную.')
+
+    def preceding(self,cancelled):
+        access=self.engine.access
+        def permitted():
+            return access.preset not in ('deny','read') and access.settings().value('control',False,type=bool)
+        if not permitted():
+            self.engine.outcome='unavailable'
+            return 'Для истории KWin включи «Управление компьютером» в настройках доступа.'
+        pair=self.windows.transition
+        if not pair or not pair[0] or pair[1][1]!=os.getpid() or pair[0][1]==os.getpid():
+            self.engine.outcome='waiting'
+            return 'Нет надёжной истории KWin. В какое приложение переключиться?'
+        with self.action('Предыдущее окно',cancelled) as check:
+            items=self.windows.list()
+            def identity(w):
+                return (w['id'],w['pid']) if w else None
+            target=next((w for w in items if identity(w)==pair[0] and w.get('eligible')),None)
+            if (not target or identity(self.windows.active(items))!=pair[1]
+                    or self.windows.transition!=pair or not permitted()):
+                self.engine.outcome='waiting'
+                return 'Окно закрыто или фокус изменился. Какое приложение выбрать?'
+            check()
+            self.engine.outcome='unknown'
+            self.windows._query(dict(focus=pair[0][0],pid=pair[0][1],before=pair[1][0]))
+            for _ in range(8):
+                check()
+                active=identity(self.windows.active(self.windows.list()))
+                if active==pair[0]:
+                    self.engine.outcome='ok'
+                    return 'Активно · '+target['app']
+                if active!=pair[1]:
+                    break
+                self.stop.wait(.08)
+            return 'KWin не подтвердил переключение. Повтора не было.'
 
     def remember_window(self,window):
         self.previous = None if not window else (

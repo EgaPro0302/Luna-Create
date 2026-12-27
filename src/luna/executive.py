@@ -235,6 +235,17 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
     if len(scope)>2 and scope[2]!='Авто':
         return
     cmd=getattr(engine,'command',None)
+    if not req.attachments and re.fullmatch(
+            r'(?:переключись|вернись|перейди) (?:на|в) (?:предыдущее (?:приложение|окно)|'
+            r'(?:то )?(?:приложение|окно),? которое было (?:открыто|активно) (?:перед тобой|до тебя))',
+            question.strip(' !?.'),re.I):
+        if not engine.desktop or not engine.access:
+            engine.outcome='unavailable'
+            emit('Нет доступа к управлению окнами.')
+        else:
+            with span('focus'):
+                emit(engine.desktop.controller.preceding(cancelled))
+        return 'Окна KWin'
     if not req.attachments and cmd and cmd.kind=='catalog':
         result,source=execute(engine,req,Plan('launch',(cmd.correction,)),cancelled,progress)
         emit(result)

@@ -37,7 +37,19 @@ callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", JSON.stringify(ite
 """
 
 
-def snapshot(target):
+WATCH = """
+function report(w) {
+    if (!w) return;
+    const valid = w.normalWindow && !w.skipTaskbar && !w.skipSwitcher;
+    const meta = valid ? [String(w.internalId), w.pid] : ["", 0];
+    callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", JSON.stringify(meta));
+}
+workspace.windowActivated.connect(report);
+report(workspace.activeWindow);
+"""
+
+
+def snapshot(target, watch=False):
     close_pid = None
     guard = None
     desktop = isinstance(target,dict) and 'desktop' in target
@@ -75,7 +87,9 @@ def snapshot(target):
                            'GetNameOwner',GLib.Variant('(s)',(KWIN,)),None,Gio.DBusCallFlags.NONE,2000,None).unpack()
 
     def receive(connection, sender, path, interface, method, params, invocation):
-        if sender == owner:
+        if sender == owner and watch:
+            print(params.unpack()[0],flush=True)
+        elif sender == owner:
             result.append(params.unpack()[0])
             loop.quit()
         invocation.return_value(None)
@@ -86,7 +100,9 @@ def snapshot(target):
     name = 'luna-'+secrets.token_hex(12)
     with TemporaryDirectory(prefix='luna-kwin-') as directory:
         script = Path(directory)/'main.js'
-        if desktop:
+        if watch:
+            source = WATCH
+        elif desktop:
             source = ('workspace.slotToggleShowDesktop();'
                       'callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", "done");')
         else:
@@ -98,6 +114,10 @@ def snapshot(target):
             raise RuntimeError('KWin refused script')
         try:
             call('/Scripting/Script'+str(number), 'org.kde.kwin.Script', 'run')
+            if watch:
+                GLib.io_add_watch(sys.stdin,GLib.IO_IN | GLib.IO_HUP,lambda *_:loop.quit() or False)
+                loop.run()
+                return
             timer = GLib.timeout_add(2000, loop.quit)
             loop.run()
             if not result:
@@ -110,7 +130,9 @@ def snapshot(target):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:]==['--worker']:
+    if sys.argv[1:]==['--watch']:
+        snapshot('',True)
+    elif sys.argv[1:]==['--worker']:
         for line in sys.stdin:
             print(snapshot(json.loads(line)),flush=True)
     else:

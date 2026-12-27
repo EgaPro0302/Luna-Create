@@ -195,6 +195,8 @@ class Window(QWidget):
         manager = self.engine.screen = ScreenCaptureManager(self.engine.access)
         from .desktop import DesktopAgent
         self.engine.desktop = DesktopAgent(self.engine)
+        self.engine.desktop.windows.track(self.engine.access.preset not in ('deny','read') and
+            prefs.value('control',False,type=bool) and QApplication.platformName()=='wayland')
         from .resources import ResourceManager
         self.engine.resources = ResourceManager(self.engine)
         self.engine.resources.thread.start()
@@ -496,6 +498,7 @@ class Window(QWidget):
             prefs.setValue('autoThreads',profile.currentData()==4)
             prefs.setValue('threads',threads.value())
             save_screen()
+            self.engine.desktop.windows.track(prefs.value('control',False,type=bool) and QApplication.platformName()=='wayland')
             self.engine.tool_root = root
             self.engine.threads = threads.value()
             if changed:
