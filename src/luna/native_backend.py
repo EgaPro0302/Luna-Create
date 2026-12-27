@@ -21,14 +21,18 @@ def rgba_diff(a,b,w,h,stride,mode=None):
     if (not all(type(x) is int for x in (w,h,stride)) or not 1<=w<=8192 or not 1<=h<=8192
             or w*h>4096*2160 or not w*4<=stride<=w*4+16384):
         raise ValueError('Недопустимый размер RGBA8888.')
+    originals=(a,b)
     a,b=memoryview(a).cast('B'),memoryview(b).cast('B')
     if len(a)!=stride*h or len(b)!=stride*h:
         raise ValueError('Неполный буфер кадра.')
     if mode!='python':
         module=extension()
         if module:
-            # PyO3 borrows immutable bytes only. Include both copies in timings.
-            return module.rgba_diff(bytes(a),bytes(b),w,h,stride)
+            # Keep immutable buffers alive through the call. A readonly view may
+            # still alias a mutable bytearray, so only exact bytes avoid a copy.
+            left,right=originals
+            return module.rgba_diff(left if type(left) is bytes else bytes(a),
+                                    right if type(right) is bytes else bytes(b),w,h,stride)
         if mode=='rust':
             raise RuntimeError('Расширение luna_native API 1 недоступно.')
     import numpy as np

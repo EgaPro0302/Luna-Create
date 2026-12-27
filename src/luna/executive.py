@@ -94,7 +94,8 @@ def interpret(text,history):
         return
     if body=='код, ой, нет, только браузер':
         return Plan('unclear')
-    if ' и ' in body and (exact:=resolve(body)) and exact!='?':
+    if (' и ' in body and not all(any(normalize(part) in map(normalize,variants) for variants in ALIASES.values())
+                                     for part in body.split(' и ')) and (exact:=resolve(body)) and exact!='?'):
         return Plan('launch',(exact,),both,research)
     parts = re.split(r'(?:,? (?:и|затем|потом|and) |, )(?:открой |запусти )?',body)
     targets = []

@@ -66,6 +66,11 @@ with tempfile.TemporaryDirectory() as d:
         w.input.setPlainText('Как тебя зовут?')
         w.send()
         wait()
+        assert not w.notice.text() and w.history[-1][1]=='Я Luna.'
+        assert w.engine.process is child and child.poll() is not None
+        w.input.setPlainText('Назови столицу Франции одним словом.')
+        w.send()
+        wait()
         print('recovery',w.history[-1],flush=True)
         assert not w.notice.text() and w.engine.process.pid!=child.pid and w.history[-1][0]=='assistant'
     finally:
