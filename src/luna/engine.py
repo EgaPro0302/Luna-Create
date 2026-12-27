@@ -249,6 +249,7 @@ class Engine:
             process.kill()
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None, *, request_id=None):
+        self.outcome = "ok"
         self.excerpts = ""
         self.evidence = None
         self.receipt = None
@@ -415,18 +416,22 @@ class Engine:
                 return 'Проверка действий'
             if spec.conflict:
                 emit('Нужно только число или список имён?')
+                self.outcome = 'waiting'
                 return 'Уточнение'
             if spec.blocked and (action and action[0] in ('overview','screen_overview','inspect','wallpaper','browser_page') or spec.visual):
                 emit('Без экрана могу проверить список по имени. Подойдёт?')
+                self.outcome = 'waiting'
                 return 'Уточнение'
             if spec.visual and re.search(r'по расположению|по рядам|значок.*(?:слева|справа)',q):
                 emit('Не могу подтвердить расположение значков. Показать нумерованный список файлов по имени?')
+                self.outcome = 'no_coordinates'
                 return 'Уточнение'
             if action==('inventory','') and self.desktop:
                 from .selection import position
                 rank = position(q)
                 if rank is None and re.search(r'файл (?:номер|№)\s*$',q):
                     emit('Какой номер файла нужен?')
+                    self.outcome = 'waiting'
                     return 'Уточнение'
                 ambiguous = (rank and rank.start is not None and rank.start>=0 and
                              rank.stop==rank.start+1 and 'файл' in q and
@@ -440,6 +445,7 @@ class Engine:
                     self.receipts.pop(key,None)
                     self.last_files.pop(key,None)
                     emit('Считать по имени или по расположению значков на экране?')
+                    self.outcome = 'waiting'
                     return 'Уточнение'
             if not action and not re.search(r'из них|из этих|по имени|по расположению',q):
                 self.name_order.discard(key)

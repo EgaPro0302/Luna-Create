@@ -75,3 +75,12 @@ def model_identity(model):
 def model_label(model):
     spec = model_identity(model)
     return f"{spec['profile']} · {spec['role']}"
+
+
+def build_id():
+    import re
+    try:
+        value = (ROOT / 'BUILD').read_text('ascii').strip()
+    except (OSError, UnicodeError):
+        return None
+    return value if re.fullmatch('[a-f0-9]{40}',value) else None

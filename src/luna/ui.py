@@ -84,6 +84,7 @@ class Job(QThread):
         self.engine,self.args = engine,args
         self.error = self.source = ''
         self.cancelled = False
+        self.outcome = "ok"
     def ask(self, action, path, value):
         from threading import Event
         request = dict(action=action,path=path,value=value,done=Event(),allowed=False)
@@ -104,6 +105,7 @@ class Job(QThread):
                 self.engine.preview = self.preview.emit
                 self.engine.approve = self.ask
                 self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit,request_id=self.request_id)
+                self.outcome = getattr(self.engine,"outcome","ok")
         except InterruptedError:
             self.cancelled = True
         except Exception as exc:
@@ -1408,7 +1410,7 @@ class Window(QWidget):
 
     def done(self):
         job = self.job
-        metrics = job.trace.finish('cancelled' if job.cancelled else 'error' if job.error else 'ok')
+        metrics = job.trace.finish('cancelled' if job.cancelled else 'error' if job.error else job.outcome)
         self.engine.resources.finish()
         self.sync_picker()
         self.model_picker.setEnabled(True)
@@ -1429,8 +1431,11 @@ class Window(QWidget):
         ready = not stopped and self.engine.process and self.engine.process.poll() is None
         idle = 'Ошибка загрузки' if job.error and not job.args else 'Модель остановлена'
         self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   '+idle))
-        if job.source and not self.engine.evidence and not stopped:
-            self.usage.setText('Выполнено')
+        if job.args and (job.error or stopped or job.source and not self.engine.evidence):
+            labels = dict(ok='Выполнено', waiting='Нужно уточнение', no_coordinates='Нет координат',
+                          partial='Частично', cancelled='Остановлено', unknown='Нужна сверка',
+                          unavailable='Недоступно', error='Ошибка', sent='Передано')
+            self.usage.setText(labels.get(metrics['outcome'],'Ответ получен'))
             self.usage.setToolTip(job.source)
             self.meter.setValue(0)
         self.state.setToolTip(model_label(self.engine.model) if ready else idle)
@@ -1486,6 +1491,8 @@ class Window(QWidget):
                      'total','first_draw','calls','outcome','model') if k in metrics}
             summary['route']=job.trace.route or ('generation' if metrics['calls'] else 'adapter')
             summary['steps']=job.trace.operations
+            from .config import VERSION,build_id
+            summary.update(version=VERSION,build=build_id())
             try:
                 with NamedTemporaryFile('w',dir=self.folder,delete=False) as report:
                     json.dump(summary,report,ensure_ascii=False,indent=2)
@@ -1560,6 +1567,8 @@ def main():
         return
     try:
         window = Window(folder)
+        from .config import VERSION,build_id
+        logging.warning("Luna %s build=%s platform=%s",VERSION,build_id(),app.platformName())
         instance.bind(window)
         window.launch()
         window.show()

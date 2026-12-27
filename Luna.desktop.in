@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Luna Astra dev21
+Name=Luna Astra dev22
 Comment=Локальный ассистент
 Exec="@ROOT@/run.sh"
 Icon=@ROOT@/assets/luna.svg

@@ -249,6 +249,10 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
         from .metrics import current
         if trace:=current.get():
             trace.route=plan.kind
+        if plan.kind in ('subject','unclear'):
+            engine.outcome='waiting'
+        elif plan.kind=='stop':
+            engine.outcome='cancelled'
         result,source = execute(engine,req,plan,cancelled,progress)
         emit(result)
         return source

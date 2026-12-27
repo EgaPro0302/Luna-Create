@@ -33,7 +33,7 @@ def note(key,title,x,y,color):
     return dict(id=key,type='file',file=title+'.md',x=x,y=y,width=370,height=210,color=color)
 next_step=(root/'docs/release/NEXT.md').read_text().splitlines()[0]
 assert re.match(r'R\d\d',next_step)
-save('Где мы сейчас.md',f'# Luna Astra · dev21\n\n{next_step}\n\n[[Luna Core]] · [[Карта.canvas]] · [[Импорты.canvas]]\n\n[Журнал](../docs/release/PROGRESS.md) · [Результаты](../docs/release/PERFORMANCE.md) · [Продолжение](../docs/release/NEXT.md)\n\nЭто снимок сборки. Фиолетовый центр — координатор, зелёные ветви проверены на указанном стенде, жёлтые частичны, голубые — опыты.\n')
+save('Где мы сейчас.md',f'# Luna Astra · dev22\n\n{next_step}\n\n[[Luna Core]] · [[Карта.canvas]] · [[Импорты.canvas]]\n\n[Журнал](../docs/release/PROGRESS.md) · [Результаты](../docs/release/PERFORMANCE.md) · [Продолжение](../docs/release/NEXT.md)\n\nЭто снимок сборки. Фиолетовый центр — координатор, зелёные ветви проверены на указанном стенде, жёлтые частичны, голубые — опыты.\n')
 save('Luna Core.md','# Luna Core\n\n[Решение](../src/luna/executive.py) получает текст от [Engine](../src/luna/engine.py). Сохраняет шаг до действия и проверяет результат через адаптер. [[Где мы сейчас]]\n\n'+' · '.join('[['+row[0]+']]' for row in branches)+'\n')
 nodes=[note('core','Luna Core',0,0,'6')]
 for i,(title,key,test,scenario,desc,status) in enumerate(branches):
