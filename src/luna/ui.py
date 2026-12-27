@@ -200,6 +200,9 @@ class Window(QWidget):
         self.diagnostic_once=False
         self.diagnostic_shortcut=QShortcut('Ctrl+Shift+F12',self)
         self.diagnostic_shortcut.activated.connect(self.diagnose_next)
+        self.tasks_shortcut=QShortcut('Ctrl+Shift+J',self)
+        self.tasks_shortcut.activated.connect(self.show_tasks)
+        self.tasks_dialog=None
         self.transcripts=set()
         self.unsent = {}
         self.fit_hero()
@@ -794,7 +797,7 @@ class Window(QWidget):
                 for line in text.splitlines():
                     safe = html.escape(line)
                     output.append(f'<p><a href="{safe}">{safe}</a></p>' if line in allowed else '<p>'+safe+'</p>')
-            elif user or file_text or source in ('Источник · Firefox · расширение','Источник · Проверка файла','Источник · Подборка по билету'):
+            elif user or file_text or source in ('Источник · Параллельные задачи','Источник · Firefox · расширение','Источник · Проверка файла','Источник · Подборка по билету'):
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
             else:
                 doc = QTextDocument()
@@ -1248,6 +1251,60 @@ class Window(QWidget):
             self.state.setText('Останавливаю…')
         else:
             self.send()
+
+    def show_tasks(self):
+        if self.tasks_dialog and self.tasks_dialog.isVisible():
+            self.tasks_dialog.raise_()
+            return
+        from .config import build_id
+        panel=self.tasks_dialog=QDialog(self)
+        panel.setWindowTitle('Задачи Luna')
+        panel.setAttribute(Qt.WA_DeleteOnClose)
+        panel.finished.connect(lambda _:setattr(self,'tasks_dialog',None))
+        panel.resize(480,260)
+        layout=QVBoxLayout(panel)
+        layout.addWidget(QLabel(f'Luna {VERSION} · {(build_id() or "локальная сборка")[:16]}'))
+        activity=QLabel()
+        activity.setTextFormat(Qt.PlainText)
+        activity.setWordWrap(True)
+        layout.addWidget(activity)
+        rows=[]
+        for _ in range(3):
+            line=QHBoxLayout()
+            label=QLabel()
+            label.setTextFormat(Qt.PlainText)
+            line.addWidget(label,1)
+            button=QPushButton('Остановить')
+            line.addWidget(button)
+            layout.addLayout(line)
+            rows.append((label,button))
+        layout.addStretch()
+        diagnosis=QPushButton('Диагностика следующего запроса · Ctrl+Shift+F12')
+        diagnosis.clicked.connect(self.diagnose_next)
+        layout.addWidget(diagnosis)
+        def refresh():
+            diagnosis.setEnabled(not self.job)
+            activity.setText(self.phase if self.job else self.usage.text() or 'Нет активных задач')
+            tasks=getattr(self.engine,'tasks',None)
+            items=tasks.snapshot() if tasks and getattr(tasks,'scope',None)==(self.folder,self.chat) else []
+            for i,(label,button) in enumerate(rows):
+                label.setVisible(i<len(items))
+                if i>=len(items):
+                    button.hide()
+                    continue
+                name,state,running=items[i]
+                label.setText(name+' · '+state)
+                button.setVisible(running)
+                if running and button.property('target')!=id(tasks):
+                    if button.property('target') is not None:
+                        button.clicked.disconnect()
+                    button.setProperty('target',id(tasks))
+                    button.clicked.connect(lambda _,t=tasks,n=name:t.cancel(n))
+        refresh()
+        timer=QTimer(panel,interval=180)
+        timer.timeout.connect(refresh)
+        timer.start()
+        panel.show()
 
     def diagnose_next(self):
         if not self.job:

@@ -53,6 +53,7 @@ jobs:
           .venv/bin/python tests/paste_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
           .venv/bin/python tests/astra_input.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
           .venv/bin/python tests/status22.py
+          .venv/bin/python tests/tasks22.py
           .venv/bin/python benchmarks/accept_dev20.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
           .venv/bin/python benchmarks/scenarios_v1.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
           .venv/bin/python tests/bubbles.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"

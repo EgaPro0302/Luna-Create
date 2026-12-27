@@ -229,6 +229,11 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
                   engine.access.preset if engine.access else 'deny')
     if len(scope)>2 and scope[2]!='Авто':
         return
+    from .parallel import dispatch as parallel
+    response=parallel(engine,req,progress,cancelled)
+    if response is not None:
+        emit(response)
+        return "Параллельные задачи"
     from .capabilities import identify
     if kind:=identify(question):
         from .metrics import current

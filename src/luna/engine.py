@@ -255,6 +255,7 @@ class Engine:
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None, *, request_id=None):
         self.outcome = "ok"
+        self.tasks=None
         self.excerpts = ""
         self.evidence = None
         self.receipt = None
