@@ -1600,7 +1600,7 @@ class Window(QWidget):
         self.partial += text
         self.kit.loader.hide()
         if not self.draw_timer.isActive():
-            self.draw_timer.start(0 if first else 40)
+            self.draw_timer.start(0 if first else (40 if os.getenv('LUNA_OLD_DRAW') == '1' else 16))
 
     def done(self):
         job = self.job

@@ -1,6 +1,7 @@
 """Persistent portal capture and a separate, offline vision server."""
 from .metrics import span
 import base64
+import os
 import hashlib
 from time import monotonic
 import re
@@ -153,6 +154,7 @@ def capture(cancelled, manager, count, guard=None, **options):
     return [encode(data, 1024 if len(unique)==1 else 768) for data in unique]
 
 
+@span('image_encode')
 def encode(path, width=1024):
     image = path if isinstance(path,QImage) else decoded(path) if isinstance(path,bytes) else QImage(str(path))
     if image.isNull():
@@ -247,6 +249,23 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(),
         raise ValueError('Захват отменён. Изображение не передано.')
     if cancelled():
         raise InterruptedError
+    # Only an explicitly requested visual route with an existing grant.
+    # Loading a cold projector can outlast the frame freshness budget.
+    from .capture import ScreenCaptureManager
+    if (not ocr_first and isinstance(manager, ScreenCaptureManager)
+            and manager.state == 'Активно' and not manager.stop_event.is_set()
+            and access and access.preset != 'deny'
+            and os.getenv('LUNA_NO_VISION_READY') != '1'):
+        session = manager.stop_event
+        generation = access.generation
+        def revoked():
+            return (cancelled() or manager.stop_event is not session or session.is_set()
+                    or generation != access.generation or access.preset == 'deny')
+        with span('vision_ready'):
+            VisionEngine(engine).server().start(revoked)
+        if revoked():
+            raise InterruptedError
+        options.setdefault('expected_session', session)
     progress('', 'Получение кадров KDE')
     count = {'single':1, 'compare':2, 'watch':3}[frame_mode(question)]
     from .screen_detail import region, crop, read_text, covered_desktop
