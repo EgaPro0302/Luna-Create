@@ -12,7 +12,7 @@ PRODUCT=r'[A-Za-z][A-Za-z-]{1,39}'
 VERSION=re.compile(r'(?:(?:узнай|проверь|найди)(?:,)? )?(?:какая )?(?:сейчас )?'
     r'(?:последн(?:яя|юю) |актуальн(?:ая|ую) )?(?:стабильн(?:ая|ую) )?верси[яю] '
     r'('+PRODUCT+r')(?: и (?:что (?:в ней )?(?:изменилось|нового)|изменения))?',re.I)
-SITE=re.compile(r'(?:открой|запусти) (?:браузер |)([\w -]{2,28}) и (?:там )?(?:открой|зайди|перейди) '
+SITE=re.compile(r'(?:открой|запусти) (?:браузер )?([\w -]{2,28}) и (?:там )?(?:открой|зайди|перейди) '
     r'(?:там )?(?:на )?(?:сайт )?('+PRODUCT+r'|https://\S+)',re.I)
 HOME=re.compile(r'открой (?:официальный )?сайт (?:этой программы|этого приложения|этого проекта)',re.I)
 
@@ -98,6 +98,15 @@ def stable(name,root,url,load):
             return
         patch,article=max(patches)
         version+='.'+str(patch)
+    homes=[urlsplit(h) for _,h in Page(index).links if h.startswith('https://')]
+    home=next(('https://'+p.hostname+'/' for p in homes if p.hostname in (root,'www.'+root)
+               and p.path in ('','/')),None)
+    if not home:
+        return
+    return report(name,version,article,home,notes)
+
+
+def report(name,version,article,home,notes):
     changes=[]
     for item in re.findall(r'<li\b[^>]*>(.*?)</li>',article,re.S|re.I):
         line=re.sub(r'\s*\(\s*#?[\da-f]+\s*\)$','',plain(item))
@@ -105,13 +114,33 @@ def stable(name,root,url,load):
             changes.append(line)
     if len(changes)<2:
         return
-    homes=[urlsplit(h) for _,h in Page(index).links if h.startswith('https://')]
-    home=next(('https://'+p.hostname+'/' for p in homes if p.hostname in (root,'www.'+root)
-               and p.path in ('','/')),None)
-    if not home:
-        return
     return home,notes,(f'{name} {version} · стабильный выпуск · проверено {date.today():%d.%m.%Y}\n'
         'Изменения из примечаний к выпуску\n'+'\n'.join('• '+s for s in changes[:3])+'\n'+notes)
+
+
+def announcement(name,root,url,load):
+    """Match the download heading and the dated release post on the same origin."""
+    page=Page(load(url))
+    download=next((urljoin(url,h) for label,h in page.links
+                   if label.casefold()=='download' and '/download/' in h),None)
+    if not download:
+        return
+    data=load(download)
+    title=re.search(r'<h1\b[^>]*>(.*?)</h1>',data,re.I|re.S)
+    match=title and re.fullmatch(r'Download '+re.escape(name)+r' (\d+\.\d+(?:\.\d+)?)',plain(title[1]),re.I)
+    if not match or not re.search(r'\breleased on\b',plain(data),re.I):
+        return
+    version=match[1]
+    expected=name+' '+version+' Released'
+    for label,href in page.links:
+        if label.casefold().startswith(expected.casefold()):
+            notes=urljoin(url,href)
+            raw=load(notes)
+            if expected.casefold() not in Page(raw).title.casefold():
+                continue
+            sections=re.split(r'<h[23]\b[^>]*>\s*(?:changelog|changes|bug fixes)\s*</h[23]>',raw,flags=re.I)
+            if len(sections)>1:
+                return report(name,version,sections[1].split('</ul>')[0],'https://'+root+'/',notes)
 
 
 def discover(name,release,check):
@@ -146,8 +175,11 @@ def discover(name,release,check):
         parts=urlsplit(url)
         try:
             if release:
-                if 'release' in parts.path.lower() and (result:=stable(name,root,url,load)):
-                    return result
+                if 'release' in parts.path.lower():
+                    if result:=stable(name,root,url,load):
+                        return result
+                    if 'officialrelease' in parts.path.lower() and (result:=announcement(name,root,url,load)):
+                        return result
             elif (parts.hostname in (root,'www.'+root,'about.'+root) and parts.path in ('','/') and not parts.query and not parts.fragment and
                   re.search(r'\b'+re.escape(name)+r'\b',Page(load(url)).title,re.I)):
                 return url

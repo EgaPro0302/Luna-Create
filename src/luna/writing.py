@@ -10,6 +10,9 @@ REPLACE = re.compile(rf'(?:замени|заменить) (?:его содерж
 APPEND = re.compile(rf'(?:добавь|допиши)(?: в (?:конец )?({NAME})| в него)? (?:отдельной строкой|с новой строки|строку) (.+)',re.I|re.S)
 
 
+FACTS=re.compile(r'(\d+|'+'|'.join(structure.NUMBERS)+r') (?:интересных )?факт(?:а|ов)? (?:о|об|про) (.+)',re.I)
+
+
 def prepare(client, model, operand, cancelled):
     literal = re.match(r'дословно(?: *:)? ',operand,re.I)
     if literal:
@@ -21,7 +24,7 @@ def prepare(client, model, operand, cancelled):
         return operand[1:end]
     if literal:
         return operand
-    facts=re.fullmatch(r'(\d+|'+'|'.join(structure.NUMBERS)+r') (?:интересных )?факт(?:а|ов)? (?:о|об|про) (.+)',operand,re.I)
+    facts=FACTS.fullmatch(operand)
     if facts:
         count=facts[1].casefold()
         n=int(count) if count.isdigit() else structure.NUMBERS[count]
@@ -29,14 +32,16 @@ def prepare(client, model, operand, cancelled):
             raise ValueError('Укажи от 1 до 32 фактов.')
         if cancelled():
             raise InterruptedError
-        prompt=('Напиши '+operand+'. Только общеизвестные проверяемые сведения. '
-                'Каждая строка — отдельный конкретный факт с объяснением. '
-                'Без вымышленных исследований, чисел, статистики, оценок, вступления и повторов.')
+        prompt=('Тема: '+facts[2]+'. Напиши для школьника '+str(n)+' разных фактов по теме. '
+                'Простыми словами объясни, как это устроено на практике. '
+                'Используй только общие знания без имён людей, ссылок, исследований, статистики и вводных слов.')
         result=structure.generate(client,model,[dict(role='user',content=prompt)],('list',n,1))
         rows=[re.sub(r'^\d+[.)]\s*','',line).strip() for line in result.splitlines()]
+        if not any(w[:4].casefold() in result.casefold() for w in re.findall(r'\w{4,}',facts[2])) and len(facts[2])>=4:
+            raise ValueError('Не удалось подтвердить тему. Файл не изменён.')
         keys=[tuple(re.findall(r'[а-яёa-z0-9]+',s.casefold())) for s in rows]
         if (len(set(keys))!=n or len(rows)!=n or any(len(set(k))<4 for k in keys)
-                or re.search(r'(?i)</?think|\x00|\x60{3}|^вот факты|%|процент|по данным|исследовани\w* (?:показ|доказ)',result)):
+                or re.search(r'(?i)</?think|\x00|\x60{3}|^вот факты|%|процент|по данным|\b(?:доказал|установил|показал|продемонстрировал)\w*\b|исследовани\w* (?:показ|доказ)',result)):
             raise ValueError('Не удалось подтвердить число разных фактов. Записи не было.')
         return result
     if not creative(operand):
@@ -95,6 +100,6 @@ def explicit(question,last):
 
 
 def creative(operand):
-    if re.match(r'(?:\d+|'+'|'.join(structure.NUMBERS)+r') (?:интересных )?факт(?:а|ов)?\b',operand,re.I):
+    if FACTS.fullmatch(operand):
         return True
     return bool(re.match(r'(?:сочини|придумай|составь|напиши|стих\w*|рассказ|эссе|письмо|историю|список|план)\b',operand,re.I))
