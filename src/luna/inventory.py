@@ -285,7 +285,9 @@ def grouped(engine,key,text,cancelled):
              and re.match(r'(?:покажи|расскажи|перечисли|назови|что|какие)\b',q)
              and not re.search(r'открой|запусти|создай|удали|окна|приложени',q)
              and not any((parse(q).visual,parse(q).extension,parse(q).deep)))
-    archives=re.fullmatch(r'(?:а )?сколько (?:среди них|из них|в этом списке) архивов',q)
+    scope=r'(?:среди них|из них|в этом списке)'
+    archives=re.fullmatch(rf'(?:а )?(?:сколько {scope} (?:архивов|(?:[—–-] )?архивы)|'
+                          rf'сколько архивов {scope}|архивов {scope} сколько)',q)
     expand=q in ('покажи еще','раскрой список','покажи все')
     previous=engine.groups.pop(key,None)
     if not initial and not archives and not (expand and previous):
@@ -313,7 +315,7 @@ def grouped(engine,key,text,cancelled):
     _,_,folders,files,subset=previous
     archives=bool(archives or subset)
     if revision is not None:
-        engine.groups[key]=previous
+        engine.groups[key]=(*previous[:4],archives)
     if archives:
         names=tuple(n for n in files if n.casefold().endswith(ARCHIVES))
         groups=[('Архивы',names)]
@@ -328,6 +330,4 @@ def grouped(engine,key,text,cancelled):
             lines.append(f'Показано {limit} из {len(names)}.')
     if any(len(names)>limit for _,names in groups):
         lines.append('Чтобы раскрыть список, скажи «Покажи все».')
-        if archives:
-            engine.groups[key]=(*previous[:4],True)
     return '\n'.join(lines)

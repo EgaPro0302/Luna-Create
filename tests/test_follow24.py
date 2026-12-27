@@ -77,3 +77,24 @@ class FactChecks(TestCase):
         with patch('luna.structure.generate', return_value=content):
             with self.assertRaises(InterruptedError):
                 prepare(None, None, 'два факта о деревьях', Mock(side_effect=[False, True]))
+
+
+class ArchiveSelection(TestCase):
+    def test_followup_with_small_subset(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            desk = root/'Desktop'
+            desk.mkdir()
+            for name in ('one.tar.zst', 'two.RAR', 'other.txt'):
+                (desk/name).touch()
+            e = Engine(root)
+            try:
+                setup(e, desk)
+                e.access.grant(desk)
+                ask(e, 'Покажи папки и файлы на рабочем столе')
+                for query in ('А архивов среди них сколько?', 'Сколько из них — архивы?', 'Раскрой список'):
+                    with self.subTest(query=query):
+                        answer = ask(e, query)[0]
+                        self.assertEqual(answer.splitlines(), ['Архивы (2)', 'one.tar.zst', 'two.RAR'])
+            finally:
+                e.close()
