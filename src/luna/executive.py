@@ -120,11 +120,9 @@ def execute(engine,req,plan,cancelled,progress):
     kind = plan.kind
     if kind=='identity':
         return 'Я Luna.', 'Личность'
-    if kind in ('model','weights'):
-        if not engine.process or engine.process.poll() is not None or not engine.identity:
-            return 'Сейчас модель не загружена.', 'Личность'
-        model = engine.identity[0]
-        return public_name(model)+(' · '+model if kind=='weights' else ''), 'Личность'
+    if kind in ('model','weights','help','capture_status','diagnostic'):
+        from .capabilities import describe
+        return describe(engine,kind), 'Личность' if kind in ('model','weights') else 'Справка'
     if kind=='subject':
         return 'Что именно уточнить?', 'Уточнение'
     if kind=='how':
@@ -208,6 +206,14 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
                   engine.access.preset if engine.access else 'deny')
     if req.attachments or (len(scope)>2 and scope[2]!='Авто'):
         return
+    from .capabilities import identify
+    if kind:=identify(question):
+        from .metrics import current
+        if trace:=current.get():
+            trace.route=kind
+        result,source=execute(engine,req,Plan(kind),cancelled,progress)
+        emit(result)
+        return source
     from .tickets import run as tickets
     ticket=tickets(engine,req.chat,question,progress,cancelled)
     if ticket is not None:
