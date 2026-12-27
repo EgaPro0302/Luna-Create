@@ -11,11 +11,41 @@
    "color": "6"
   },
   {
+   "id": "windows",
+   "type": "file",
+   "file": "Окна.md",
+   "x": 960,
+   "y": 0,
+   "width": 370,
+   "height": 210,
+   "color": "4"
+  },
+  {
+   "id": "releases",
+   "type": "file",
+   "file": "Выпуски.md",
+   "x": 865,
+   "y": 265,
+   "width": 370,
+   "height": 210,
+   "color": "3"
+  },
+  {
+   "id": "inventory",
+   "type": "file",
+   "file": "Группы.md",
+   "x": 599,
+   "y": 477,
+   "width": 370,
+   "height": 210,
+   "color": "4"
+  },
+  {
    "id": "ui",
    "type": "file",
    "file": "Ввод.md",
-   "x": 960,
-   "y": 0,
+   "x": 214,
+   "y": 595,
    "width": 370,
    "height": 210,
    "color": "4"
@@ -24,18 +54,18 @@
    "id": "catalog",
    "type": "file",
    "file": "Программы.md",
-   "x": 808,
-   "y": 330,
+   "x": -214,
+   "y": 595,
    "width": 370,
    "height": 210,
    "color": "4"
   },
   {
-   "id": "inventory",
+   "id": "selection",
    "type": "file",
    "file": "Файлы.md",
-   "x": 399,
-   "y": 555,
+   "x": -599,
+   "y": 477,
    "width": 370,
    "height": 210,
    "color": "4"
@@ -44,8 +74,8 @@
    "id": "example",
    "type": "file",
    "file": "Пример Go.md",
-   "x": -137,
-   "y": 604,
+   "x": -865,
+   "y": 265,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -54,8 +84,8 @@
    "id": "pdf_search",
    "type": "file",
    "file": "Документы.md",
-   "x": -629,
-   "y": 461,
+   "x": -960,
+   "y": 0,
    "width": 370,
    "height": 210,
    "color": "4"
@@ -64,8 +94,8 @@
    "id": "capture",
    "type": "file",
    "file": "Зрение.md",
-   "x": -921,
-   "y": 172,
+   "x": -865,
+   "y": -265,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -74,8 +104,8 @@
    "id": "web",
    "type": "file",
    "file": "Интернет.md",
-   "x": -921,
-   "y": -172,
+   "x": -599,
+   "y": -477,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -84,8 +114,8 @@
    "id": "browser",
    "type": "file",
    "file": "Firefox.md",
-   "x": -629,
-   "y": -461,
+   "x": -214,
+   "y": -595,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -94,8 +124,8 @@
    "id": "amend",
    "type": "file",
    "file": "Проекты.md",
-   "x": -137,
-   "y": -604,
+   "x": 214,
+   "y": -595,
    "width": 370,
    "height": 210,
    "color": "4"
@@ -104,8 +134,8 @@
    "id": "native_backend",
    "type": "file",
    "file": "Измерения.md",
-   "x": 399,
-   "y": -555,
+   "x": 599,
+   "y": -477,
    "width": 370,
    "height": 210,
    "color": "5"
@@ -114,8 +144,8 @@
    "id": "task_state",
    "type": "file",
    "file": "Приёмка.md",
-   "x": 808,
-   "y": -330,
+   "x": 865,
+   "y": -265,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -125,12 +155,12 @@
   {
    "id": "link0",
    "fromNode": "core",
-   "toNode": "ui"
+   "toNode": "windows"
   },
   {
    "id": "link1",
    "fromNode": "core",
-   "toNode": "catalog"
+   "toNode": "releases"
   },
   {
    "id": "link2",
@@ -140,40 +170,55 @@
   {
    "id": "link3",
    "fromNode": "core",
-   "toNode": "example"
+   "toNode": "ui"
   },
   {
    "id": "link4",
    "fromNode": "core",
-   "toNode": "pdf_search"
+   "toNode": "catalog"
   },
   {
    "id": "link5",
    "fromNode": "core",
-   "toNode": "capture"
+   "toNode": "selection"
   },
   {
    "id": "link6",
    "fromNode": "core",
-   "toNode": "web"
+   "toNode": "example"
   },
   {
    "id": "link7",
    "fromNode": "core",
-   "toNode": "browser"
+   "toNode": "pdf_search"
   },
   {
    "id": "link8",
    "fromNode": "core",
-   "toNode": "amend"
+   "toNode": "capture"
   },
   {
    "id": "link9",
    "fromNode": "core",
-   "toNode": "native_backend"
+   "toNode": "web"
   },
   {
    "id": "link10",
+   "fromNode": "core",
+   "toNode": "browser"
+  },
+  {
+   "id": "link11",
+   "fromNode": "core",
+   "toNode": "amend"
+  },
+  {
+   "id": "link12",
+   "fromNode": "core",
+   "toNode": "native_backend"
+  },
+  {
+   "id": "link13",
    "fromNode": "core",
    "toNode": "task_state"
   }

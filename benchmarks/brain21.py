@@ -6,9 +6,12 @@ root=Path(__file__).resolve().parents[1]
 vault=root/'Luna Brain'
 modules={p.stem:p for p in (root/'src/luna').glob('*.py')}
 branches=[
+ ('Окна','windows','benchmarks/visible24.py','Активация → проверка PID → фокус','KWin хранит пару событий в памяти процесса Luna. Без истории нужно уточнение. Проверка эффекта идёт через новый снимок KWin.','KDE'),
+ ('Выпуски','releases','tests/test_dev24.py','Версия → первоисточник → сайт','Два формата страниц. При неоднозначности или ошибке не подставлять старую версию. Журнал передачи не доказывает загрузку страницы.','частично'),
+ ('Группы','inventory','tests/test_dev24.py','Каталог → две группы → архивы','Семь строк в группе. Сверка области и ревизии для продолжения. Ограничения см. в отчёте dev24.','проверено'),
  ('Ввод','ui','tests/astra_input.py','Текст → Job','Состояние Job различает уточнение и ошибку. Ctrl+Shift+F12 включает диагностику, Ctrl+Shift+J открывает задачи.','проверено'),
  ('Программы','catalog','benchmarks/astra_windows.py','Имя → запись → окно','Для запуска нужен контроль. Системная запись проверяется повторно.','KDE'),
- ('Файлы','inventory','tests/test_astra.py','Седьмой файл → item7 — отчёт.pdf','Список по имени требует права на имена. Эталон в benchmarks/desktop_p0.py. Геометрия Plasma не установлена.','проверено'),
+ ('Файлы','selection','tests/test_astra.py','Седьмой файл → item7 — отчёт.pdf','Список по имени требует права на имена. Эталон в benchmarks/desktop_p0.py. Геометрия Plasma не установлена.','проверено'),
  ('Пример Go','example','tests/test_dev23.py','Книга 1.txt → запись → чтение','Редактору передаётся только проверенный путь.','частично'),
  ('Документы','pdf_search','tests/test_pdf_search.py','Тема → страницы PDF','Нужны список и чтение. Вложения не передаются в сеть.','проверено'),
  ('Зрение','capture','benchmarks/desktop_soak.py','PipeWire → свежий кадр','Доступ выдаёт портал. В dev22 проверены 12 сеансов на синтетическом потоке за 30 минут.','частично'),
@@ -34,7 +37,7 @@ def note(key,title,x,y,color):
     return dict(id=key,type='file',file=title+'.md',x=x,y=y,width=370,height=210,color=color)
 next_step=(root/'docs/release/NEXT.md').read_text().splitlines()[0]
 assert re.match(r'R\d\d',next_step)
-save('Где мы сейчас.md',f'# Luna Astra · dev23\n\n{next_step}\n\n[[Luna Core]] · [[Карта.canvas]] · [[Импорты.canvas]]\n\n[Журнал](../docs/release/PROGRESS.md) · [Результаты](../docs/release/DEV23.md) · [Продолжение](../docs/release/NEXT.md)\n\nЭто снимок сборки. Фиолетовый центр — координатор, зелёные ветви проверены на указанном стенде, жёлтые частичны, голубые — опыты.\n')
+save('Где мы сейчас.md',f'# Luna Astra · dev24\n\n{next_step}\n\n[[Luna Core]] · [[Карта.canvas]] · [[Импорты.canvas]]\n\n[Журнал](../docs/release/PROGRESS.md) · [Результаты](../docs/release/DEV24.md) · [Продолжение](../docs/release/NEXT.md)\n\nЭто снимок сборки. Фиолетовый центр — координатор, зелёные ветви проверены на указанном стенде, жёлтые частичны, голубые — опыты.\n')
 save('Luna Core.md','# Luna Core\n\n[Решение](../src/luna/executive.py) получает текст от [Engine](../src/luna/engine.py). Сохраняет шаг до действия и проверяет результат через адаптер. [[Где мы сейчас]]\n\n'+' · '.join('[['+row[0]+']]' for row in branches)+'\n')
 nodes=[note('core','Luna Core',0,0,'6')]
 for i,(title,key,test,scenario,desc,status) in enumerate(branches):
