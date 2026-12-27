@@ -44,7 +44,7 @@ def render(spec, rows):
     return '\n\n'.join(f'## {i}\n\n{s}' for i,s in enumerate(rows,1))
 
 
-def generate(client,model,messages,spec):
+def generate(client,model,messages,spec,*,factual=False):
     kind,count,width = spec
     n = count*width
     if n>64:
@@ -54,6 +54,8 @@ def generate(client,model,messages,spec):
     maximum = 68 if kind=='verse' else 220
     grammar = 'root ::= line'+(' "\\n" line'*(size-1))+'\n'
     grammar += r'line ::= [^ \t\r\n] [^\r\n]{1,'+str(maximum)+'}'
+    if factual:
+        grammar=grammar.split('line ::=')[0]+r'line ::= [А-ЯЁ] [А-Яа-яЁё ,«»()—–:;-]{12,185} "."'
     rows = []
     for block in range(n//size):
         instruction = f'\nОтветь по-русски ровно в {size} строк. В каждой строке один элемент ({unit}). Без нумерации, пустых строк и заголовка.'
@@ -63,8 +65,8 @@ def generate(client,model,messages,spec):
             if rows:
                 instruction += '\nПредыдущая строфа (не повторяй её):\n'+'\n'.join(rows[-size:])
         request = messages[:-1]+[dict(role='user',content=messages[-1]['content']+instruction)]
-        raw = complete(client,model,request,1800,grammar=grammar,temperature=.52,seed=54+block,
-                       repeat_penalty=1.12,repeat_last_n=512,dry_multiplier=.9)
+        raw = complete(client,model,request,1800,grammar=grammar,temperature=.1 if factual else .52,seed=54+block,
+                       repeat_penalty=1.04 if factual else 1.12,repeat_last_n=512,dry_multiplier=0 if factual else .9)
         rows.extend(raw.splitlines())
     if len(set(rows))<.7*len(rows):
         raise ValueError('Слишком много повторов в ответе. Попробуй уточнить тему.')

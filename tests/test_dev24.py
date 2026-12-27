@@ -129,3 +129,54 @@ class Daily(TestCase):
         for text in ('Open Kate only if installed','Launch Dolphin unless busy','«Запусти Kate»'):
             ask(self.e,text)
         self.e.desktop.controller.launch.assert_not_called()
+
+    def test_browser_matrix(self):
+        from luna.web import open_url,Delivered
+        url='https://example.org/C++'
+        with patch('luna.web.public_ip'),patch('PySide6.QtCore.QProcess.startDetached',return_value=(True,1)) as send:
+            for name in ('firefox','google-chrome','chromium',None):
+                with patch('os.access',return_value=True):
+                    self.assertIsInstance(open_url(url,lambda:None,name),Delivered)
+                send.assert_called_with('/usr/bin/'+(name or 'xdg-open'),[url])
+            self.assertEqual(send.call_count,4)
+            with patch('os.access',return_value=False),patch('luna.web.flatpak_browser',return_value=None):
+                for name in ('firefox','google-chrome','chromium',None):
+                    self.assertNotIsInstance(open_url(url,lambda:None,name),Delivered)
+            self.assertEqual(send.call_count,4)
+            with patch('os.access',side_effect=lambda p,_:p=='/usr/bin/flatpak'),patch(
+                    'luna.web.flatpak_browser',return_value=object()),patch('luna.catalog.launch_args',
+                    return_value=('/usr/bin/flatpak',['run','--user','org.chromium.Chromium'])):
+                open_url(url,lambda:None,'chromium')
+            send.assert_called_with('/usr/bin/flatpak',['run','--user','org.chromium.Chromium',url])
+
+    def test_no_private_search(self):
+        from luna.releases import discover,intent
+        with patch('luna.web.public_results') as search:
+            for word in ('secret/path','me@example.org','secret.txt','../../file','/home/test'):
+                self.assertIsNone(discover(word,True,lambda:None))
+                self.assertIsNone(intent('Узнай последнюю стабильную версию '+word))
+            search.assert_not_called()
+
+    def test_clarify_site(self):
+        from luna.web import Delivered
+        self.e.access.settings().setValue('control',True)
+        self.e.access.settings().setValue('prefs/browser','chromium')
+        with patch('luna.web.open_url',return_value=Delivered('sent')) as deliver:
+            ask(self.e,'Запусти браузер и там открой сайт')
+            deliver.assert_not_called()
+            self.e.desktop.controller.launch.assert_not_called()
+            ask(self.e,'https://example.org')
+            self.assertEqual(deliver.call_args.args[2],'chromium')
+
+    def test_no_duplicate_write(self):
+        from luna.tools import perform
+        q='Создай на рабочем столе текстовый файл «Зелёный сад» и напиши туда три факта о деревьях'
+        original='1. Деревья поглощают углекислый газ.\n2. Корни всасывают воду из почвы.\n3. Листья испаряют часть поглощённой воды.'
+        with patch('luna.structure.generate',return_value=original):
+            perform(self.e,None,q,1,Mock(),Mock(),lambda:False)
+            f=self.d/'Зелёный сад.txt'
+            self.assertEqual(f.read_bytes(),original.encode())
+            f.write_bytes(b'changed')
+            with self.assertRaises(ValueError):
+                perform(self.e,None,q,1,Mock(),Mock(),lambda:False)
+            self.assertEqual(f.read_bytes(),b'changed')

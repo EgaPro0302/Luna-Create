@@ -32,15 +32,15 @@ def prepare(client, model, operand, cancelled):
             raise ValueError('Укажи от 1 до 32 фактов.')
         if cancelled():
             raise InterruptedError
-        prompt=('Тема: '+facts[2]+'. Напиши для школьника '+str(n)+' разных фактов по теме. '
-                'Простыми словами объясни, как это устроено на практике. '
+        prompt=('Напиши '+operand+'. Каждый пункт — одно точное законченное предложение на русском языке. '
+                'Объясни разные стороны темы без метафор, обобщений и повторов. '
                 'Используй только общие знания без имён людей, ссылок, исследований, статистики и вводных слов.')
-        result=structure.generate(client,model,[dict(role='user',content=prompt)],('list',n,1))
+        result=structure.generate(client,model,[dict(role='user',content=prompt)],('list',n,1),factual=True)
         rows=[re.sub(r'^\d+[.)]\s*','',line).strip() for line in result.splitlines()]
         if not any(w[:4].casefold() in result.casefold() for w in re.findall(r'\w{4,}',facts[2])) and len(facts[2])>=4:
             raise ValueError('Не удалось подтвердить тему. Файл не изменён.')
         keys=[tuple(re.findall(r'[а-яёa-z0-9]+',s.casefold())) for s in rows]
-        if (len(set(keys))!=n or len(rows)!=n or any(len(set(k))<4 for k in keys)
+        if (re.search(r'[\u3400-\u9fff]',result) or len(set(keys))!=n or len(rows)!=n or any(len(set(k))<4 for k in keys)
                 or re.search(r'(?i)</?think|\x00|\x60{3}|^вот факты|%|процент|по данным|\b(?:доказал|установил|показал|продемонстрировал)\w*\b|исследовани\w* (?:показ|доказ)',result)):
             raise ValueError('Не удалось подтвердить число разных фактов. Записи не было.')
         return result
