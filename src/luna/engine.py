@@ -313,7 +313,8 @@ class Engine:
                         return 'Уточнение'
                     number=position(short.split(' по ')[0]).stop
                     question=f"Открой {number}-й файл на рабочем столе"+(' по имени' if previous.get('named') or 'по имени' in short else '')
-        self.command = cmd = command(question,self.request_id)
+        with span('preflight'):
+            self.command = cmd = command(question,self.request_id)
         prepared = cmd.text
         if cmd.kind=='instruction':
             emit('Для приложения нажми Meta, введи его название и нажми Enter. Для файла открой Dolphin и дважды нажми на документ.')
@@ -420,7 +421,8 @@ class Engine:
             return 'Память'
         if not paths and mode=='Авто':
             from .web import answer as public_answer
-            result = public_answer(self,(self.folder,chat,self.tool_root),question,progress,cancelled)
+            with span('web'):
+                result = public_answer(self,(self.folder,chat,self.tool_root),question,progress,cancelled)
             if result is not None:
                 emit(result)
                 return 'Интернет'
@@ -784,8 +786,7 @@ class Engine:
                 from .tools import perform, needs_planner
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
                     return source
-            with span('history'):
-                history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
+            history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,1800 if spec else self.output,extracts)
             if spec:
                 status(used)

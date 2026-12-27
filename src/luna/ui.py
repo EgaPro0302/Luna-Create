@@ -107,7 +107,11 @@ class Job(QThread):
             else:
                 self.engine.preview = self.preview.emit
                 self.engine.approve = self.ask
-                self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit,request_id=self.request_id)
+                def output(text):
+                    if text.strip():
+                        self.trace.token()
+                    self.piece.emit(text)
+                self.source = self.engine.answer(*self.args,output,self.usage.emit,self.isInterruptionRequested,self.progress.emit,request_id=self.request_id)
                 self.outcome = getattr(self.engine,"outcome","ok")
         except ConfirmList as prompt:
             self.outcome='waiting'
@@ -1639,6 +1643,11 @@ class Window(QWidget):
                     if not self.states.get(path,'').startswith('Готово'):
                         self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
                 self.show_files()
+        if job.args and not stopped and not job.error and self.history:
+            # One-shot replies may finish before the streaming draw timer fires.
+            self.view.paint_trace=job.trace
+            self.view.after_paint=(lambda *_:None,None,None)
+            self.view.viewport().update()
         if job.args and self.diagnostic_once:
             metrics=job.trace.finish(metrics['outcome'])
             self.diagnostic_once=False

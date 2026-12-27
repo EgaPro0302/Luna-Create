@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from .file_tools import ACTIONS, execute
 from .output_filter import VisibleText
-from .metrics import current, timed
+from .metrics import current, timed, span
 
 TOOLS = {**ACTIONS, 'proofread':'Исправление текста', 'get_desktop_screenshot':'Снимок экрана', 'chat':'Ответ без инструментов'}
 SCHEMA = dict(type='object', properties={
@@ -109,9 +109,6 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
     if choice['finish_reason']!='stop' or not choice['message'].get('content'):
         raise ValueError('Модель не завершила ответ. Сократи запрос.')
     return choice['message']['content'].strip()
-
-
-from .metrics import span
 
 
 @span('planner')
@@ -251,7 +248,7 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
     progress('', 'Анализ запроса')
     key = (engine.folder,chat,engine.tool_root)
     read = direct_read(question)
-    from .writing import explicit, prepare
+    from .writing import explicit, prepare, creative as creative_facts
     from .file_tools import inspect
     last = engine.last_files.get(key,'')
     operation = explicit(question,last)
@@ -295,6 +292,8 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         engine.selections.pop(key,None)
         label = {'create_file':'Файл создан','append_file':'Текст добавлен',
                  'write_file':'Содержимое заменено'}[tool]
+        if operation and re.search(r'\bфакт(?:а|ов)? (?:о|об|про) ',operand,re.I) and creative_facts(operand):
+            label+=f' · проверено строк на диске {len(value.splitlines())}. Источники не сверялись'
         emit(label+' · '+path)
         return 'Локальные файлы'
     if read:

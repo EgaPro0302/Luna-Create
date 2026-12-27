@@ -29,12 +29,14 @@ def prepare(client, model, operand, cancelled):
             raise ValueError('Укажи от 1 до 32 фактов.')
         if cancelled():
             raise InterruptedError
-        prompt='Напиши '+operand+'. Каждый факт — отдельное конкретное утверждение без повторов и вступления.'
+        prompt=('Напиши '+operand+'. Только общеизвестные проверяемые сведения. '
+                'Каждая строка — отдельный конкретный факт с объяснением. '
+                'Без вымышленных исследований, чисел, статистики, оценок, вступления и повторов.')
         result=structure.generate(client,model,[dict(role='user',content=prompt)],('list',n,1))
         rows=[re.sub(r'^\d+[.)]\s*','',line).strip() for line in result.splitlines()]
         keys=[tuple(re.findall(r'[а-яёa-z0-9]+',s.casefold())) for s in rows]
         if (len(set(keys))!=n or len(rows)!=n or any(len(set(k))<4 for k in keys)
-                or re.search(r'(?i)</?think|\x00|\x60{3}|^вот факты',result)):
+                or re.search(r'(?i)</?think|\x00|\x60{3}|^вот факты|%|процент|по данным|исследовани\w* (?:показ|доказ)',result)):
             raise ValueError('Не удалось подтвердить число разных фактов. Записи не было.')
         return result
     if not creative(operand):

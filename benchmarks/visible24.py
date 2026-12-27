@@ -2,9 +2,9 @@
 PYTHONPATH=src:. .venv/bin/python benchmarks/visible24.py --live /absolute/new/test/home
 Runs external programs. Use a disposable session. Keep HOME until those programs exit.
 """
-import json,os,sqlite3,subprocess,sys,time
+import json,os,subprocess,sys,time
 from pathlib import Path
-from urllib.parse import urlsplit
+from benchmarks.session24 import domains
 
 if len(sys.argv)<3 or sys.argv[1]!='--live':
     raise SystemExit(__doc__)
@@ -103,25 +103,16 @@ def sequence():
             return False
     return focus(os.getpid())
 def domain(expected):
-    for _ in range(25):
+    for _ in range(55):
         pump(.4)
-        for db in root.rglob('places.sqlite'):
-            if not db.resolve().is_relative_to(root):
-                continue
-            try:
-                c=sqlite3.connect(db.as_uri()+'?mode=ro',uri=True,timeout=.1)
-                urls=c.execute('select p.url from moz_places p join moz_historyvisits v on v.place_id=p.id order by v.visit_date desc limit 12').fetchall()
-                c.close()
-                for url, in urls:
-                    if urlsplit(url).hostname==expected:
-                        return expected
-            except sqlite3.Error:
-                pass
+        if expected in domains(root):
+            return expected
     return None
 
 try:
+    cold=w.job.trace if w.job else None
     wait()
-    print(json.dumps(dict(build=build_id(),version=VERSION,platform=app.platformName())),flush=True)
+    print(json.dumps(dict(build=build_id(),startup=cold.startup if cold else None,version=VERSION,platform=app.platformName())),flush=True)
     for i,query in enumerate(OWNER,1):
         if len(sys.argv)>3 and str(i) not in sys.argv[3:]:
             continue
