@@ -82,3 +82,44 @@ class Actions(TestCase):
             web.read_results(self.e,key,'извержения вулканов',False,Mock(),lambda:None,
                              [f'https://site{i}.org/' for i in range(6)],['A']*6,'Test')
             self.assertNotEqual(self.e.outcome,'ok')
+
+    @patch('PySide6.QtCore.QProcess.startDetached',return_value=(True,1))
+    def test_example(self,run):
+        from luna.example import GO
+        self.e.access.grant(self.root)
+        one=self.root/'1.txt'
+        one.write_text('other')
+        book=self.root/'Книга 1.txt'
+        book.touch()
+        q='Открой файл Книга 1.txt и напиши туда самую простую программу на Go'
+        ask(self.e,q)
+        run.assert_called_once_with('/usr/bin/xdg-open',[str(book)])
+        self.assertEqual(book.read_text(),GO)
+        self.assertEqual(ask(self.e,'Прочитай, что получилось')[0],GO)
+        self.assertEqual(one.read_text(),'other')
+        ask(self.e,q)
+        self.assertEqual(self.e.outcome,'waiting')
+        book.write_text('changed')
+        with self.assertRaises(ValueError):
+            ask(self.e,'замени')
+        self.assertEqual(book.read_text(),'changed')
+        ask(self.e,q)
+        ask(self.e,'добавь')
+        self.assertEqual(book.read_text(),'changed\n'+GO)
+        self.assertFalse((self.root/'main.go').exists())
+
+    @patch('PySide6.QtCore.QProcess.startDetached',return_value=(True,1))
+    def test_create_and_duplicates(self,run):
+        self.e.access.grant(self.root)
+        q='Открой файл Книга 1.txt и напиши туда простую программу на Go'
+        ask(self.e,q)
+        run.assert_not_called()
+        ask(self.e,'да')
+        self.assertTrue((self.root/'Книга 1.txt').is_file())
+        other=self.root/'more'
+        other.mkdir()
+        (other/'Книга 1.txt').touch()
+        ask(self.e,q)
+        self.assertEqual(self.e.outcome,'waiting')
+        ask(self.e,'more/Книга 1.txt')
+        self.assertEqual(run.call_args.args[1],[str(other/'Книга 1.txt')])

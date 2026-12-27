@@ -199,10 +199,19 @@
    "height": 110
   },
   {
+   "id": "example",
+   "type": "text",
+   "text": "example.py",
+   "x": 1200,
+   "y": 340,
+   "width": 240,
+   "height": 110
+  },
+  {
    "id": "executive",
    "type": "text",
    "text": "executive.py",
-   "x": 1200,
+   "x": 1500,
    "y": 340,
    "width": 240,
    "height": 110
@@ -211,7 +220,7 @@
    "id": "export",
    "type": "text",
    "text": "export.py",
-   "x": 1500,
+   "x": 1800,
    "y": 340,
    "width": 240,
    "height": 110
@@ -220,7 +229,7 @@
    "id": "file_panel",
    "type": "text",
    "text": "file_panel.py",
-   "x": 1800,
+   "x": 2100,
    "y": 340,
    "width": 240,
    "height": 110
@@ -229,7 +238,7 @@
    "id": "file_tools",
    "type": "text",
    "text": "file_tools.py",
-   "x": 2100,
+   "x": 2400,
    "y": 340,
    "width": 240,
    "height": 110
@@ -238,8 +247,8 @@
    "id": "finder",
    "type": "text",
    "text": "finder.py",
-   "x": 2400,
-   "y": 340,
+   "x": 0,
+   "y": 510,
    "width": 240,
    "height": 110
   },
@@ -247,7 +256,7 @@
    "id": "icons",
    "type": "text",
    "text": "icons.py",
-   "x": 0,
+   "x": 300,
    "y": 510,
    "width": 240,
    "height": 110
@@ -256,7 +265,7 @@
    "id": "instance",
    "type": "text",
    "text": "instance.py",
-   "x": 300,
+   "x": 600,
    "y": 510,
    "width": 240,
    "height": 110
@@ -265,7 +274,7 @@
    "id": "inventory",
    "type": "text",
    "text": "inventory.py",
-   "x": 600,
+   "x": 900,
    "y": 510,
    "width": 240,
    "height": 110
@@ -274,7 +283,7 @@
    "id": "kit",
    "type": "text",
    "text": "kit.py",
-   "x": 900,
+   "x": 1200,
    "y": 510,
    "width": 240,
    "height": 110
@@ -283,7 +292,7 @@
    "id": "kwin",
    "type": "text",
    "text": "kwin.py",
-   "x": 1200,
+   "x": 1500,
    "y": 510,
    "width": 240,
    "height": 110
@@ -292,7 +301,7 @@
    "id": "library",
    "type": "text",
    "text": "library.py",
-   "x": 1500,
+   "x": 1800,
    "y": 510,
    "width": 240,
    "height": 110
@@ -301,7 +310,7 @@
    "id": "memory",
    "type": "text",
    "text": "memory.py",
-   "x": 1800,
+   "x": 2100,
    "y": 510,
    "width": 240,
    "height": 110
@@ -310,7 +319,7 @@
    "id": "metrics",
    "type": "text",
    "text": "metrics.py",
-   "x": 2100,
+   "x": 2400,
    "y": 510,
    "width": 240,
    "height": 110
@@ -319,8 +328,8 @@
    "id": "native_backend",
    "type": "text",
    "text": "native_backend.py",
-   "x": 2400,
-   "y": 510,
+   "x": 0,
+   "y": 680,
    "width": 240,
    "height": 110
   },
@@ -328,7 +337,7 @@
    "id": "output_filter",
    "type": "text",
    "text": "output_filter.py",
-   "x": 0,
+   "x": 300,
    "y": 680,
    "width": 240,
    "height": 110
@@ -337,7 +346,7 @@
    "id": "parallel",
    "type": "text",
    "text": "parallel.py",
-   "x": 300,
+   "x": 600,
    "y": 680,
    "width": 240,
    "height": 110
@@ -346,7 +355,7 @@
    "id": "pdf_reader",
    "type": "text",
    "text": "pdf_reader.py",
-   "x": 600,
+   "x": 900,
    "y": 680,
    "width": 240,
    "height": 110
@@ -355,7 +364,7 @@
    "id": "pdf_search",
    "type": "text",
    "text": "pdf_search.py",
-   "x": 900,
+   "x": 1200,
    "y": 680,
    "width": 240,
    "height": 110
@@ -364,7 +373,7 @@
    "id": "pilot",
    "type": "text",
    "text": "pilot.py",
-   "x": 1200,
+   "x": 1500,
    "y": 680,
    "width": 240,
    "height": 110
@@ -373,7 +382,7 @@
    "id": "portal",
    "type": "text",
    "text": "portal.py",
-   "x": 1500,
+   "x": 1800,
    "y": 680,
    "width": 240,
    "height": 110
@@ -382,7 +391,7 @@
    "id": "preflight",
    "type": "text",
    "text": "preflight.py",
-   "x": 1800,
+   "x": 2100,
    "y": 680,
    "width": 240,
    "height": 110
@@ -391,7 +400,7 @@
    "id": "project_task",
    "type": "text",
    "text": "project_task.py",
-   "x": 2100,
+   "x": 2400,
    "y": 680,
    "width": 240,
    "height": 110
@@ -400,8 +409,8 @@
    "id": "projects",
    "type": "text",
    "text": "projects.py",
-   "x": 2400,
-   "y": 680,
+   "x": 0,
+   "y": 850,
    "width": 240,
    "height": 110
   },
@@ -409,7 +418,7 @@
    "id": "provenance",
    "type": "text",
    "text": "provenance.py",
-   "x": 0,
+   "x": 300,
    "y": 850,
    "width": 240,
    "height": 110
@@ -418,7 +427,7 @@
    "id": "qwen35",
    "type": "text",
    "text": "qwen35.py",
-   "x": 300,
+   "x": 600,
    "y": 850,
    "width": 240,
    "height": 110
@@ -427,7 +436,7 @@
    "id": "requests_nav",
    "type": "text",
    "text": "requests_nav.py",
-   "x": 600,
+   "x": 900,
    "y": 850,
    "width": 240,
    "height": 110
@@ -436,7 +445,7 @@
    "id": "resources",
    "type": "text",
    "text": "resources.py",
-   "x": 900,
+   "x": 1200,
    "y": 850,
    "width": 240,
    "height": 110
@@ -445,7 +454,7 @@
    "id": "review",
    "type": "text",
    "text": "review.py",
-   "x": 1200,
+   "x": 1500,
    "y": 850,
    "width": 240,
    "height": 110
@@ -454,7 +463,7 @@
    "id": "router",
    "type": "text",
    "text": "router.py",
-   "x": 1500,
+   "x": 1800,
    "y": 850,
    "width": 240,
    "height": 110
@@ -463,7 +472,7 @@
    "id": "scaffold",
    "type": "text",
    "text": "scaffold.py",
-   "x": 1800,
+   "x": 2100,
    "y": 850,
    "width": 240,
    "height": 110
@@ -472,7 +481,7 @@
    "id": "screen_detail",
    "type": "text",
    "text": "screen_detail.py",
-   "x": 2100,
+   "x": 2400,
    "y": 850,
    "width": 240,
    "height": 110
@@ -481,8 +490,8 @@
    "id": "selection",
    "type": "text",
    "text": "selection.py",
-   "x": 2400,
-   "y": 850,
+   "x": 0,
+   "y": 1020,
    "width": 240,
    "height": 110
   },
@@ -490,7 +499,7 @@
    "id": "semantic",
    "type": "text",
    "text": "semantic.py",
-   "x": 0,
+   "x": 300,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -499,7 +508,7 @@
    "id": "skills",
    "type": "text",
    "text": "skills.py",
-   "x": 300,
+   "x": 600,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -508,7 +517,7 @@
    "id": "startup",
    "type": "text",
    "text": "startup.py",
-   "x": 600,
+   "x": 900,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -517,7 +526,7 @@
    "id": "storage",
    "type": "text",
    "text": "storage.py",
-   "x": 900,
+   "x": 1200,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -526,7 +535,7 @@
    "id": "structure",
    "type": "text",
    "text": "structure.py",
-   "x": 1200,
+   "x": 1500,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -535,7 +544,7 @@
    "id": "study",
    "type": "text",
    "text": "study.py",
-   "x": 1500,
+   "x": 1800,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -544,7 +553,7 @@
    "id": "task_state",
    "type": "text",
    "text": "task_state.py",
-   "x": 1800,
+   "x": 2100,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -553,7 +562,7 @@
    "id": "text_index",
    "type": "text",
    "text": "text_index.py",
-   "x": 2100,
+   "x": 2400,
    "y": 1020,
    "width": 240,
    "height": 110
@@ -562,8 +571,8 @@
    "id": "tickets",
    "type": "text",
    "text": "tickets.py",
-   "x": 2400,
-   "y": 1020,
+   "x": 0,
+   "y": 1190,
    "width": 240,
    "height": 110
   },
@@ -571,7 +580,7 @@
    "id": "tools",
    "type": "text",
    "text": "tools.py",
-   "x": 0,
+   "x": 300,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -580,7 +589,7 @@
    "id": "transcript",
    "type": "text",
    "text": "transcript.py",
-   "x": 300,
+   "x": 600,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -589,7 +598,7 @@
    "id": "ui",
    "type": "text",
    "text": "ui.py",
-   "x": 600,
+   "x": 900,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -598,7 +607,7 @@
    "id": "viewer",
    "type": "text",
    "text": "viewer.py",
-   "x": 900,
+   "x": 1200,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -607,7 +616,7 @@
    "id": "vision",
    "type": "text",
    "text": "vision.py",
-   "x": 1200,
+   "x": 1500,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -616,7 +625,7 @@
    "id": "visuals",
    "type": "text",
    "text": "visuals.py",
-   "x": 1500,
+   "x": 1800,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -625,7 +634,7 @@
    "id": "web",
    "type": "text",
    "text": "web.py",
-   "x": 1800,
+   "x": 2100,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -634,7 +643,7 @@
    "id": "windows",
    "type": "text",
    "text": "windows.py",
-   "x": 2100,
+   "x": 2400,
    "y": 1190,
    "width": 240,
    "height": 110
@@ -643,8 +652,8 @@
    "id": "writing",
    "type": "text",
    "text": "writing.py",
-   "x": 2400,
-   "y": 1190,
+   "x": 0,
+   "y": 1360,
    "width": 240,
    "height": 110
   }
@@ -938,920 +947,940 @@
   {
    "id": "link57",
    "fromNode": "engine",
-   "toNode": "executive"
+   "toNode": "example"
   },
   {
    "id": "link58",
    "fromNode": "engine",
-   "toNode": "file_tools"
+   "toNode": "executive"
   },
   {
    "id": "link59",
    "fromNode": "engine",
-   "toNode": "inventory"
+   "toNode": "file_tools"
   },
   {
    "id": "link60",
    "fromNode": "engine",
-   "toNode": "memory"
+   "toNode": "inventory"
   },
   {
    "id": "link61",
    "fromNode": "engine",
-   "toNode": "metrics"
+   "toNode": "memory"
   },
   {
    "id": "link62",
    "fromNode": "engine",
-   "toNode": "output_filter"
+   "toNode": "metrics"
   },
   {
    "id": "link63",
    "fromNode": "engine",
-   "toNode": "pdf_search"
+   "toNode": "output_filter"
   },
   {
    "id": "link64",
    "fromNode": "engine",
-   "toNode": "pilot"
+   "toNode": "pdf_search"
   },
   {
    "id": "link65",
    "fromNode": "engine",
-   "toNode": "preflight"
+   "toNode": "pilot"
   },
   {
    "id": "link66",
    "fromNode": "engine",
-   "toNode": "project_task"
+   "toNode": "preflight"
   },
   {
    "id": "link67",
    "fromNode": "engine",
-   "toNode": "provenance"
+   "toNode": "project_task"
   },
   {
    "id": "link68",
    "fromNode": "engine",
-   "toNode": "qwen35"
+   "toNode": "provenance"
   },
   {
    "id": "link69",
    "fromNode": "engine",
-   "toNode": "resources"
+   "toNode": "qwen35"
   },
   {
    "id": "link70",
    "fromNode": "engine",
-   "toNode": "review"
+   "toNode": "resources"
   },
   {
    "id": "link71",
    "fromNode": "engine",
-   "toNode": "scaffold"
+   "toNode": "review"
   },
   {
    "id": "link72",
    "fromNode": "engine",
-   "toNode": "screen_detail"
+   "toNode": "scaffold"
   },
   {
    "id": "link73",
    "fromNode": "engine",
-   "toNode": "selection"
+   "toNode": "screen_detail"
   },
   {
    "id": "link74",
    "fromNode": "engine",
-   "toNode": "skills"
+   "toNode": "selection"
   },
   {
    "id": "link75",
    "fromNode": "engine",
-   "toNode": "storage"
+   "toNode": "skills"
   },
   {
    "id": "link76",
    "fromNode": "engine",
-   "toNode": "structure"
+   "toNode": "storage"
   },
   {
    "id": "link77",
    "fromNode": "engine",
-   "toNode": "study"
+   "toNode": "structure"
   },
   {
    "id": "link78",
    "fromNode": "engine",
-   "toNode": "task_state"
+   "toNode": "study"
   },
   {
    "id": "link79",
    "fromNode": "engine",
-   "toNode": "tools"
+   "toNode": "task_state"
   },
   {
    "id": "link80",
    "fromNode": "engine",
-   "toNode": "vision"
+   "toNode": "tools"
   },
   {
    "id": "link81",
    "fromNode": "engine",
-   "toNode": "web"
+   "toNode": "vision"
   },
   {
    "id": "link82",
    "fromNode": "engine",
-   "toNode": "writing"
+   "toNode": "web"
   },
   {
    "id": "link83",
-   "fromNode": "executive",
-   "toNode": "amend"
+   "fromNode": "engine",
+   "toNode": "writing"
   },
   {
    "id": "link84",
-   "fromNode": "executive",
-   "toNode": "applications"
+   "fromNode": "example",
+   "toNode": "cards"
   },
   {
    "id": "link85",
-   "fromNode": "executive",
-   "toNode": "arithmetic"
+   "fromNode": "example",
+   "toNode": "file_tools"
   },
   {
    "id": "link86",
-   "fromNode": "executive",
-   "toNode": "browser"
+   "fromNode": "example",
+   "toNode": "tools"
   },
   {
    "id": "link87",
    "fromNode": "executive",
-   "toNode": "capabilities"
+   "toNode": "amend"
   },
   {
    "id": "link88",
    "fromNode": "executive",
-   "toNode": "catalog"
+   "toNode": "applications"
   },
   {
    "id": "link89",
    "fromNode": "executive",
-   "toNode": "config"
+   "toNode": "arithmetic"
   },
   {
    "id": "link90",
    "fromNode": "executive",
-   "toNode": "metrics"
+   "toNode": "browser"
   },
   {
    "id": "link91",
    "fromNode": "executive",
-   "toNode": "parallel"
+   "toNode": "capabilities"
   },
   {
    "id": "link92",
    "fromNode": "executive",
-   "toNode": "task_state"
+   "toNode": "catalog"
   },
   {
    "id": "link93",
    "fromNode": "executive",
-   "toNode": "tickets"
+   "toNode": "config"
   },
   {
    "id": "link94",
    "fromNode": "executive",
-   "toNode": "web"
+   "toNode": "metrics"
   },
   {
    "id": "link95",
+   "fromNode": "executive",
+   "toNode": "parallel"
+  },
+  {
+   "id": "link96",
+   "fromNode": "executive",
+   "toNode": "task_state"
+  },
+  {
+   "id": "link97",
+   "fromNode": "executive",
+   "toNode": "tickets"
+  },
+  {
+   "id": "link98",
+   "fromNode": "executive",
+   "toNode": "web"
+  },
+  {
+   "id": "link99",
    "fromNode": "file_panel",
    "toNode": "cards"
   },
   {
-   "id": "link96",
+   "id": "link100",
    "fromNode": "file_panel",
    "toNode": "kit"
   },
   {
-   "id": "link97",
+   "id": "link101",
    "fromNode": "file_tools",
    "toNode": "documents"
   },
   {
-   "id": "link98",
+   "id": "link102",
    "fromNode": "file_tools",
    "toNode": "scaffold"
   },
   {
-   "id": "link99",
+   "id": "link103",
    "fromNode": "finder",
    "toNode": "dialogs"
   },
   {
-   "id": "link100",
+   "id": "link104",
    "fromNode": "finder",
    "toNode": "documents"
   },
   {
-   "id": "link101",
+   "id": "link105",
    "fromNode": "finder",
    "toNode": "library"
   },
   {
-   "id": "link102",
+   "id": "link106",
    "fromNode": "finder",
    "toNode": "projects"
   },
   {
-   "id": "link103",
+   "id": "link107",
    "fromNode": "finder",
    "toNode": "text_index"
   },
   {
-   "id": "link104",
+   "id": "link108",
    "fromNode": "inventory",
    "toNode": "desk_query"
   },
   {
-   "id": "link105",
+   "id": "link109",
    "fromNode": "inventory",
    "toNode": "file_tools"
   },
   {
-   "id": "link106",
+   "id": "link110",
    "fromNode": "inventory",
    "toNode": "selection"
-  },
-  {
-   "id": "link107",
-   "fromNode": "kit",
-   "toNode": "config"
-  },
-  {
-   "id": "link108",
-   "fromNode": "kit",
-   "toNode": "file_panel"
-  },
-  {
-   "id": "link109",
-   "fromNode": "kit",
-   "toNode": "metrics"
-  },
-  {
-   "id": "link110",
-   "fromNode": "kit",
-   "toNode": "requests_nav"
   },
   {
    "id": "link111",
    "fromNode": "kit",
-   "toNode": "router"
+   "toNode": "config"
   },
   {
    "id": "link112",
    "fromNode": "kit",
-   "toNode": "startup"
+   "toNode": "file_panel"
   },
   {
    "id": "link113",
    "fromNode": "kit",
-   "toNode": "visuals"
+   "toNode": "metrics"
   },
   {
    "id": "link114",
-   "fromNode": "library",
-   "toNode": "config"
+   "fromNode": "kit",
+   "toNode": "requests_nav"
   },
   {
    "id": "link115",
-   "fromNode": "library",
-   "toNode": "documents"
+   "fromNode": "kit",
+   "toNode": "router"
   },
   {
    "id": "link116",
-   "fromNode": "library",
-   "toNode": "viewer"
+   "fromNode": "kit",
+   "toNode": "startup"
   },
   {
    "id": "link117",
-   "fromNode": "memory",
-   "toNode": "semantic"
+   "fromNode": "kit",
+   "toNode": "visuals"
   },
   {
    "id": "link118",
-   "fromNode": "metrics",
+   "fromNode": "library",
    "toNode": "config"
   },
   {
    "id": "link119",
-   "fromNode": "parallel",
-   "toNode": "applications"
-  },
-  {
-   "id": "link120",
-   "fromNode": "parallel",
+   "fromNode": "library",
    "toNode": "documents"
   },
   {
+   "id": "link120",
+   "fromNode": "library",
+   "toNode": "viewer"
+  },
+  {
    "id": "link121",
-   "fromNode": "parallel",
-   "toNode": "file_tools"
+   "fromNode": "memory",
+   "toNode": "semantic"
   },
   {
    "id": "link122",
-   "fromNode": "parallel",
-   "toNode": "pilot"
+   "fromNode": "metrics",
+   "toNode": "config"
   },
   {
    "id": "link123",
    "fromNode": "parallel",
-   "toNode": "provenance"
+   "toNode": "applications"
   },
   {
    "id": "link124",
    "fromNode": "parallel",
-   "toNode": "review"
+   "toNode": "documents"
   },
   {
    "id": "link125",
    "fromNode": "parallel",
-   "toNode": "task_state"
+   "toNode": "file_tools"
   },
   {
    "id": "link126",
    "fromNode": "parallel",
-   "toNode": "web"
+   "toNode": "pilot"
   },
   {
    "id": "link127",
+   "fromNode": "parallel",
+   "toNode": "provenance"
+  },
+  {
+   "id": "link128",
+   "fromNode": "parallel",
+   "toNode": "review"
+  },
+  {
+   "id": "link129",
+   "fromNode": "parallel",
+   "toNode": "task_state"
+  },
+  {
+   "id": "link130",
+   "fromNode": "parallel",
+   "toNode": "web"
+  },
+  {
+   "id": "link131",
    "fromNode": "pdf_reader",
    "toNode": "metrics"
   },
   {
-   "id": "link128",
+   "id": "link132",
    "fromNode": "pdf_search",
    "toNode": "documents"
   },
   {
-   "id": "link129",
+   "id": "link133",
    "fromNode": "pdf_search",
    "toNode": "file_tools"
   },
   {
-   "id": "link130",
+   "id": "link134",
    "fromNode": "pdf_search",
    "toNode": "memory"
   },
   {
-   "id": "link131",
+   "id": "link135",
    "fromNode": "pilot",
    "toNode": "file_tools"
   },
   {
-   "id": "link132",
+   "id": "link136",
    "fromNode": "pilot",
    "toNode": "review"
   },
   {
-   "id": "link133",
+   "id": "link137",
    "fromNode": "pilot",
    "toNode": "task_state"
   },
   {
-   "id": "link134",
+   "id": "link138",
    "fromNode": "pilot",
    "toNode": "windows"
   },
   {
-   "id": "link135",
+   "id": "link139",
    "fromNode": "preflight",
    "toNode": "applications"
   },
   {
-   "id": "link136",
+   "id": "link140",
    "fromNode": "preflight",
    "toNode": "desk_query"
   },
   {
-   "id": "link137",
+   "id": "link141",
    "fromNode": "preflight",
    "toNode": "executive"
   },
   {
-   "id": "link138",
+   "id": "link142",
    "fromNode": "preflight",
    "toNode": "selection"
   },
   {
-   "id": "link139",
+   "id": "link143",
    "fromNode": "project_task",
    "toNode": "file_tools"
   },
   {
-   "id": "link140",
+   "id": "link144",
    "fromNode": "project_task",
    "toNode": "pilot"
   },
   {
-   "id": "link141",
+   "id": "link145",
    "fromNode": "project_task",
    "toNode": "review"
   },
   {
-   "id": "link142",
+   "id": "link146",
    "fromNode": "project_task",
    "toNode": "skills"
   },
   {
-   "id": "link143",
+   "id": "link147",
    "fromNode": "project_task",
    "toNode": "task_state"
   },
   {
-   "id": "link144",
+   "id": "link148",
    "fromNode": "projects",
    "toNode": "export"
   },
   {
-   "id": "link145",
+   "id": "link149",
    "fromNode": "projects",
    "toNode": "storage"
   },
   {
-   "id": "link146",
+   "id": "link150",
    "fromNode": "projects",
    "toNode": "visuals"
   },
   {
-   "id": "link147",
+   "id": "link151",
    "fromNode": "qwen35",
    "toNode": "config"
   },
   {
-   "id": "link148",
+   "id": "link152",
    "fromNode": "review",
    "toNode": "file_tools"
   },
   {
-   "id": "link149",
+   "id": "link153",
    "fromNode": "review",
    "toNode": "memory"
   },
   {
-   "id": "link150",
+   "id": "link154",
    "fromNode": "scaffold",
    "toNode": "file_tools"
   },
   {
-   "id": "link151",
+   "id": "link155",
    "fromNode": "scaffold",
    "toNode": "tools"
   },
   {
-   "id": "link152",
+   "id": "link156",
    "fromNode": "screen_detail",
    "toNode": "capture"
   },
   {
-   "id": "link153",
-   "fromNode": "screen_detail",
-   "toNode": "desk_query"
-  },
-  {
-   "id": "link154",
-   "fromNode": "screen_detail",
-   "toNode": "metrics"
-  },
-  {
-   "id": "link155",
-   "fromNode": "selection",
-   "toNode": "core"
-  },
-  {
-   "id": "link156",
-   "fromNode": "selection",
-   "toNode": "desk_query"
-  },
-  {
    "id": "link157",
-   "fromNode": "selection",
-   "toNode": "desktop"
+   "fromNode": "screen_detail",
+   "toNode": "desk_query"
   },
   {
    "id": "link158",
-   "fromNode": "selection",
-   "toNode": "engine"
+   "fromNode": "screen_detail",
+   "toNode": "metrics"
   },
   {
    "id": "link159",
    "fromNode": "selection",
-   "toNode": "file_tools"
+   "toNode": "core"
   },
   {
    "id": "link160",
    "fromNode": "selection",
-   "toNode": "structure"
+   "toNode": "desk_query"
   },
   {
    "id": "link161",
    "fromNode": "selection",
-   "toNode": "tools"
+   "toNode": "desktop"
   },
   {
    "id": "link162",
+   "fromNode": "selection",
+   "toNode": "engine"
+  },
+  {
+   "id": "link163",
+   "fromNode": "selection",
+   "toNode": "file_tools"
+  },
+  {
+   "id": "link164",
+   "fromNode": "selection",
+   "toNode": "structure"
+  },
+  {
+   "id": "link165",
+   "fromNode": "selection",
+   "toNode": "tools"
+  },
+  {
+   "id": "link166",
    "fromNode": "semantic",
    "toNode": "config"
   },
   {
-   "id": "link163",
+   "id": "link167",
    "fromNode": "skills",
    "toNode": "pilot"
   },
   {
-   "id": "link164",
+   "id": "link168",
    "fromNode": "skills",
    "toNode": "selection"
   },
   {
-   "id": "link165",
+   "id": "link169",
    "fromNode": "startup",
    "toNode": "kit"
   },
   {
-   "id": "link166",
+   "id": "link170",
    "fromNode": "storage",
    "toNode": "backups"
   },
   {
-   "id": "link167",
+   "id": "link171",
    "fromNode": "structure",
    "toNode": "tools"
   },
   {
-   "id": "link168",
+   "id": "link172",
    "fromNode": "study",
    "toNode": "arithmetic"
   },
   {
-   "id": "link169",
+   "id": "link173",
    "fromNode": "study",
    "toNode": "documents"
   },
   {
-   "id": "link170",
+   "id": "link174",
    "fromNode": "study",
    "toNode": "pdf_reader"
   },
   {
-   "id": "link171",
+   "id": "link175",
    "fromNode": "study",
    "toNode": "vision"
   },
   {
-   "id": "link172",
+   "id": "link176",
    "fromNode": "task_state",
    "toNode": "metrics"
   },
   {
-   "id": "link173",
+   "id": "link177",
    "fromNode": "text_index",
    "toNode": "memory"
   },
   {
-   "id": "link174",
+   "id": "link178",
    "fromNode": "text_index",
    "toNode": "router"
   },
   {
-   "id": "link175",
+   "id": "link179",
    "fromNode": "text_index",
    "toNode": "semantic"
   },
   {
-   "id": "link176",
-   "fromNode": "tickets",
-   "toNode": "config"
-  },
-  {
-   "id": "link177",
-   "fromNode": "tickets",
-   "toNode": "documents"
-  },
-  {
-   "id": "link178",
-   "fromNode": "tickets",
-   "toNode": "engine"
-  },
-  {
-   "id": "link179",
-   "fromNode": "tickets",
-   "toNode": "file_tools"
-  },
-  {
    "id": "link180",
    "fromNode": "tickets",
-   "toNode": "task_state"
+   "toNode": "config"
   },
   {
    "id": "link181",
    "fromNode": "tickets",
-   "toNode": "tools"
+   "toNode": "documents"
   },
   {
    "id": "link182",
    "fromNode": "tickets",
-   "toNode": "web"
+   "toNode": "engine"
   },
   {
    "id": "link183",
-   "fromNode": "tools",
+   "fromNode": "tickets",
    "toNode": "file_tools"
   },
   {
    "id": "link184",
-   "fromNode": "tools",
-   "toNode": "metrics"
+   "fromNode": "tickets",
+   "toNode": "task_state"
   },
   {
    "id": "link185",
-   "fromNode": "tools",
-   "toNode": "output_filter"
+   "fromNode": "tickets",
+   "toNode": "tools"
   },
   {
    "id": "link186",
-   "fromNode": "tools",
-   "toNode": "vision"
+   "fromNode": "tickets",
+   "toNode": "web"
   },
   {
    "id": "link187",
    "fromNode": "tools",
-   "toNode": "writing"
+   "toNode": "file_tools"
   },
   {
    "id": "link188",
-   "fromNode": "ui",
-   "toNode": "access"
+   "fromNode": "tools",
+   "toNode": "metrics"
   },
   {
    "id": "link189",
-   "fromNode": "ui",
-   "toNode": "audio"
+   "fromNode": "tools",
+   "toNode": "output_filter"
   },
   {
    "id": "link190",
-   "fromNode": "ui",
-   "toNode": "capture"
+   "fromNode": "tools",
+   "toNode": "vision"
   },
   {
    "id": "link191",
-   "fromNode": "ui",
-   "toNode": "cards"
+   "fromNode": "tools",
+   "toNode": "writing"
   },
   {
    "id": "link192",
    "fromNode": "ui",
-   "toNode": "config"
+   "toNode": "access"
   },
   {
    "id": "link193",
    "fromNode": "ui",
-   "toNode": "control"
+   "toNode": "audio"
   },
   {
    "id": "link194",
    "fromNode": "ui",
-   "toNode": "core"
+   "toNode": "capture"
   },
   {
    "id": "link195",
    "fromNode": "ui",
-   "toNode": "desktop"
+   "toNode": "cards"
   },
   {
    "id": "link196",
    "fromNode": "ui",
-   "toNode": "dialogs"
+   "toNode": "config"
   },
   {
    "id": "link197",
    "fromNode": "ui",
-   "toNode": "documents"
+   "toNode": "control"
   },
   {
    "id": "link198",
    "fromNode": "ui",
-   "toNode": "engine"
+   "toNode": "core"
   },
   {
    "id": "link199",
    "fromNode": "ui",
-   "toNode": "export"
+   "toNode": "desktop"
   },
   {
    "id": "link200",
    "fromNode": "ui",
-   "toNode": "file_tools"
+   "toNode": "dialogs"
   },
   {
    "id": "link201",
    "fromNode": "ui",
-   "toNode": "finder"
+   "toNode": "documents"
   },
   {
    "id": "link202",
    "fromNode": "ui",
-   "toNode": "icons"
+   "toNode": "engine"
   },
   {
    "id": "link203",
    "fromNode": "ui",
-   "toNode": "instance"
+   "toNode": "export"
   },
   {
    "id": "link204",
    "fromNode": "ui",
-   "toNode": "inventory"
+   "toNode": "file_tools"
   },
   {
    "id": "link205",
    "fromNode": "ui",
-   "toNode": "kit"
+   "toNode": "finder"
   },
   {
    "id": "link206",
    "fromNode": "ui",
-   "toNode": "library"
+   "toNode": "icons"
   },
   {
    "id": "link207",
    "fromNode": "ui",
-   "toNode": "memory"
+   "toNode": "instance"
   },
   {
    "id": "link208",
    "fromNode": "ui",
-   "toNode": "metrics"
+   "toNode": "inventory"
   },
   {
    "id": "link209",
    "fromNode": "ui",
-   "toNode": "projects"
+   "toNode": "kit"
   },
   {
    "id": "link210",
    "fromNode": "ui",
-   "toNode": "provenance"
+   "toNode": "library"
   },
   {
    "id": "link211",
    "fromNode": "ui",
-   "toNode": "qwen35"
+   "toNode": "memory"
   },
   {
    "id": "link212",
    "fromNode": "ui",
-   "toNode": "resources"
+   "toNode": "metrics"
   },
   {
    "id": "link213",
    "fromNode": "ui",
-   "toNode": "router"
+   "toNode": "projects"
   },
   {
    "id": "link214",
    "fromNode": "ui",
-   "toNode": "selection"
+   "toNode": "provenance"
   },
   {
    "id": "link215",
    "fromNode": "ui",
-   "toNode": "startup"
+   "toNode": "qwen35"
   },
   {
    "id": "link216",
    "fromNode": "ui",
-   "toNode": "storage"
+   "toNode": "resources"
   },
   {
    "id": "link217",
    "fromNode": "ui",
-   "toNode": "transcript"
+   "toNode": "router"
   },
   {
    "id": "link218",
    "fromNode": "ui",
-   "toNode": "viewer"
+   "toNode": "selection"
   },
   {
    "id": "link219",
    "fromNode": "ui",
-   "toNode": "vision"
+   "toNode": "startup"
   },
   {
    "id": "link220",
    "fromNode": "ui",
-   "toNode": "visuals"
+   "toNode": "storage"
   },
   {
    "id": "link221",
    "fromNode": "ui",
-   "toNode": "web"
+   "toNode": "transcript"
   },
   {
    "id": "link222",
+   "fromNode": "ui",
+   "toNode": "viewer"
+  },
+  {
+   "id": "link223",
+   "fromNode": "ui",
+   "toNode": "vision"
+  },
+  {
+   "id": "link224",
+   "fromNode": "ui",
+   "toNode": "visuals"
+  },
+  {
+   "id": "link225",
+   "fromNode": "ui",
+   "toNode": "web"
+  },
+  {
+   "id": "link226",
    "fromNode": "viewer",
    "toNode": "documents"
   },
   {
-   "id": "link223",
+   "id": "link227",
    "fromNode": "viewer",
    "toNode": "pdf_reader"
   },
   {
-   "id": "link224",
+   "id": "link228",
    "fromNode": "vision",
    "toNode": "capture"
   },
   {
-   "id": "link225",
+   "id": "link229",
    "fromNode": "vision",
    "toNode": "config"
   },
   {
-   "id": "link226",
+   "id": "link230",
    "fromNode": "vision",
    "toNode": "desk_query"
   },
   {
-   "id": "link227",
+   "id": "link231",
    "fromNode": "vision",
    "toNode": "engine"
   },
   {
-   "id": "link228",
+   "id": "link232",
    "fromNode": "vision",
    "toNode": "file_tools"
   },
   {
-   "id": "link229",
+   "id": "link233",
    "fromNode": "vision",
    "toNode": "metrics"
   },
   {
-   "id": "link230",
+   "id": "link234",
    "fromNode": "vision",
    "toNode": "native_backend"
   },
   {
-   "id": "link231",
+   "id": "link235",
    "fromNode": "vision",
    "toNode": "qwen35"
   },
   {
-   "id": "link232",
+   "id": "link236",
    "fromNode": "vision",
    "toNode": "screen_detail"
   },
   {
-   "id": "link233",
+   "id": "link237",
    "fromNode": "vision",
    "toNode": "tools"
   },
   {
-   "id": "link234",
+   "id": "link238",
    "fromNode": "visuals",
    "toNode": "router"
   },
   {
-   "id": "link235",
+   "id": "link239",
    "fromNode": "web",
    "toNode": "applications"
   },
   {
-   "id": "link236",
+   "id": "link240",
    "fromNode": "web",
    "toNode": "catalog"
   },
   {
-   "id": "link237",
+   "id": "link241",
    "fromNode": "web",
    "toNode": "memory"
   },
   {
-   "id": "link238",
+   "id": "link242",
    "fromNode": "windows",
    "toNode": "applications"
   },
   {
-   "id": "link239",
+   "id": "link243",
    "fromNode": "windows",
    "toNode": "catalog"
   },
   {
-   "id": "link240",
+   "id": "link244",
    "fromNode": "writing",
    "toNode": "structure"
   }

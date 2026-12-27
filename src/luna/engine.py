@@ -309,6 +309,12 @@ class Engine:
                 if navigation(url_request) and self.pending_order['generation']==getattr(self.access,'generation',None):
                     question=url_request
                 self.pending_order=None
+        if not paths and (len(scope)==2 or scope[2]=='Авто'):
+            from .example import handle
+            result=handle(self,turn_key,question,cancelled,progress)
+            if result is not None:
+                emit(result)
+                return 'Локальные файлы'
         from .executive import dispatch
         source = dispatch(self,history,question,paths,scope,emit,cancelled,progress)
         if source is not None:
