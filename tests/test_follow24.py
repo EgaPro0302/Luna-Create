@@ -59,3 +59,21 @@ class Continuations(TestCase):
         ask(self.e, 'Как открыть сайт Nova в Chromium?')
         self.search.assert_not_called()
         self.send.assert_not_called()
+
+
+class FactChecks(TestCase):
+    def test_advice_and_reordered_duplicates(self):
+        from luna.writing import prepare
+        first = 'Река Амазонка переносит растворённые минеральные соли.'
+        for second in ('Реку нужно всегда беречь и экономить.',
+                       'Растворённые минеральные соли переносит река Амазонка.'):
+            with self.subTest(second=second), patch('luna.structure.generate', return_value=first+'\n'+second):
+                with self.assertRaises(ValueError):
+                    prepare(None, None, 'два факта про Амазонку', lambda: False)
+
+    def test_changed_mind(self):
+        from luna.writing import prepare
+        content = 'Деревья поглощают углекислый газ.\nКорни всасывают воду из почвы.'
+        with patch('luna.structure.generate', return_value=content):
+            with self.assertRaises(InterruptedError):
+                prepare(None, None, 'два факта о деревьях', Mock(side_effect=[False, True]))
