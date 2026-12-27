@@ -38,6 +38,7 @@ jobs:
           .venv/bin/python tests/desk_gui.py
           .venv/bin/python tests/p0_gui.py
           .venv/bin/python tests/math_gui.py
+          .venv/bin/python tests/paste_gui.py
           .venv/bin/python benchmarks/accept_dev20.py
           .venv/bin/python benchmarks/scenarios_v1.py
           .venv/bin/python tests/bubbles.py

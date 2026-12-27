@@ -47,6 +47,17 @@ def row(layout):
 
 class Input(QPlainTextEdit):
     submit = Signal()
+    pasted = Signal(object)
+
+    def canInsertFromMimeData(self,data):
+        return data.hasImage() or data.hasUrls() or super().canInsertFromMimeData(data)
+
+    def insertFromMimeData(self,data):
+        if data.hasImage() or data.hasUrls():
+            self.pasted.emit(data)
+        else:
+            super().insertFromMimeData(data)
+
     composing = False
 
     def inputMethodEvent(self,event):
@@ -181,6 +192,8 @@ class Window(QWidget):
         self.engine.resources.thread.start()
         from .kit import Shell
         self.kit = Shell(self,Input,Transcript)
+        self.input.pasted.connect(self.paste_attachment)
+        self.unsent = {}
         self.fit_hero()
         last = self.settings.value('chat/'+folder.name,self.settings.value('chat',0,type=int) if folder==self.root else 0,type=int)
         self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
@@ -520,17 +533,60 @@ class Window(QWidget):
         if self.add.isEnabled() and urls and all(u.isLocalFile() for u in urls):
             event.acceptProposedAction()
 
+    def paste_attachment(self,data):
+        from PySide6.QtGui import QImage
+        from PySide6.QtCore import QBuffer,QIODevice
+        import tempfile
+        if not self.add.isEnabled():
+            return
+        if data.hasUrls():
+            if not all(u.isLocalFile() for u in data.urls()):
+                self.input.insertPlainText(data.text())
+                return
+            return self.add_files([u.toLocalFile() for u in data.urls()])
+        if len(self.paths())>=MAX_FILES:
+            self.notice.setText('Можно прикрепить до шести файлов.')
+            return
+        image=QImage(data.imageData())
+        if image.isNull() or image.width()*image.height()>20000000:
+            self.notice.setText('Нужно изображение до 20 мегапикселей.')
+            return
+        buf=QBuffer()
+        buf.open(QIODevice.WriteOnly)
+        if not image.save(buf,'PNG') or buf.size()>20*1024**2:
+            self.notice.setText('Не удалось подготовить PNG до 20 МиБ.')
+            return
+        try:
+            folder=self.folder/'pasted'
+            folder.mkdir(mode=0o700,exist_ok=True)
+            if folder.is_symlink():
+                raise OSError
+            with tempfile.NamedTemporaryFile(dir=folder,prefix='Вставка-',suffix='.png',delete=False) as file:
+                file.write(bytes(buf.data()))
+            path=Path(file.name)
+            st=path.stat()
+            self.unsent[str(path)]=(st.st_dev,st.st_ino,st.st_ctime_ns)
+        except OSError:
+            self.notice.setText('Не удалось сохранить вставку в папке чата.')
+            return
+        self.add_files([str(path)])
+        self.notice.setText('Вставка сохранена локально. До отправки её можно удалить крестиком.')
+
     def dropEvent(self,event):
         urls = event.mimeData().urls()
         if not self.add.isEnabled() or not urls or not all(u.isLocalFile() for u in urls):
             return
-        files = list(dict.fromkeys(self.paths()+[u.toLocalFile() for u in urls]))
+        if self.add_files([u.toLocalFile() for u in urls]):
+            event.acceptProposedAction()
+
+    def add_files(self,paths):
+        files = list(dict.fromkeys(self.paths()+paths))
         if len(files)>MAX_FILES or any(Path(p).suffix.lower() not in FORMATS or not Path(p).is_file() for p in files):
             self.notice.setText('Выберите до шести поддерживаемых документов. Форматы указаны в разделе «Файлы».')
             return
         self.set_files(files)
         self.notice.clear()
-        event.acceptProposedAction()
+        return True
 
     def next_match(self):
         if self.job:
@@ -916,12 +972,26 @@ class Window(QWidget):
             self.cue('open')
             if not self.effects['reduce']:
                 fade(self.tray)
+        removed = set(self.paths())-set(map(str,paths))
         self.path = list(dict.fromkeys(map(str,paths)))
         self.states = {}
         with self.db:
             self.db.execute('DELETE FROM attachments WHERE chat=?',(self.chat,))
             self.db.executemany("INSERT OR IGNORE INTO catalog(path,collection,category) VALUES(?,'','')",[(p,) for p in self.path])
             self.db.executemany('INSERT INTO attachments VALUES(?,?)',[(self.chat,p) for p in self.path])
+        for name in removed:
+            stamp=self.unsent.pop(name,None)
+            if not stamp or self.db.execute('SELECT 1 FROM attachments WHERE path=?',(name,)).fetchone():
+                continue
+            path=Path(name)
+            try:
+                st=path.lstat()
+                if stamp==(st.st_dev,st.st_ino,st.st_ctime_ns):
+                    path.unlink()
+                    with self.db:
+                        self.db.execute('DELETE FROM catalog WHERE path=?',(name,))
+            except OSError:
+                self.notice.setText('Вложение снято. Локальная копия осталась в папке чата.')
         self.chip.hide()
         self.show_files()
 
@@ -949,7 +1019,13 @@ class Window(QWidget):
             line = QHBoxLayout(panel)
             line.setContentsMargins(6,0,4,0)
             ext = Path(path).suffix[1:].upper()
-            line.addWidget(label(ext,'tag'))
+            if path in self.unsent:
+                from PySide6.QtGui import QPixmap
+                thumb=QLabel()
+                thumb.setPixmap(QPixmap(path).scaled(32,32,Qt.KeepAspectRatio,Qt.SmoothTransformation))
+                line.addWidget(thumb)
+            else:
+                line.addWidget(label(ext,'tag'))
             title = label(Path(path).name,'hint')
             title.setToolTip(str(path))
             title.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
@@ -1210,6 +1286,8 @@ class Window(QWidget):
         scope += ('Авто', self.settings.value('route/'+self.folder.name,''),
                   self.settings.value('model',MODEL),self.settings.value('memory',True,type=bool),
                   self.settings.value('notes',True,type=bool))
+        for name in self.paths():
+            self.unsent.pop(name,None)
         args = (history_for(self.db,self.chat),q,self.paths(),scope)
         from .core import analyze
         active = analyze(q,self.paths(),args[0],scope[2])

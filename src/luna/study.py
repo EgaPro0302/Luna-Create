@@ -37,9 +37,9 @@ def solve(engine,paths,question,cancelled,progress):
     reader = QImageReader(str(path))
     reader.setAutoTransform(True)
     size = reader.size()
-    if (path.stat().st_size>20*1024**2 or bytes(reader.format()) not in (b'png',b'jpeg')
+    if (path.stat().st_size>20*1024**2 or bytes(reader.format()) not in (b'png',b'jpeg',b'webp')
             or size.isEmpty() or size.width()*size.height()>20000000):
-        raise ValueError('Нужен PNG или JPEG до 20 мегапикселей и 20 МиБ.')
+        raise ValueError('Нужен PNG, JPEG или WebP до 20 мегапикселей и 20 МиБ.')
     image = reader.read()
     if image.isNull():
         raise ValueError('Не удалось декодировать изображение.')

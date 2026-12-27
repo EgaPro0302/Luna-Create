@@ -5,7 +5,7 @@ from pathlib import Path
 from .router import classify
 
 DOCUMENTS = '.md .txt .log .json .csv .pdf .docx .xlsx'.split()
-IMAGES = '.png .jpg .jpeg'.split()
+IMAGES = '.png .jpg .jpeg .webp'.split()
 FORMATS = DOCUMENTS + IMAGES + '.py .go .rs .js .ts .cpp .h .toml .yaml .yml .sql'.split()
 
 def parts(path, cancelled=lambda:False, progress=lambda _:None, checkpoint=None):
@@ -19,9 +19,9 @@ def parts(path, cancelled=lambda:False, progress=lambda _:None, checkpoint=None)
         import tempfile
         reader = QImageReader(str(path))
         size = reader.size()
-        if (bytes(reader.format()) not in (b'png',b'jpeg') or size.isEmpty()
+        if (bytes(reader.format()) not in (b'png',b'jpeg',b'webp') or size.isEmpty()
                 or size.width()*size.height()>20000000):
-            raise ValueError('Нужен PNG или JPEG до 20 мегапикселей.')
+            raise ValueError('Нужен PNG, JPEG или WebP до 20 мегапикселей.')
         if not shutil.which('tesseract'):
             raise ValueError('Для текста на изображениях нужен Tesseract.')
         progress('Распознавание изображения')
