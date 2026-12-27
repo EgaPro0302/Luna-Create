@@ -168,7 +168,12 @@ class Scenarios(TestCase):
             self.assertFalse(screen_intent(q))
 
     def test_window_commands(self):
-        self.assertEqual(route('Открой браузер'),('launch','firefox'))
+        browsers = {'/usr/bin/firefox'}
+        with patch('luna.applications.os.access',side_effect=lambda path,mode: path in browsers):
+            self.assertEqual(route('Открой браузер'),('launch','firefox'))
+            browsers.add('/usr/bin/google-chrome')
+            self.assertEqual(route('Открой браузер')[0],'clarify')
+            self.assertEqual(route('Открой Firefox'),('launch','firefox'))
         self.assertEqual(route('Открой VS Code'),('launch','code'))
         self.assertEqual(route('Открой предыдущую вкладку'),('previous_tab',''))
         self.assertIsNone(route('Что будет, если закрыть окно?'))
