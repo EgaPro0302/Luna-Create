@@ -18,10 +18,17 @@ def search(engine,key,question,progress,cancelled):
     if not match:
         return
     query = next(group for group in match.groups() if group)
-    if 'рабочем столе' not in question.casefold():
+    query = re.sub(r',? и (?:расскажи|объясни|скажи),? что (?:там|в н[её]м)(?: было| написано)?$','',query,flags=re.I)
+    if 'рабочем столе' not in question.casefold() and not (
+            engine.access and engine.desktop and engine.tool_root
+            and Path(engine.tool_root)==engine.desktop.inventory.root
+            and engine.access.allows(engine.tool_root,'read_file')
+            and engine.access.allows(engine.tool_root,'list_directory')):
+        engine.outcome='waiting'
         return 'Прикрепи нужный PDF или уточни, что искать на рабочем столе.'
     words = terms(query)
     if not words or len(query)>120:
+        engine.outcome='waiting'
         return 'Уточни тему PDF.'
     if not engine.access or not engine.desktop:
         raise ValueError('Выбери рабочий стол и разреши чтение PDF.')
@@ -42,6 +49,7 @@ def search(engine,key,question,progress,cancelled):
     inventory = engine.desktop.inventory
     message = inventory.list('Покажи все файлы PDF на рабочем столе',stopped)
     if not inventory.trace['complete']:
+        engine.outcome='partial'
         return message
     files = inventory.selection
     found = []
@@ -97,7 +105,10 @@ def search(engine,key,question,progress,cancelled):
         raise ValueError('Документ изменился. Повтори поиск.')
     engine.access.record('Поиск по страницам PDF',str(root),'Неполный поиск' if incomplete else 'Выполнено')
     result = []
+    if incomplete:
+        engine.outcome='partial'
     if len(found)>1:
+        engine.outcome='waiting'
         result.append('Нашла несколько PDF. Какой из них нужен?')
     elif not found:
         result.append('На проверенных страницах совпадений нет.')

@@ -227,7 +227,7 @@ def execute(engine,req,plan,cancelled,progress):
 def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
     req = Request(engine.request_id,scope[0],engine.folder,question,tuple(paths),
                   engine.access.preset if engine.access else 'deny')
-    if req.attachments or (len(scope)>2 and scope[2]!='Авто'):
+    if len(scope)>2 and scope[2]!='Авто':
         return
     from .capabilities import identify
     if kind:=identify(question):
@@ -237,6 +237,22 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
         result,source=execute(engine,req,Plan(kind),cancelled,progress)
         emit(result)
         return source
+    if req.attachments:
+        # Attachments are never instructions. Only pure, explicit local routes
+        # can short-circuit document processing without examining file contents.
+        plan=interpret(question,history)
+        if plan and plan.kind in ('identity','model','weights','stop'):
+            result,source=execute(engine,req,plan,cancelled,progress)
+            if plan.kind=='stop':
+                engine.outcome='cancelled'
+            emit(result)
+            return source
+        from .arithmetic import answer
+        value=answer(question)
+        if value is not None:
+            emit(value)
+            return 'Точная математика'
+        return
     from .tickets import run as tickets
     ticket=tickets(engine,req.chat,question,progress,cancelled)
     if ticket is not None:

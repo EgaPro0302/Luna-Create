@@ -76,6 +76,7 @@ def answer(text):
     q = re.sub(r'^(?:а )?(?:сколько будет|вычисли|посчитай|реши)\s+','',q)
     q = normalize_numbers(q).replace('−','-').replace('×','*').replace('÷','/')
     q = re.sub(r'(?<=[0-9)])(['+SUPER+']+)',lambda m:'^'+m[1].translate(str.maketrans(SUPER,'0123456789')),q)
+    q = re.sub(r'(?<=\d)[-‑–](?:й|ой|ей)(?= степени$)','',q)
     power = re.fullmatch(r'(\d+|[а-я]+) в (?:степени ([-0-9]+)|([0-9а-я ]+) степени)',q)
     try:
         if power:

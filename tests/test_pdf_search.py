@@ -82,3 +82,15 @@ class PdfSearch(TestCase):
             self.assertNotIn('PRIVATE747',repr(network.call_args_list))
             self.assertIn('Энергия света',(self.root/'Билет-3.txt').read_text())
             self.assertIn('PRIVATE747',(self.root/'Билет-3.txt').read_text())
+
+    def test_scoped_question(self):
+        q='Найди PDF про билеты и расскажи, что там'
+        self.assertIn('уточни',ask(self.e,q)[0])
+        self.assertEqual(self.e.outcome,'waiting')
+        self.e.access.grant(self.root,['list','read'])
+        result=ask(self.e,q)[0]
+        self.assertIn('Казани',result)
+        self.assertIn('стр. 2',result)
+        page(self.root/'train.pdf','Билеты на поезд')
+        self.assertIn('несколько',ask(self.e,q)[0])
+        self.assertEqual(self.e.outcome,'waiting')
