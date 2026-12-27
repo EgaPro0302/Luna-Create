@@ -180,3 +180,8 @@ class Daily(TestCase):
             with self.assertRaises(ValueError):
                 perform(self.e,None,q,1,Mock(),Mock(),lambda:False)
             self.assertEqual(f.read_bytes(),b'changed')
+
+    def test_topic(self):
+        from luna.tools import needs_planner
+        self.assertFalse(needs_planner('Новая тема. Почему меняется цвет листьев?'))
+        self.assertTrue(needs_planner('Новая тема. Создай файл a.txt'))

@@ -119,6 +119,12 @@ try:
     for i,query in enumerate(OWNER+more,1):
         if len(sys.argv)>3 and str(i) not in sys.argv[3:]:
             continue
+        if i==13 and len(sys.argv)>3:
+            for n in range(20):
+                w.input.setPlainText(f'{40+n} + 12')
+                QTest.keyClick(w.input,Qt.Key_Return)
+                wait()
+                assert str(52+n) in w.history[-1][1]
         if i==3 and any(x['app']=='VS Code' for x in monitor.list()):
             print(json.dumps(dict(id=i,skip='preexisting IDE')),flush=True)
             continue

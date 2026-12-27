@@ -218,6 +218,8 @@ def correct(engine,client,path,progress,cancelled,revision=None):
 def needs_planner(question):
     """Keep ambiguous requests on the existing path. Never infer an action here."""
     q = question.strip().casefold()
+    # A topic boundary is context syntax, never a reason to run a tool planner.
+    q=re.sub(r'^(?:новая тема|сменим тему|начн[её]м заново|забудь контекст)[.!,: ]+', '', q)
     if (re.match(r'^(?:что такое|откуда|почему|зачем|объясни|расскажи|поясни)\b',q)
             and not re.search(r'[,;\n]|\b(?:мой|мои|этот|на экране|у меня|в папке|на рабочем|проект|найди|проверь|запусти|сделай|измени|покажи|прочти|скачай|сравни|открой|прочитай|запиши|сохрани|создай|удали|добавь|перенеси|исправь)\b|\.\w',q)):
         return False
