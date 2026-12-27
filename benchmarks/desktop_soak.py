@@ -1,5 +1,7 @@
 """Real PipeWire and GStreamer with a synthetic source. No KDE or desktop access."""
-import json
+import json,sys
+static="--static" in sys.argv
+cycles=2 if static else 12
 from pathlib import Path
 import secrets
 import subprocess
@@ -12,7 +14,7 @@ from luna.capture import ScreenCaptureManager
 from tempfile import TemporaryDirectory
 
 name = 'luna-test-'+secrets.token_hex(8)
-source = subprocess.Popen(['gst-launch-1.0', '-q', 'videotestsrc', 'is-live=true', 'pattern=ball',
+source = subprocess.Popen(['gst-launch-1.0', '-q', 'videotestsrc', 'is-live=true', 'pattern=black' if static else 'pattern=ball',
                            '!', 'video/x-raw,format=RGB,width=1280,height=720,framerate=25/1',
                            '!', 'pipewiresink', 'mode=provide', 'client-name='+name,
                            'stream-properties=props,node.name='+name+',media.class=Video/Source'])
@@ -29,6 +31,8 @@ try:
 
     def launch_source(args, **kwargs):
         code = """import json,sys
+static="--static" in sys.argv
+cycles=2 if static else 12,sys
 sys.path.insert(0,sys.argv[1])
 import portal
 portal.Gst.init(None)
@@ -61,16 +65,16 @@ except (InterruptedError, TimeoutError, RuntimeError):
                             children=len((proc/'task'/str(os.getpid())/'children').read_text().split()))
             print(metrics(),flush=True)
             try:
-                for cycle in range(12):
+                for cycle in range(cycles):
                     times=[]
-                    while not times or time.monotonic()-start < (cycle+1)*duration/12:
+                    while not times or time.monotonic()-start < (cycle+1)*duration/cycles:
                         then = time.monotonic()
                         frame, = manager.collect(1,lambda:False)
                         assert frame.fresh and frame.resolution==(1024,576)
                         times.append(time.monotonic()-then)
                         assert ask(e,QUESTIONS[1])[0]=='4'
                         assert ask(e,QUESTIONS[3])[0]=='item7 — отчёт.pdf'
-                        time.sleep(min(2,duration/120))
+                        time.sleep(min(2,duration/cycles0))
                     manager.stop()
                     manager.worker.join(5)
                     assert not manager.worker.is_alive() and not manager.frames and not frame.fresh

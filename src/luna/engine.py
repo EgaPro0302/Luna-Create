@@ -556,7 +556,11 @@ class Engine:
                     elif action[0]=='remote' and action[1].startswith('alt'):
                         from .pilot import Run,effect
                         result = effect(Run(self,progress,cancelled),chat,'switch',action[1])
+                    elif action[0] in ('overview','screen_overview'):
+                        result = self.desktop.run(action,question,progress,cancelled,partial=emit)
                     else:
+                        if action[0] in ('clarify','shortcut'):
+                            self.outcome='waiting'
                         result = self.desktop.run(action,question,progress,cancelled)
                 except InterruptedError:
                     raise

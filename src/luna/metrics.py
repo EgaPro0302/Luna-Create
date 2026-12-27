@@ -49,6 +49,7 @@ def timed(attribute):
 class Trace:
     start: float = field(default_factory=perf_counter)
     ttft: float | None = None
+    observations: list = field(default_factory=list)
     intervals: list = field(default_factory=list)
     first_http: float | None = None
     prefill: float | None = None
@@ -105,7 +106,7 @@ class Trace:
     def finish(self,outcome):
         valid = self.measured==self.calls and self.generation>0 and outcome=='ok'
         ids = {name:getattr(self,name) for name in ('task_id','step_id','operation_id') if getattr(self,name)}
-        return dict(**ids,intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
+        return dict(**ids,observations=self.observations.copy(),intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
                     first_paint=self.first_paint,last_paint=self.last_paint,cancel_at=self.cancel_at,
                     frames=self.frames.copy(),request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
                     ttft=self.ttft,tools=self.tools,startup=self.startup,calls=self.calls,

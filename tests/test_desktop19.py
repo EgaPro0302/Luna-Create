@@ -91,7 +91,9 @@ class DesktopCommands(TestCase):
         self.windows.list = Mock(return_value=[self.luna,self.firefox])
         self.windows._query = Mock()
         self.e.screen = Mock(source=1,geometry=None,stop_event=Event())
-        self.e.screen.collect.return_value = [b'test']
+        from luna.capture import Frame
+        from time import monotonic
+        self.e.screen.collect.return_value = [Frame(b'test',1,monotonic(),1,(10,10),self.e.screen.stop_event)]
         self.agent.vision = Mock()
         self.agent.vision.analyze.return_value = 'Описание'
 
@@ -176,7 +178,7 @@ class DesktopCommands(TestCase):
     def test_restore_on_cancel(self,show):
         self.e.approve.return_value = True
         show.side_effect = [False,None,True,None]
-        self.e.screen.collect.side_effect = [[b'old'],InterruptedError]
+        self.e.screen.collect.side_effect = [self.e.screen.collect.return_value,InterruptedError]
         with self.assertRaises(InterruptedError):
             ask(self.e,'Опиши рабочий стол целиком')
         self.assertEqual(show.call_args,call(False))

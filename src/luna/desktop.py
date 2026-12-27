@@ -132,10 +132,24 @@ class DesktopAgent:
         self.controller = DesktopController(engine,self.windows)
         self.vision = VisionEngine(engine)
 
-    def monitor(self,cancelled):
+    def monitor(self,cancelled,*,existing=False):
         manager = self.engine.screen
-        frame, = manager.collect(1,cancelled)
-        if manager.source!=1:
+        if existing:
+            # General overviews may reuse an active session, never open a picker.
+            with manager.condition:
+                if manager.source==2:
+                    raise ValueError('Источник · Окно. Для обзора выбери монитор.')
+                if manager.state!='Активно' or manager.source!=1:
+                    raise ValueError('Захват монитора не активен.')
+                session = manager.stop_event
+            frame, = manager.collect(1,cancelled,expected_session=session)
+        else:
+            frame, = manager.collect(1,cancelled)
+        if cancelled() or getattr(frame,'session',None) is not manager.stop_event:
+            raise InterruptedError
+        if not frame.fresh:
+            raise ValueError('Нет свежего кадра KDE.')
+        if manager.source!=1 or frame.source!=1:
             raise ValueError('Источник · '+manager.source_name+'. Для обзора выбери «Экран → Монитор → Сменить источник».')
         return frame
 
@@ -230,7 +244,7 @@ class DesktopAgent:
         return 'Активное окно · '+active['app']+'\n'+answer
 
     @timed('tools')
-    def run(self,request,question,progress,cancelled):
+    def run(self,request,question,progress,cancelled,*,partial=None):
         kind, name = request
         progress('', 'Рабочий стол · '+{'overview':'обзор','inventory':'файлы','remote':'управление KDE',
                     'wallpaper':'обзор без окон',
@@ -257,6 +271,11 @@ class DesktopAgent:
         if kind in ('overview','screen_overview'):
             include_files = kind=='overview'
             sections = []
+            from .metrics import current
+            trace=current.get()
+            def record(source):
+                if trace:
+                    trace.observations.append((source,monotonic()-trace.start))
             def files():
                 if not trusted and not re.search(r'файл|папк|папок|проект',question,re.I):
                     return 'Нет разрешения на список файлов.'
@@ -271,41 +290,56 @@ class DesktopAgent:
                     return f'Открытых окон — {len(items)}.'
                 return f"Сейчас активно {active['app']} · {active['title'][:88]}. Окон — {len(items)}."
 
-            # A cold portal or a one-shot file grant may need a modal dialog.
-            # Never race those prompts or query KWin while its picker has focus.
-            def grab():
-                try:
-                    return self.monitor(cancelled)
-                except ValueError as exc:
-                    sections.append(str(exc))
-                    return None
-
-            live = self.engine.screen.state=='Активно'
-            frame = None if live else grab()
             with ThreadPoolExecutor(max_workers=2,thread_name_prefix='desktop') as pool:
                 window_task = pool.submit(windows)
                 trusted = include_files and self.engine.access.allows(self.inventory.root,'list_directory')
                 file_task = pool.submit(files) if trusted else None
-                if live:
-                    frame = grab()
                 sources = [window_task.result]
                 if include_files:
                     sources.append(file_task.result if file_task else files)
-                for obtain in sources:
+                for source,obtain in zip(('KWin','directory'),sources):
                     try:
                         sections.append(obtain())
+                        if source=='KWin' or trusted:
+                            record(source)
                     except InterruptedError:
                         raise
                     except (ValueError,OSError) as exc:
+                        self.engine.outcome="partial"
                         sections.append(str(exc))
-            if frame and self.engine.screen.source!=1:
-                sections.insert(0,'Захват монитора остановлен.')
-            elif frame:
-                try:
-                    answer = self.vision.analyze(frame,'Кратко опиши только видимую часть монитора. Если рабочий стол перекрыт окном чата, скажи об этом. Не перечисляй скрытые файлы.',progress,cancelled)
-                    sections.insert(0,'На мониторе · '+answer)
-                except (ValueError,RuntimeError) as exc:
-                    sections.insert(0,str(exc))
+            if cancelled():
+                raise InterruptedError
+            if partial:
+                partial('\n\n'.join(sections)+'\n\n')
+                sections.clear()
+            try:
+                from .vision import StaleFrame
+                session=self.engine.screen.stop_event
+                generation=self.engine.access.generation
+                for attempt in range(2):
+                    if (cancelled() or session.is_set() or session is not self.engine.screen.stop_event
+                            or generation!=self.engine.access.generation):
+                        raise InterruptedError
+                    frame=self.monitor(cancelled,existing=True)
+                    if frame.session is not session:
+                        raise InterruptedError
+                    record('PipeWire')
+                    if trace:
+                        trace.capture(frame)
+                    try:
+                        answer=self.vision.analyze(frame,'Кратко опиши только видимую часть монитора. Если рабочий стол перекрыт окном чата, скажи об этом. Не перечисляй скрытые файлы.',progress,cancelled,streaming=False)
+                        break
+                    except StaleFrame:
+                        if attempt:
+                            raise
+                        progress('', 'Проверяю новый кадр после запуска модели')
+                if cancelled() or frame.session.is_set() or frame.session is not self.engine.screen.stop_event:
+                    raise InterruptedError
+                record('Vision')
+                sections.insert(0,'На мониторе · '+answer)
+            except (ValueError,RuntimeError) as exc:
+                self.engine.outcome='partial'
+                sections.insert(0,str(exc))
             return '\n\n'.join(sections)
         items = self.windows.list()
         if kind.startswith('browser_'):
