@@ -292,6 +292,20 @@ class Engine:
             emit('Ничего не запускаю. Нужна инструкция или запуск конкретного приложения?')
             return 'Уточнение'
         question=prepared
+        from .applications import browser_key
+        if not paths and (len(scope)==2 or scope[2]=='Авто'):
+            site=re.fullmatch(r'(?:луна,? )?открой (.+?) и (?:там )?открой сайт[.!?]*',question,re.I)
+            if site and browser_key(site[1]):
+                self.order_prompts[turn_key]=dict(order='url',browser=browser_key(site[1]),generation=getattr(self.access,'generation',None))
+                self.outcome='waiting'
+                emit('Какой сайт открыть? Укажи название или публичный HTTPS-адрес.')
+                return 'Уточнение'
+            if self.pending_order and self.pending_order['order']=='url':
+                from .web import navigation
+                url_request='Открой '+self.pending_order['browser']+' и открой '+question
+                if navigation(url_request) and self.pending_order['generation']==getattr(self.access,'generation',None):
+                    question=url_request
+                self.pending_order=None
         from .executive import dispatch
         source = dispatch(self,history,question,paths,scope,emit,cancelled,progress)
         if source is not None:

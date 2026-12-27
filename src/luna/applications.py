@@ -55,11 +55,12 @@ def application_command(text):
                    if os.access('/usr/bin/'+item,os.X_OK)]
         if len(choices)>1:
             return Command(text,'clarify',clarification='Какой браузер нужен? Для запуска разрешён Firefox.')
-        return Command(text,'launch','firefox')
+        return (Command(text,'launch',choices[0]) if choices else
+                Command(text,'clarify',clarification='Не найден доступный браузер.'))
     if re.fullmatch(FIREFOX,name):
         return Command(text,'launch','firefox')
     for key,aliases in CATALOG.items():
-        if name in aliases:
+        if normalize(name) in map(normalize,aliases):
             return Command(text,'launch',key)
     # A phonetic guess can only request clarification, never activate a window.
     if not re.fullmatch('[a-zа-я]{5,20}',name):
@@ -83,7 +84,33 @@ def default_browser(handler=None):
          'google-chrome.desktop':'google-chrome','chromium.desktop':'chromium',
          'brave-browser.desktop':'brave-browser','org.chromium.Chromium.desktop':'chromium'}
     if handler:
-        app=ids.get(handler)
+        app=ids.get(handler) or next((k for k,v in FLATPAK.items() if handler==v+'.desktop'),None)
+        if app and not installed(app) and flatpak_browser(app):
+            return 'desktop:'+FLATPAK[app]
         return app if app and installed(app) else None
     choices=[app for app in sorted(set(ids.values())) if installed(app)]
     return choices[0] if len(choices)==1 else None
+
+
+def normalize(name):
+    import unicodedata
+    value = unicodedata.normalize('NFKC',name).casefold().replace('ё','е')
+    return re.sub(r'[ -]','',value).translate(str.maketrans('ѕосехаі','socexai'))
+
+
+
+BROWSERS={normalize(alias):key for key in ('firefox','google-chrome','chromium','brave-browser')
+          for alias in (*CATALOG[key],key)}
+BROWSERS[normalize('фаре фокс')]='firefox'
+FLATPAK={'firefox':'org.mozilla.firefox','google-chrome':'com.google.Chrome',
+         'brave-browser':'com.brave.Browser','chromium':'org.chromium.Chromium'}
+
+
+def browser_key(name):
+    return BROWSERS.get(normalize(name))
+
+
+def flatpak_browser(key):
+    from .catalog import entries,verified
+    item=entries().get(FLATPAK.get(key))
+    return item if item and item.installation and verified(item) else None

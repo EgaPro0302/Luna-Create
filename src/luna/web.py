@@ -180,24 +180,19 @@ class Selection:
     page: str = ''
 
 
-BROWSERS = {
-    'firefox':'firefox','фаерфокс':'firefox','файрфокс':'firefox',
-    'chrome':'google-chrome','хром':'google-chrome','googlechrome':'google-chrome',
-    'chromium':'chromium','хромиум':'chromium','brave':'brave-browser','брейв':'brave-browser'
-}
-
+from .applications import BROWSERS,normalize,flatpak_browser
 
 def navigation(text):
     """Match the whole request. One URL delivery also starts the requested browser."""
     text=re.sub(r',?\s+пожалуйста[.!?]*$','',text.strip(),flags=re.I)
     verb = r'(?:открой|запусти|(?:можешь|можно) открыть)'
     m=re.fullmatch(r'(?:луна,? )?(?:пожалуйста,? )?'+verb+
-                   r' (?:мне )?(?:([\w -]{2,24}) и (?:открой )?)?(?:сайт |ссылку )?'
+                   r' (?:мне )?(?:([\w -]{2,24}) и (?:там )?(?:открой )?)?(?:сайт |ссылку )?'
                    r'(википедию|википедия|wikipedia|https://\S+)(?: в (?:браузере )?([\w -]{2,24}))?'
                    r'(?:,? пожалуйста)?',text.strip(' !?.'),re.I)
     if not m or (m[1] and m[3]):
         return
-    name = (m[1] or m[3] or '').casefold().replace(' ','').replace('-','')
+    name = normalize(m[1] or m[3] or '')
     if name and name not in BROWSERS:
         return
     return (m[2] if '://' in m[2] else 'https://ru.wikipedia.org/', BROWSERS.get(name))
@@ -422,11 +417,15 @@ def open_url(url,check,browser=None):
     if not safe_url(url):
         return 'Нужна публичная HTTPS-ссылка без личных данных.'
     program='/usr/bin/'+(browser or 'xdg-open')
+    args=[]
+    if browser in BROWSERS.values() and not os.access(program,os.X_OK) and (item:=flatpak_browser(browser)):
+        from .catalog import launch_args
+        program,args=launch_args(item)
     if (browser and browser not in BROWSERS.values()) or not os.access(program,os.X_OK):
         return 'Обработчик не установлен · '+(browser or 'xdg-open')
     public_ip(urlsplit(url).hostname)
     check()
-    ok,_ = QProcess.startDetached(program,[url])
+    ok,_ = QProcess.startDetached(program,[*args,url])
     return (Delivered('Адрес передан · '+(browser or 'xdg-open')+'. Загрузка не проверена.')
             if ok else 'Не удалось передать адрес браузеру.')
 

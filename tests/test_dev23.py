@@ -24,3 +24,17 @@ class Actions(TestCase):
         ask(self.e,'Не открывай Firefox, а запусти Chrome')
         self.assertEqual(self.launch.call_count,1)
         self.assertEqual(self.launch.call_args.args[0],'google-chrome')
+
+    def test_browser(self):
+        from luna.web import navigation
+        from luna.executive import resolve
+        self.assertIn(resolve('хром'),('google-chrome','desktop:google-chrome'))
+        self.assertEqual(navigation('Открой фаре фокс и там открой https://example.org/C++'),
+                         ('https://example.org/C++','firefox'))
+        self.e.access.settings().setValue('control',True)
+        with patch('luna.web.public_ip'),patch('os.access',return_value=True),patch(
+                'PySide6.QtCore.QProcess.startDetached',return_value=(True,1)) as run:
+            ask(self.e,'Открой фаре фокс и там открой сайт')
+            self.launch.assert_not_called()
+            ask(self.e,'Википедию')
+            run.assert_called_once_with('/usr/bin/firefox',['https://ru.wikipedia.org/'])

@@ -26,11 +26,7 @@ class Plan:
     research: int = 0
 
 
-def normalize(name):
-    import unicodedata
-    value = unicodedata.normalize('NFKC',name).casefold().replace('ё','е')
-    return re.sub(r'[ -]','',value).translate(str.maketrans('ѕосехаі','socexai'))
-
+from .applications import normalize, browser_key
 
 ALIASES = {
     'code': ('vs code','вс код','ви эс код','ви эс code','vs код','всcode',
@@ -48,9 +44,15 @@ ALIASES = {
 def resolve(name):
     key = normalize(name)
     from .catalog import entries
-    if key in ('chrome','хром','googlechrome'):
+    if browser:=browser_key(name):
+        from .applications import installed,flatpak_browser
+        if not installed(browser) and (item:=flatpak_browser(browser)):
+            return 'desktop:'+item.path.stem
+        if browser!='google-chrome':
+            return browser
+    if browser=='google-chrome':
         return 'desktop:google-chrome' if 'google-chrome' in entries() else 'google-chrome'
-    if key=='браузер':
+    if key==normalize('браузер'):
         from .applications import default_browser
         return default_browser() or '?'
     if key in ('chromium','хромиум','brave','брейв'):
@@ -62,6 +64,7 @@ def resolve(name):
         return
     matches = [ident for ident,item in entries().items()
                if any(normalize(alias or name)==normalize(n) for n in item.names)]
+    matches = [ident for ident in matches if entries()[ident].trusted] or matches
     if len(matches)==1:
         return 'desktop:'+matches[0]
     if matches or alias:
