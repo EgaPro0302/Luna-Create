@@ -34,19 +34,31 @@ jobs:
       - run: |
           .venv/bin/python -m compileall -q src tests
           .venv/bin/python -c 'import luna.ui, luna.core, luna.finder'
-          .venv/bin/python -m unittest discover -s tests -v
-          .venv/bin/python tests/desk_gui.py
-          .venv/bin/python tests/p0_gui.py
-          .venv/bin/python tests/math_gui.py
-          .venv/bin/python tests/paste_gui.py
-          .venv/bin/python tests/astra_input.py
-          .venv/bin/python benchmarks/accept_dev20.py
-          .venv/bin/python benchmarks/scenarios_v1.py
-          .venv/bin/python tests/bubbles.py
-          .venv/bin/python tests/layout_gui.py
-          .venv/bin/python tests/intro_gui.py
-          .venv/bin/python tests/permission_gui.py
-          .venv/bin/python tests/kit_gui.py
-          .venv/bin/python tests/kit_events.py
-          .venv/bin/python tests/requests_gui.py
-          .venv/bin/python tests/large_txt.py
+          # Expose failing tests and source locations even when full logs require sign-in.
+          set -Eeo pipefail
+          report_failure() {
+            local rc=$?
+            echo "::error::Failed command at workflow script line $1"
+            if [[ -f "$RUNNER_TEMP/luna-checks.log" ]]; then
+              grep -E '^((ERROR|FAIL): [[:alnum:]_]+|  File ".+\.py", line [0-9]+|[[:alpha:]]+Error:)' "$RUNNER_TEMP/luna-checks.log" |
+                tail -18 | cut -c1-240 | sed 's/%/%25/g;s/^/::error::/' || true
+            fi
+            exit "$rc"
+          }
+          trap 'report_failure "$LINENO"' ERR
+          .venv/bin/python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/desk_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/p0_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/math_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/paste_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/astra_input.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python benchmarks/accept_dev20.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python benchmarks/scenarios_v1.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/bubbles.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/layout_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/intro_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/permission_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/kit_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/kit_events.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/requests_gui.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
+          .venv/bin/python tests/large_txt.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
