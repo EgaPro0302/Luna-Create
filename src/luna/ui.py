@@ -1584,7 +1584,7 @@ class Window(QWidget):
             summary={k:metrics[k] for k in ('request_id','task_id','step_id','operation_id',
                      'total','first_draw','calls','outcome','model','first_paint','last_paint',
                      'queued','ttft','startup','prefill','generation','decode_tokens','rate',
-                     'intervals','first_http','cancel_at','tools','observations','frames') if k in metrics}
+                     'inference','intervals','first_http','cancel_at','tools','observations','frames') if k in metrics}
             summary['route']=job.trace.route or ('generation' if metrics['calls'] else 'adapter')
             summary['steps']=job.trace.operations
             from .config import VERSION,build_id

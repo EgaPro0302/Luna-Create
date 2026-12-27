@@ -743,1110 +743,1115 @@
   {
    "id": "link18",
    "fromNode": "context",
-   "toNode": "metrics"
+   "toNode": "memory"
   },
   {
    "id": "link19",
    "fromNode": "context",
-   "toNode": "router"
+   "toNode": "metrics"
   },
   {
    "id": "link20",
-   "fromNode": "control",
-   "toNode": "backups"
+   "fromNode": "context",
+   "toNode": "router"
   },
   {
    "id": "link21",
    "fromNode": "control",
-   "toNode": "config"
+   "toNode": "backups"
   },
   {
    "id": "link22",
    "fromNode": "control",
-   "toNode": "qwen35"
+   "toNode": "config"
   },
   {
    "id": "link23",
-   "fromNode": "core",
-   "toNode": "config"
+   "fromNode": "control",
+   "toNode": "qwen35"
   },
   {
    "id": "link24",
    "fromNode": "core",
-   "toNode": "memory"
+   "toNode": "config"
   },
   {
    "id": "link25",
    "fromNode": "core",
-   "toNode": "metrics"
+   "toNode": "memory"
   },
   {
    "id": "link26",
    "fromNode": "core",
-   "toNode": "projects"
+   "toNode": "metrics"
   },
   {
    "id": "link27",
    "fromNode": "core",
-   "toNode": "provenance"
+   "toNode": "projects"
   },
   {
    "id": "link28",
    "fromNode": "core",
-   "toNode": "resources"
+   "toNode": "provenance"
   },
   {
    "id": "link29",
    "fromNode": "core",
-   "toNode": "text_index"
+   "toNode": "resources"
   },
   {
    "id": "link30",
-   "fromNode": "desktop",
-   "toNode": "applications"
+   "fromNode": "core",
+   "toNode": "text_index"
   },
   {
    "id": "link31",
    "fromNode": "desktop",
-   "toNode": "desk_query"
+   "toNode": "applications"
   },
   {
    "id": "link32",
    "fromNode": "desktop",
-   "toNode": "inventory"
+   "toNode": "desk_query"
   },
   {
    "id": "link33",
    "fromNode": "desktop",
-   "toNode": "metrics"
+   "toNode": "inventory"
   },
   {
    "id": "link34",
    "fromNode": "desktop",
-   "toNode": "screen_detail"
+   "toNode": "metrics"
   },
   {
    "id": "link35",
    "fromNode": "desktop",
-   "toNode": "selection"
+   "toNode": "screen_detail"
   },
   {
    "id": "link36",
    "fromNode": "desktop",
-   "toNode": "vision"
+   "toNode": "selection"
   },
   {
    "id": "link37",
    "fromNode": "desktop",
-   "toNode": "windows"
+   "toNode": "vision"
   },
   {
    "id": "link38",
-   "fromNode": "dialogs",
-   "toNode": "config"
+   "fromNode": "desktop",
+   "toNode": "windows"
   },
   {
    "id": "link39",
    "fromNode": "dialogs",
-   "toNode": "documents"
+   "toNode": "config"
   },
   {
    "id": "link40",
    "fromNode": "dialogs",
-   "toNode": "memory"
+   "toNode": "documents"
   },
   {
    "id": "link41",
    "fromNode": "dialogs",
-   "toNode": "web"
+   "toNode": "memory"
   },
   {
    "id": "link42",
-   "fromNode": "documents",
-   "toNode": "memory"
+   "fromNode": "dialogs",
+   "toNode": "web"
   },
   {
    "id": "link43",
    "fromNode": "documents",
-   "toNode": "pdf_reader"
+   "toNode": "memory"
   },
   {
    "id": "link44",
    "fromNode": "documents",
-   "toNode": "router"
+   "toNode": "pdf_reader"
   },
   {
    "id": "link45",
    "fromNode": "documents",
-   "toNode": "semantic"
+   "toNode": "router"
   },
   {
    "id": "link46",
    "fromNode": "documents",
-   "toNode": "text_index"
+   "toNode": "semantic"
   },
   {
    "id": "link47",
-   "fromNode": "engine",
-   "toNode": "applications"
+   "fromNode": "documents",
+   "toNode": "text_index"
   },
   {
    "id": "link48",
    "fromNode": "engine",
-   "toNode": "arithmetic"
+   "toNode": "applications"
   },
   {
    "id": "link49",
    "fromNode": "engine",
-   "toNode": "cards"
+   "toNode": "arithmetic"
   },
   {
    "id": "link50",
    "fromNode": "engine",
-   "toNode": "config"
+   "toNode": "cards"
   },
   {
    "id": "link51",
    "fromNode": "engine",
-   "toNode": "context"
+   "toNode": "config"
   },
   {
    "id": "link52",
    "fromNode": "engine",
-   "toNode": "core"
+   "toNode": "context"
   },
   {
    "id": "link53",
    "fromNode": "engine",
-   "toNode": "desk_query"
+   "toNode": "core"
   },
   {
    "id": "link54",
    "fromNode": "engine",
-   "toNode": "desktop"
+   "toNode": "desk_query"
   },
   {
    "id": "link55",
    "fromNode": "engine",
-   "toNode": "documents"
+   "toNode": "desktop"
   },
   {
    "id": "link56",
    "fromNode": "engine",
-   "toNode": "executive"
+   "toNode": "documents"
   },
   {
    "id": "link57",
    "fromNode": "engine",
-   "toNode": "file_tools"
+   "toNode": "executive"
   },
   {
    "id": "link58",
    "fromNode": "engine",
-   "toNode": "inventory"
+   "toNode": "file_tools"
   },
   {
    "id": "link59",
    "fromNode": "engine",
-   "toNode": "memory"
+   "toNode": "inventory"
   },
   {
    "id": "link60",
    "fromNode": "engine",
-   "toNode": "metrics"
+   "toNode": "memory"
   },
   {
    "id": "link61",
    "fromNode": "engine",
-   "toNode": "output_filter"
+   "toNode": "metrics"
   },
   {
    "id": "link62",
    "fromNode": "engine",
-   "toNode": "pdf_search"
+   "toNode": "output_filter"
   },
   {
    "id": "link63",
    "fromNode": "engine",
-   "toNode": "pilot"
+   "toNode": "pdf_search"
   },
   {
    "id": "link64",
    "fromNode": "engine",
-   "toNode": "preflight"
+   "toNode": "pilot"
   },
   {
    "id": "link65",
    "fromNode": "engine",
-   "toNode": "project_task"
+   "toNode": "preflight"
   },
   {
    "id": "link66",
    "fromNode": "engine",
-   "toNode": "provenance"
+   "toNode": "project_task"
   },
   {
    "id": "link67",
    "fromNode": "engine",
-   "toNode": "qwen35"
+   "toNode": "provenance"
   },
   {
    "id": "link68",
    "fromNode": "engine",
-   "toNode": "resources"
+   "toNode": "qwen35"
   },
   {
    "id": "link69",
    "fromNode": "engine",
-   "toNode": "review"
+   "toNode": "resources"
   },
   {
    "id": "link70",
    "fromNode": "engine",
-   "toNode": "scaffold"
+   "toNode": "review"
   },
   {
    "id": "link71",
    "fromNode": "engine",
-   "toNode": "screen_detail"
+   "toNode": "scaffold"
   },
   {
    "id": "link72",
    "fromNode": "engine",
-   "toNode": "selection"
+   "toNode": "screen_detail"
   },
   {
    "id": "link73",
    "fromNode": "engine",
-   "toNode": "skills"
+   "toNode": "selection"
   },
   {
    "id": "link74",
    "fromNode": "engine",
-   "toNode": "storage"
+   "toNode": "skills"
   },
   {
    "id": "link75",
    "fromNode": "engine",
-   "toNode": "structure"
+   "toNode": "storage"
   },
   {
    "id": "link76",
    "fromNode": "engine",
-   "toNode": "study"
+   "toNode": "structure"
   },
   {
    "id": "link77",
    "fromNode": "engine",
-   "toNode": "task_state"
+   "toNode": "study"
   },
   {
    "id": "link78",
    "fromNode": "engine",
-   "toNode": "tools"
+   "toNode": "task_state"
   },
   {
    "id": "link79",
    "fromNode": "engine",
-   "toNode": "vision"
+   "toNode": "tools"
   },
   {
    "id": "link80",
    "fromNode": "engine",
-   "toNode": "web"
+   "toNode": "vision"
   },
   {
    "id": "link81",
    "fromNode": "engine",
-   "toNode": "writing"
+   "toNode": "web"
   },
   {
    "id": "link82",
-   "fromNode": "executive",
-   "toNode": "amend"
+   "fromNode": "engine",
+   "toNode": "writing"
   },
   {
    "id": "link83",
    "fromNode": "executive",
-   "toNode": "applications"
+   "toNode": "amend"
   },
   {
    "id": "link84",
    "fromNode": "executive",
-   "toNode": "arithmetic"
+   "toNode": "applications"
   },
   {
    "id": "link85",
    "fromNode": "executive",
-   "toNode": "browser"
+   "toNode": "arithmetic"
   },
   {
    "id": "link86",
    "fromNode": "executive",
-   "toNode": "capabilities"
+   "toNode": "browser"
   },
   {
    "id": "link87",
    "fromNode": "executive",
-   "toNode": "catalog"
+   "toNode": "capabilities"
   },
   {
    "id": "link88",
    "fromNode": "executive",
-   "toNode": "config"
+   "toNode": "catalog"
   },
   {
    "id": "link89",
    "fromNode": "executive",
-   "toNode": "metrics"
+   "toNode": "config"
   },
   {
    "id": "link90",
    "fromNode": "executive",
-   "toNode": "parallel"
+   "toNode": "metrics"
   },
   {
    "id": "link91",
    "fromNode": "executive",
-   "toNode": "task_state"
+   "toNode": "parallel"
   },
   {
    "id": "link92",
    "fromNode": "executive",
-   "toNode": "tickets"
+   "toNode": "task_state"
   },
   {
    "id": "link93",
    "fromNode": "executive",
-   "toNode": "web"
+   "toNode": "tickets"
   },
   {
    "id": "link94",
-   "fromNode": "file_panel",
-   "toNode": "cards"
+   "fromNode": "executive",
+   "toNode": "web"
   },
   {
    "id": "link95",
    "fromNode": "file_panel",
-   "toNode": "kit"
+   "toNode": "cards"
   },
   {
    "id": "link96",
-   "fromNode": "file_tools",
-   "toNode": "documents"
+   "fromNode": "file_panel",
+   "toNode": "kit"
   },
   {
    "id": "link97",
    "fromNode": "file_tools",
-   "toNode": "scaffold"
+   "toNode": "documents"
   },
   {
    "id": "link98",
-   "fromNode": "finder",
-   "toNode": "dialogs"
+   "fromNode": "file_tools",
+   "toNode": "scaffold"
   },
   {
    "id": "link99",
    "fromNode": "finder",
-   "toNode": "documents"
+   "toNode": "dialogs"
   },
   {
    "id": "link100",
    "fromNode": "finder",
-   "toNode": "library"
+   "toNode": "documents"
   },
   {
    "id": "link101",
    "fromNode": "finder",
-   "toNode": "projects"
+   "toNode": "library"
   },
   {
    "id": "link102",
    "fromNode": "finder",
-   "toNode": "text_index"
+   "toNode": "projects"
   },
   {
    "id": "link103",
-   "fromNode": "inventory",
-   "toNode": "desk_query"
+   "fromNode": "finder",
+   "toNode": "text_index"
   },
   {
    "id": "link104",
    "fromNode": "inventory",
-   "toNode": "file_tools"
+   "toNode": "desk_query"
   },
   {
    "id": "link105",
    "fromNode": "inventory",
-   "toNode": "selection"
+   "toNode": "file_tools"
   },
   {
    "id": "link106",
-   "fromNode": "kit",
-   "toNode": "config"
+   "fromNode": "inventory",
+   "toNode": "selection"
   },
   {
    "id": "link107",
    "fromNode": "kit",
-   "toNode": "file_panel"
+   "toNode": "config"
   },
   {
    "id": "link108",
    "fromNode": "kit",
-   "toNode": "metrics"
+   "toNode": "file_panel"
   },
   {
    "id": "link109",
    "fromNode": "kit",
-   "toNode": "requests_nav"
+   "toNode": "metrics"
   },
   {
    "id": "link110",
    "fromNode": "kit",
-   "toNode": "router"
+   "toNode": "requests_nav"
   },
   {
    "id": "link111",
    "fromNode": "kit",
-   "toNode": "startup"
+   "toNode": "router"
   },
   {
    "id": "link112",
    "fromNode": "kit",
-   "toNode": "visuals"
+   "toNode": "startup"
   },
   {
    "id": "link113",
-   "fromNode": "library",
-   "toNode": "config"
+   "fromNode": "kit",
+   "toNode": "visuals"
   },
   {
    "id": "link114",
    "fromNode": "library",
-   "toNode": "documents"
+   "toNode": "config"
   },
   {
    "id": "link115",
    "fromNode": "library",
-   "toNode": "viewer"
+   "toNode": "documents"
   },
   {
    "id": "link116",
+   "fromNode": "library",
+   "toNode": "viewer"
+  },
+  {
+   "id": "link117",
    "fromNode": "memory",
    "toNode": "semantic"
   },
   {
-   "id": "link117",
+   "id": "link118",
    "fromNode": "metrics",
    "toNode": "config"
   },
   {
-   "id": "link118",
-   "fromNode": "parallel",
-   "toNode": "applications"
-  },
-  {
    "id": "link119",
    "fromNode": "parallel",
-   "toNode": "documents"
+   "toNode": "applications"
   },
   {
    "id": "link120",
    "fromNode": "parallel",
-   "toNode": "file_tools"
+   "toNode": "documents"
   },
   {
    "id": "link121",
    "fromNode": "parallel",
-   "toNode": "pilot"
+   "toNode": "file_tools"
   },
   {
    "id": "link122",
    "fromNode": "parallel",
-   "toNode": "provenance"
+   "toNode": "pilot"
   },
   {
    "id": "link123",
    "fromNode": "parallel",
-   "toNode": "review"
+   "toNode": "provenance"
   },
   {
    "id": "link124",
    "fromNode": "parallel",
-   "toNode": "task_state"
+   "toNode": "review"
   },
   {
    "id": "link125",
    "fromNode": "parallel",
-   "toNode": "web"
+   "toNode": "task_state"
   },
   {
    "id": "link126",
+   "fromNode": "parallel",
+   "toNode": "web"
+  },
+  {
+   "id": "link127",
    "fromNode": "pdf_reader",
    "toNode": "metrics"
   },
   {
-   "id": "link127",
-   "fromNode": "pdf_search",
-   "toNode": "documents"
-  },
-  {
    "id": "link128",
    "fromNode": "pdf_search",
-   "toNode": "file_tools"
+   "toNode": "documents"
   },
   {
    "id": "link129",
    "fromNode": "pdf_search",
-   "toNode": "memory"
+   "toNode": "file_tools"
   },
   {
    "id": "link130",
-   "fromNode": "pilot",
-   "toNode": "file_tools"
+   "fromNode": "pdf_search",
+   "toNode": "memory"
   },
   {
    "id": "link131",
    "fromNode": "pilot",
-   "toNode": "review"
+   "toNode": "file_tools"
   },
   {
    "id": "link132",
    "fromNode": "pilot",
-   "toNode": "task_state"
+   "toNode": "review"
   },
   {
    "id": "link133",
    "fromNode": "pilot",
-   "toNode": "windows"
+   "toNode": "task_state"
   },
   {
    "id": "link134",
-   "fromNode": "preflight",
-   "toNode": "applications"
+   "fromNode": "pilot",
+   "toNode": "windows"
   },
   {
    "id": "link135",
    "fromNode": "preflight",
-   "toNode": "desk_query"
+   "toNode": "applications"
   },
   {
    "id": "link136",
    "fromNode": "preflight",
-   "toNode": "executive"
+   "toNode": "desk_query"
   },
   {
    "id": "link137",
    "fromNode": "preflight",
-   "toNode": "selection"
+   "toNode": "executive"
   },
   {
    "id": "link138",
-   "fromNode": "project_task",
-   "toNode": "file_tools"
+   "fromNode": "preflight",
+   "toNode": "selection"
   },
   {
    "id": "link139",
    "fromNode": "project_task",
-   "toNode": "pilot"
+   "toNode": "file_tools"
   },
   {
    "id": "link140",
    "fromNode": "project_task",
-   "toNode": "review"
+   "toNode": "pilot"
   },
   {
    "id": "link141",
    "fromNode": "project_task",
-   "toNode": "skills"
+   "toNode": "review"
   },
   {
    "id": "link142",
    "fromNode": "project_task",
-   "toNode": "task_state"
+   "toNode": "skills"
   },
   {
    "id": "link143",
-   "fromNode": "projects",
-   "toNode": "export"
+   "fromNode": "project_task",
+   "toNode": "task_state"
   },
   {
    "id": "link144",
    "fromNode": "projects",
-   "toNode": "storage"
+   "toNode": "export"
   },
   {
    "id": "link145",
    "fromNode": "projects",
-   "toNode": "visuals"
+   "toNode": "storage"
   },
   {
    "id": "link146",
+   "fromNode": "projects",
+   "toNode": "visuals"
+  },
+  {
+   "id": "link147",
    "fromNode": "qwen35",
    "toNode": "config"
   },
   {
-   "id": "link147",
-   "fromNode": "review",
-   "toNode": "file_tools"
-  },
-  {
    "id": "link148",
    "fromNode": "review",
-   "toNode": "memory"
+   "toNode": "file_tools"
   },
   {
    "id": "link149",
-   "fromNode": "scaffold",
-   "toNode": "file_tools"
+   "fromNode": "review",
+   "toNode": "memory"
   },
   {
    "id": "link150",
    "fromNode": "scaffold",
-   "toNode": "tools"
+   "toNode": "file_tools"
   },
   {
    "id": "link151",
-   "fromNode": "screen_detail",
-   "toNode": "capture"
+   "fromNode": "scaffold",
+   "toNode": "tools"
   },
   {
    "id": "link152",
    "fromNode": "screen_detail",
-   "toNode": "desk_query"
+   "toNode": "capture"
   },
   {
    "id": "link153",
    "fromNode": "screen_detail",
-   "toNode": "metrics"
+   "toNode": "desk_query"
   },
   {
    "id": "link154",
-   "fromNode": "selection",
-   "toNode": "core"
+   "fromNode": "screen_detail",
+   "toNode": "metrics"
   },
   {
    "id": "link155",
    "fromNode": "selection",
-   "toNode": "desk_query"
+   "toNode": "core"
   },
   {
    "id": "link156",
    "fromNode": "selection",
-   "toNode": "desktop"
+   "toNode": "desk_query"
   },
   {
    "id": "link157",
    "fromNode": "selection",
-   "toNode": "engine"
+   "toNode": "desktop"
   },
   {
    "id": "link158",
    "fromNode": "selection",
-   "toNode": "file_tools"
+   "toNode": "engine"
   },
   {
    "id": "link159",
    "fromNode": "selection",
-   "toNode": "structure"
+   "toNode": "file_tools"
   },
   {
    "id": "link160",
    "fromNode": "selection",
-   "toNode": "tools"
+   "toNode": "structure"
   },
   {
    "id": "link161",
+   "fromNode": "selection",
+   "toNode": "tools"
+  },
+  {
+   "id": "link162",
    "fromNode": "semantic",
    "toNode": "config"
   },
   {
-   "id": "link162",
+   "id": "link163",
    "fromNode": "skills",
    "toNode": "pilot"
   },
   {
-   "id": "link163",
+   "id": "link164",
    "fromNode": "skills",
    "toNode": "selection"
   },
   {
-   "id": "link164",
+   "id": "link165",
    "fromNode": "startup",
    "toNode": "kit"
   },
   {
-   "id": "link165",
+   "id": "link166",
    "fromNode": "storage",
    "toNode": "backups"
   },
   {
-   "id": "link166",
+   "id": "link167",
    "fromNode": "structure",
    "toNode": "tools"
   },
   {
-   "id": "link167",
+   "id": "link168",
    "fromNode": "study",
    "toNode": "arithmetic"
   },
   {
-   "id": "link168",
-   "fromNode": "study",
-   "toNode": "documents"
-  },
-  {
    "id": "link169",
    "fromNode": "study",
-   "toNode": "pdf_reader"
+   "toNode": "documents"
   },
   {
    "id": "link170",
    "fromNode": "study",
-   "toNode": "vision"
+   "toNode": "pdf_reader"
   },
   {
    "id": "link171",
+   "fromNode": "study",
+   "toNode": "vision"
+  },
+  {
+   "id": "link172",
    "fromNode": "task_state",
    "toNode": "metrics"
   },
   {
-   "id": "link172",
-   "fromNode": "text_index",
-   "toNode": "memory"
-  },
-  {
    "id": "link173",
    "fromNode": "text_index",
-   "toNode": "router"
+   "toNode": "memory"
   },
   {
    "id": "link174",
    "fromNode": "text_index",
-   "toNode": "semantic"
+   "toNode": "router"
   },
   {
    "id": "link175",
-   "fromNode": "tickets",
-   "toNode": "config"
+   "fromNode": "text_index",
+   "toNode": "semantic"
   },
   {
    "id": "link176",
    "fromNode": "tickets",
-   "toNode": "documents"
+   "toNode": "config"
   },
   {
    "id": "link177",
    "fromNode": "tickets",
-   "toNode": "engine"
+   "toNode": "documents"
   },
   {
    "id": "link178",
    "fromNode": "tickets",
-   "toNode": "file_tools"
+   "toNode": "engine"
   },
   {
    "id": "link179",
    "fromNode": "tickets",
-   "toNode": "task_state"
+   "toNode": "file_tools"
   },
   {
    "id": "link180",
    "fromNode": "tickets",
-   "toNode": "tools"
+   "toNode": "task_state"
   },
   {
    "id": "link181",
    "fromNode": "tickets",
-   "toNode": "web"
+   "toNode": "tools"
   },
   {
    "id": "link182",
-   "fromNode": "tools",
-   "toNode": "file_tools"
+   "fromNode": "tickets",
+   "toNode": "web"
   },
   {
    "id": "link183",
    "fromNode": "tools",
-   "toNode": "metrics"
+   "toNode": "file_tools"
   },
   {
    "id": "link184",
    "fromNode": "tools",
-   "toNode": "output_filter"
+   "toNode": "metrics"
   },
   {
    "id": "link185",
    "fromNode": "tools",
-   "toNode": "vision"
+   "toNode": "output_filter"
   },
   {
    "id": "link186",
    "fromNode": "tools",
-   "toNode": "writing"
+   "toNode": "vision"
   },
   {
    "id": "link187",
-   "fromNode": "ui",
-   "toNode": "access"
+   "fromNode": "tools",
+   "toNode": "writing"
   },
   {
    "id": "link188",
    "fromNode": "ui",
-   "toNode": "audio"
+   "toNode": "access"
   },
   {
    "id": "link189",
    "fromNode": "ui",
-   "toNode": "capture"
+   "toNode": "audio"
   },
   {
    "id": "link190",
    "fromNode": "ui",
-   "toNode": "cards"
+   "toNode": "capture"
   },
   {
    "id": "link191",
    "fromNode": "ui",
-   "toNode": "config"
+   "toNode": "cards"
   },
   {
    "id": "link192",
    "fromNode": "ui",
-   "toNode": "control"
+   "toNode": "config"
   },
   {
    "id": "link193",
    "fromNode": "ui",
-   "toNode": "core"
+   "toNode": "control"
   },
   {
    "id": "link194",
    "fromNode": "ui",
-   "toNode": "desktop"
+   "toNode": "core"
   },
   {
    "id": "link195",
    "fromNode": "ui",
-   "toNode": "dialogs"
+   "toNode": "desktop"
   },
   {
    "id": "link196",
    "fromNode": "ui",
-   "toNode": "documents"
+   "toNode": "dialogs"
   },
   {
    "id": "link197",
    "fromNode": "ui",
-   "toNode": "engine"
+   "toNode": "documents"
   },
   {
    "id": "link198",
    "fromNode": "ui",
-   "toNode": "export"
+   "toNode": "engine"
   },
   {
    "id": "link199",
    "fromNode": "ui",
-   "toNode": "file_tools"
+   "toNode": "export"
   },
   {
    "id": "link200",
    "fromNode": "ui",
-   "toNode": "finder"
+   "toNode": "file_tools"
   },
   {
    "id": "link201",
    "fromNode": "ui",
-   "toNode": "icons"
+   "toNode": "finder"
   },
   {
    "id": "link202",
    "fromNode": "ui",
-   "toNode": "instance"
+   "toNode": "icons"
   },
   {
    "id": "link203",
    "fromNode": "ui",
-   "toNode": "inventory"
+   "toNode": "instance"
   },
   {
    "id": "link204",
    "fromNode": "ui",
-   "toNode": "kit"
+   "toNode": "inventory"
   },
   {
    "id": "link205",
    "fromNode": "ui",
-   "toNode": "library"
+   "toNode": "kit"
   },
   {
    "id": "link206",
    "fromNode": "ui",
-   "toNode": "memory"
+   "toNode": "library"
   },
   {
    "id": "link207",
    "fromNode": "ui",
-   "toNode": "metrics"
+   "toNode": "memory"
   },
   {
    "id": "link208",
    "fromNode": "ui",
-   "toNode": "projects"
+   "toNode": "metrics"
   },
   {
    "id": "link209",
    "fromNode": "ui",
-   "toNode": "provenance"
+   "toNode": "projects"
   },
   {
    "id": "link210",
    "fromNode": "ui",
-   "toNode": "qwen35"
+   "toNode": "provenance"
   },
   {
    "id": "link211",
    "fromNode": "ui",
-   "toNode": "resources"
+   "toNode": "qwen35"
   },
   {
    "id": "link212",
    "fromNode": "ui",
-   "toNode": "router"
+   "toNode": "resources"
   },
   {
    "id": "link213",
    "fromNode": "ui",
-   "toNode": "selection"
+   "toNode": "router"
   },
   {
    "id": "link214",
    "fromNode": "ui",
-   "toNode": "startup"
+   "toNode": "selection"
   },
   {
    "id": "link215",
    "fromNode": "ui",
-   "toNode": "storage"
+   "toNode": "startup"
   },
   {
    "id": "link216",
    "fromNode": "ui",
-   "toNode": "transcript"
+   "toNode": "storage"
   },
   {
    "id": "link217",
    "fromNode": "ui",
-   "toNode": "viewer"
+   "toNode": "transcript"
   },
   {
    "id": "link218",
    "fromNode": "ui",
-   "toNode": "vision"
+   "toNode": "viewer"
   },
   {
    "id": "link219",
    "fromNode": "ui",
-   "toNode": "visuals"
+   "toNode": "vision"
   },
   {
    "id": "link220",
    "fromNode": "ui",
-   "toNode": "web"
+   "toNode": "visuals"
   },
   {
    "id": "link221",
-   "fromNode": "viewer",
-   "toNode": "documents"
+   "fromNode": "ui",
+   "toNode": "web"
   },
   {
    "id": "link222",
    "fromNode": "viewer",
-   "toNode": "pdf_reader"
+   "toNode": "documents"
   },
   {
    "id": "link223",
-   "fromNode": "vision",
-   "toNode": "capture"
+   "fromNode": "viewer",
+   "toNode": "pdf_reader"
   },
   {
    "id": "link224",
    "fromNode": "vision",
-   "toNode": "config"
+   "toNode": "capture"
   },
   {
    "id": "link225",
    "fromNode": "vision",
-   "toNode": "desk_query"
+   "toNode": "config"
   },
   {
    "id": "link226",
    "fromNode": "vision",
-   "toNode": "engine"
+   "toNode": "desk_query"
   },
   {
    "id": "link227",
    "fromNode": "vision",
-   "toNode": "file_tools"
+   "toNode": "engine"
   },
   {
    "id": "link228",
    "fromNode": "vision",
-   "toNode": "metrics"
+   "toNode": "file_tools"
   },
   {
    "id": "link229",
    "fromNode": "vision",
-   "toNode": "native_backend"
+   "toNode": "metrics"
   },
   {
    "id": "link230",
    "fromNode": "vision",
-   "toNode": "qwen35"
+   "toNode": "native_backend"
   },
   {
    "id": "link231",
    "fromNode": "vision",
-   "toNode": "screen_detail"
+   "toNode": "qwen35"
   },
   {
    "id": "link232",
    "fromNode": "vision",
-   "toNode": "tools"
+   "toNode": "screen_detail"
   },
   {
    "id": "link233",
+   "fromNode": "vision",
+   "toNode": "tools"
+  },
+  {
+   "id": "link234",
    "fromNode": "visuals",
    "toNode": "router"
   },
   {
-   "id": "link234",
-   "fromNode": "web",
-   "toNode": "applications"
-  },
-  {
    "id": "link235",
    "fromNode": "web",
-   "toNode": "catalog"
+   "toNode": "applications"
   },
   {
    "id": "link236",
    "fromNode": "web",
-   "toNode": "memory"
+   "toNode": "catalog"
   },
   {
    "id": "link237",
-   "fromNode": "windows",
-   "toNode": "applications"
+   "fromNode": "web",
+   "toNode": "memory"
   },
   {
    "id": "link238",
    "fromNode": "windows",
-   "toNode": "catalog"
+   "toNode": "applications"
   },
   {
    "id": "link239",
+   "fromNode": "windows",
+   "toNode": "catalog"
+  },
+  {
+   "id": "link240",
    "fromNode": "writing",
    "toNode": "structure"
   }

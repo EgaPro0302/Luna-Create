@@ -146,3 +146,18 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
                (' (фрагменты)' if len(labels[i])<total else '')
                for i,(name,_,total) in enumerate(groups)]
     return messages,used,'\n'.join(sources)
+
+
+def relevant_pairs(history, question):
+    """Experimental comparison only. Keep complete adjacent pairs and constraints."""
+    from .memory import terms
+    keys=terms(question)
+    result=[]
+    for i in range(1,len(history)):
+        a,b=history[i-1:i+1]
+        if a[0]!='user' or b[0]!='assistant':
+            continue
+        if (keys & terms(a[1]) or re.search(r'\b(?:не|только|без|никогда|всегда)\b',a[1],re.I)
+                or b[2] or i==len(history)-1 and re.match('поясни|продолж|уточни',question,re.I)):
+            result.extend((a,b))
+    return result

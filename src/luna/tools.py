@@ -48,6 +48,8 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
     payload = dict(model=model,messages=messages,temperature=options.pop('temperature',0),
                    max_tokens=tokens,**options)
     trace = current.get()
+    if trace:
+        trace.begin_call(model,'planner' if messages and messages[0].get('content')==PROMPT else 'completion')
     if stream_piece is None:
         result = client.post('/v1/chat/completions',json=payload).raise_for_status().json()
         if trace:
@@ -65,6 +67,7 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
                     break
                 if not line.startswith('data:'):
                     continue
+                if trace: trace.event('first_sse')
                 packet = json.loads(line[5:])
                 if packet.get('timings'):
                     usage_packet = packet
@@ -76,7 +79,9 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
                     raise ValueError('Неожиданный ответ модели. Действие отменено.')
                 if piece:=visible.feed(delta.get('content') or ''):
                     if trace:
-                        trace.token()
+                        if piece.strip():
+                            trace.event('useful')
+                            trace.token()
                     stream_piece(piece)
                     parts.append(piece)
                 reason = item.get('finish_reason') or reason
@@ -212,6 +217,9 @@ def correct(engine,client,path,progress,cancelled,revision=None):
 def needs_planner(question):
     """Keep ambiguous requests on the existing path. Never infer an action here."""
     q = question.strip().casefold()
+    if (re.match(r'^(?:что такое|откуда|почему|зачем|объясни|расскажи|поясни)\b',q)
+            and not re.search(r'[,;\n]|\b(?:мой|мои|этот|на экране|у меня|в папке|на рабочем|проект|найди|проверь|запусти|сделай|измени|покажи|прочти|скачай|сравни|открой|прочитай|запиши|сохрани|создай|удали|добавь|перенеси|исправь)\b|\.\w',q)):
+        return False
     if re.fullmatch(r'как (?:мне )?открыть (?:файл|документ)[?.!]*',q):
         return False
     if re.search(r'файл|папк|запиш|сохран|документ|экран|окн[оае]|рабоч[еи]|монитор|вложени|создай|удали|откро|компьютер|сейчас делаю|прочитай|переименуй|добавь|\.[a-z]{2,5}\b|\n',q):

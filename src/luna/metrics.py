@@ -74,6 +74,18 @@ class Trace:
     route: str = ''
     operations: list = field(default_factory=list)
 
+    inference: list = field(default_factory=list)
+    selected: str = ''
+
+    def begin_call(self,model,purpose,used=None):
+        self.inference.append(dict(attempt=len(self.inference)+1,purpose=purpose,
+            selected=self.selected or public_name(model),actual=public_name(model),
+            template_tokens=used,start=perf_counter()-self.start,state='running'))
+
+    def event(self,key):
+        if self.inference:
+            self.inference[-1].setdefault(key,perf_counter()-self.start)
+
     def capture(self,frame):
         self.frames.append(dict(session=getattr(frame,'generation',0),source=frame.source,
                                 sequence=frame.seq,sampled=frame.sampled,received=frame.received,
@@ -93,6 +105,12 @@ class Trace:
         timings = packet.get('timings') or {}
         if not isinstance(timings,dict):
             return
+        if self.inference:
+            row=self.inference[-1]
+            row.update({k:v for k,v in timings.items() if k in
+                ('prompt_n','cache_n','prompt_ms','predicted_n','predicted_ms')
+                and type(v) in (float,int) and isfinite(v)})
+            row.update(end=perf_counter()-self.start,state='complete')
         prompt=timings.get('prompt_ms')
         if type(prompt) in (float,int) and isfinite(prompt) and prompt>=0:
             self.prefill=(self.prefill or 0)+prompt/1000
@@ -106,7 +124,10 @@ class Trace:
     def finish(self,outcome):
         valid = self.measured==self.calls and self.generation>0 and outcome=='ok'
         ids = {name:getattr(self,name) for name in ('task_id','step_id','operation_id') if getattr(self,name)}
-        return dict(**ids,observations=self.observations.copy(),intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
+        for row in self.inference:
+            if row['state']=='running':
+                row.update(state=outcome,end=perf_counter()-self.start)
+        return dict(**ids,inference=[r.copy() for r in self.inference],observations=self.observations.copy(),intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
                     first_paint=self.first_paint,last_paint=self.last_paint,cancel_at=self.cancel_at,
                     frames=self.frames.copy(),request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
                     ttft=self.ttft,tools=self.tools,startup=self.startup,calls=self.calls,

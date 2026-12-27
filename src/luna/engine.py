@@ -46,6 +46,7 @@ class Engine:
         self.stream_socket = None
         self.running_threads = None
         self.threads = 4
+        self.batch = None
         self.identity = None
         self.verified = None
         self.folder = folder
@@ -89,7 +90,7 @@ class Engine:
             raise ValueError('Неизвестная модель.')
         def identity():
             from .file_tools import stamp
-            return (self.model,self.requested,self.threads,
+            return (self.model,self.requested,self.threads,self.batch,
                     tuple(stamp(path.stat()) if path.is_file() else None for path in paths[self.model]))
         current = identity()
         if self.process and self.process.poll() is None:
@@ -160,6 +161,8 @@ class Engine:
         self.running_threads = self.threads
         if self.resources and self.resources.load.pressure:
             self.running_threads = min(3,self.threads)
+        if self.batch in (4,6,8):
+            extra.extend(['--threads-batch',str(self.batch)])
         self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
             '--offline','--cache-ram','256', *extra, '--host', self.sock, '--no-webui', '-t',str(self.running_threads),'-c',str(self.requested),'-np','1','-a',self.model],
             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
@@ -682,6 +685,9 @@ class Engine:
             return ""
         warm = self.model if self.process and self.process.poll() is None else None
         model = route(request,policy,default,warm)
+        if trace:=active_trace.get():
+            from .config import public_name
+            trace.selected=public_name(default)
         if self.model!=model:
             self.stop()
             self.model = model
@@ -726,6 +732,8 @@ class Engine:
             trace = active_trace.get()
             usage_packet = {}
             payload['stream_options'] = {'include_usage':True}
+            if trace:
+                trace.begin_call(self.model,'answer',used)
             progress('', 'Генерация ответа')
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
@@ -739,6 +747,8 @@ class Engine:
                         break
                     if not line.startswith('data:'):
                         continue
+                    if trace:
+                        trace.event('first_sse')
                     if trace and trace.first_http is None:
                         trace.first_http=time.perf_counter()-trace.start
                     packet = json.loads(line[5:])
@@ -754,7 +764,9 @@ class Engine:
                         raise ValueError('Модель предложила неподдерживаемое действие.')
                     if piece:=visible.feed(choice['delta'].get('content') or ''):
                         if trace:
-                            trace.token()
+                            if piece.strip():
+                                trace.event('useful')
+                                trace.token()
                         emit(piece)
                     if choice.get('finish_reason'):
                         if choice['finish_reason'] not in ('stop','length'):
@@ -764,6 +776,8 @@ class Engine:
                         emit('\n\n[Достигнут лимит ответа]')
             if trace:
                 trace.record(self.model,usage_packet)
+                if cancelled():
+                    trace.inference[-1]['state']='cancelled'
             if not cancelled():
                 visible.finish()
             if not complete and not cancelled():

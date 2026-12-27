@@ -38,3 +38,13 @@ class Actions(TestCase):
             self.launch.assert_not_called()
             ask(self.e,'Википедию')
             run.assert_called_once_with('/usr/bin/firefox',['https://ru.wikipedia.org/'])
+
+    def test_planner(self):
+        from luna.tools import needs_planner
+        from luna.context import relevant_pairs
+        for q in ('Что такое файл?', 'Откуда берётся роса?'):
+            self.assertFalse(needs_planner(q))
+        self.assertTrue(needs_planner('Что такое файл и создай файл a.txt'))
+        rows=[row for i in range(25) for row in [('user',f'Назови число {i}',''),('assistant',str(i),'')]]
+        self.assertEqual(relevant_pairs(rows,'Почему лёд плавает?'),[])
+        self.assertEqual(relevant_pairs(rows,'Поясни последнее'),rows[-2:])
