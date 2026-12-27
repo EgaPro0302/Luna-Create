@@ -91,3 +91,46 @@ class CoreTest(TestCase):
             self.assertIn('Прочитано 3 из 3',answer)
             self.assertEqual(opened.call_args.args[0],hits[1]['url'])
             self.assertEqual(self.c.launch.call_count,2)
+
+    def test_change_line(self):
+        self.e.access.grant(self.root)
+        self.e.approve.return_value=True
+        raw='Один\nДва\nТри\nЧетыре\nПять\nШесть\nСемь\nВосемь'
+        ask(self.e,'Создай файл rhyme.txt и запиши туда «'+raw+'»')
+        ask(self.e,'Замени третью строку на «Заря»')
+        ask(self.e,'Переименуй его в стих.txt')
+        f=self.root/'стих.txt'
+        self.assertEqual(f.read_text(),raw.replace('Три','Заря'))
+        f.write_text('Другой текст')
+        with self.assertRaises(ValueError):
+            ask(self.e,'Замени первую строку на «Сбой»')
+        self.assertEqual(f.read_text(),'Другой текст')
+
+    def test_review_and_change(self):
+        self.e.access.grant(self.root)
+        project=self.root/'Luna'
+        project.mkdir()
+        f=project/'desktop.py'
+        original='def route(key):\n    if key=="alt-tab":\n        return "wrong"\n'
+        f.write_text(original)
+        question='Открой проект Luna, посмотри, почему не работает Alt+Tab, и предложи исправление'
+        self.assertIn('desktop.py:3',ask(self.e,question)[0])
+        change='В проверенном файле desktop.py замени return «wrong» на «alt-tab»'
+        with self.assertRaises(ValueError):
+            ask(self.e,change)
+        self.assertEqual(f.read_text(),original)
+        self.e.approve.return_value=True
+        self.assertIn('проверено',ask(self.e,change)[0])
+        self.assertEqual(f.read_text(),original.replace('"wrong"',"'alt-tab'"))
+
+    def test_select_go(self):
+        for name in ['One','Two']:
+            (self.root/name).mkdir()
+            (self.root/name/'main.go').write_text('package main\n')
+        self.e.access.grant(self.root)
+        with patch('luna.review.os.access',return_value=True),patch.object(self.c,'open_code') as opened:
+            self.assertIn('Two/main.go',ask(self.e,'Открой VS Code на main.go в проекте Two')[0])
+            self.assertEqual(opened.call_args.args[0],self.root/'Two/main.go')
+            with self.assertRaises(ValueError):
+                ask(self.e,'Открой VS Code на other.go в проекте One')
+            opened.assert_called_once()
