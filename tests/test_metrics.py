@@ -18,3 +18,21 @@ class Metrics(TestCase):
 
     def test_no_generation(self):
         self.assertNotIn('tok/s',caption(Trace().finish('ok')))
+
+    def test_intervals(self):
+        from luna.metrics import current,span
+        trace=Trace()
+        token=current.set(trace)
+        try:
+            with span('history'):
+                with span('tokenization'):
+                    pass
+            trace.record(MODEL,dict(timings=dict(prompt_ms=125,predicted_n=2,predicted_ms=50)))
+            data=trace.finish('ok')
+            self.assertEqual(data['prefill'],.125)
+            self.assertIsNone(data['first_http'])
+            self.assertEqual(len(data['intervals']),2)
+            self.assertGreaterEqual(data['intervals'][1][2],data['intervals'][0][2])
+            self.assertNotIn('text',data)
+        finally:
+            current.reset(token)

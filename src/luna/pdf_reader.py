@@ -13,6 +13,12 @@ INSTALL = ('Для сканов нужны Poppler и Tesseract. В Fedora ус�
 
 
 def run(args, cancelled):
+    from .metrics import span
+    with span('ocr' if Path(args[0]).name=='tesseract' else 'pdf_render'):
+        return _run(args,cancelled)
+
+
+def _run(args,cancelled):
     with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                           env={**os.environ, 'OMP_THREAD_LIMIT':'2'}) as process:
         deadline = time.monotonic()+90

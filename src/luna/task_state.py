@@ -1,4 +1,5 @@
 """Revisioned checkpoints. The UI owns chat creation and deletion."""
+from .metrics import span
 from contextlib import closing
 import json
 from pathlib import Path
@@ -49,6 +50,7 @@ class Checkpoint:
         self.data=dict(version=1,plan=1,task_id=uuid4().hex,goal=goal,created=time(),steps=[],**defaults)
         self.save('running')
 
+    @span('checkpoint')
     def save(self,status,**changes):
         self.data.update(status=status,**changes)
         text=json.dumps(self.data,ensure_ascii=False)

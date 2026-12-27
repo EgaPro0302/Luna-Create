@@ -1,4 +1,5 @@
 """Pack complete turns and labeled excerpts using llama.cpp's own chat template."""
+from .metrics import span
 import re
 from .config import OUTPUT
 from .router import ASSETS
@@ -49,6 +50,7 @@ def addressed(note):
     return f'{category}: {pronoun} {body}'
 
 
+@span('tokenization')
 def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,evidence=None):
     system = (ASSETS/'system.txt').read_text()
     if not groups:

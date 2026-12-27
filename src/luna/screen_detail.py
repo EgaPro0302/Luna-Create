@@ -1,4 +1,5 @@
 """Local processing of a single, already permitted frame. Never dispatch OCR text."""
+from .metrics import span
 import csv
 import io
 import os
@@ -89,6 +90,7 @@ def wants_text(question):
                 and not re.search(r'объясни|почему|переведи|сравни|перескажи|что значит|ошибк|значок|файл|иконк',q))
 
 
+@span('screen_ocr')
 def read_text(image,question,cancelled):
     """Return confident, bounded lines only. No temporary files, no shell."""
     exe=shutil.which('tesseract')

@@ -92,3 +92,13 @@ class Transcript(QTextBrowser):
             paint.drawRoundedRect(rect.adjusted(.5,.5,-.5,-.5),8,8)
         paint.end()
         super().paintEvent(event)
+        if trace:=getattr(self,'paint_trace',None):
+            from time import perf_counter
+            trace.last_paint=perf_counter()-trace.start
+            if trace.first_paint is None:
+                trace.first_paint=trace.last_paint
+            if after:=getattr(self,'after_paint',None):
+                from PySide6.QtCore import QTimer
+                self.after_paint=self.paint_trace=None
+                callback,summary,folder=after
+                QTimer.singleShot(0,lambda:callback(summary,folder,trace))

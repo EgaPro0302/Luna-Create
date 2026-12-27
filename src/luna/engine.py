@@ -8,7 +8,7 @@ from .documents import documents
 from .core import analyze, route, context
 from .provenance import revision
 from .context import build
-from .metrics import current as active_trace, timed
+from .metrics import current as active_trace, timed, span
 
 @contextmanager
 def serving(engine):
@@ -96,7 +96,9 @@ class Engine:
             try:
                 if self.identity==current:
                     with self.client() as client:
-                        if client.get('/health',timeout=3).is_success:
+                        with span('health'):
+                            healthy=client.get('/health',timeout=3).is_success
+                        if healthy:
                             return
             except httpx.HTTPError:
                 pass
@@ -184,7 +186,9 @@ class Engine:
                 if self.process.poll() is not None:
                     raise RuntimeError('Не удалось запустить llama-server.')
                 try:
-                    if c.get('/health',timeout=1).is_success:
+                    with span('health'):
+                        healthy=c.get('/health',timeout=1).is_success
+                    if healthy:
                         aliases = c.get('/v1/models',timeout=3).raise_for_status().json()['data']
                         if not any(row['id']==self.model for row in aliases):
                             raise ValueError('Сервер сообщил другое имя модели.')
@@ -673,6 +677,8 @@ class Engine:
                         break
                     if not line.startswith('data:'):
                         continue
+                    if trace and trace.first_http is None:
+                        trace.first_http=time.perf_counter()-trace.start
                     packet = json.loads(line[5:])
                     if packet.get('timings'):
                         usage_packet = packet

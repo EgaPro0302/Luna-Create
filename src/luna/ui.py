@@ -80,6 +80,7 @@ class Job(QThread):
         super().__init__()
         import uuid
         self.trace = Trace()
+        self.enqueued = perf_counter()
         self.request_id = uuid.uuid4().hex
         self.engine,self.args = engine,args
         self.error = self.source = ''
@@ -97,7 +98,7 @@ class Job(QThread):
     def run(self):
         token = current.set(self.trace)
         self.trace.request_id = self.request_id
-        self.trace.queued = perf_counter()-self.trace.start
+        self.trace.queued = perf_counter()-self.enqueued
         try:
             if self.args is None:
                 self.engine.start(self.isInterruptionRequested)
@@ -859,6 +860,7 @@ class Window(QWidget):
             messages.append((True,'<b style="color:#c9bedf">Luna</b><!--stream-->',10000))
         self.stream_cursor = self.view.render(messages,self.partial,cards)
         if self.partial and self.job and self.job.trace.first_draw is None:
+            self.view.paint_trace=self.job.trace
             self.job.trace.first_draw = perf_counter()-self.job.trace.start
         self.kit.requests.refresh()
         if self.partial:
@@ -1237,6 +1239,7 @@ class Window(QWidget):
     def action(self):
         if self.job:
             self.job.cancelled = True
+            self.job.trace.cancel_at=perf_counter()-self.job.trace.start
             self.job.requestInterruption()
             self.pulse.stop()
             self.engine.cancel_request()
@@ -1332,7 +1335,9 @@ class Window(QWidget):
                   self.settings.value('notes',True,type=bool))
         for name in self.paths():
             self.unsent.pop(name,None)
+        history_start=perf_counter()
         args = (history_for(self.db,self.chat),q,self.paths(),scope)
+        history_end=perf_counter()
         from .core import analyze
         active = analyze(q,self.paths(),args[0],scope[2])
         source = ', '.join(Path(p).name for p in active.paths)
@@ -1351,6 +1356,7 @@ class Window(QWidget):
         self.save_draft()
         self.reload(self.chat)
         self.start(args,started)
+        self.job.trace.intervals.append(('history_sql',history_start-started,history_end-started))
 
     def start(self,args,started=None):
         self.model_picker.setEnabled(False)
@@ -1366,9 +1372,12 @@ class Window(QWidget):
         self.access.setEnabled(False)
         self.engine.resources.begin('Запрос' if args else 'Загрузка')
         self.state.setStyleSheet('color:#c8b5ff')
+        self.view.paint_trace=None
+        self.view.after_paint=None
         self.job = Job(self.engine,args)
         if started is not None:
             self.job.trace.start = started
+            self.job.trace.intervals.append(("ui",0,perf_counter()-started))
         self.job.permission.connect(self.authorize)
         self.previewing = False
         self.job.preview.connect(self.preview_chunk)
@@ -1385,6 +1394,7 @@ class Window(QWidget):
             self.animate()
             for w in (self.project,self.list,self.new,self.add,self.tray,self.chip):
                 w.setEnabled(False)
+        self.job.enqueued=perf_counter()
         self.job.start()
         self.fit_hero()
 
@@ -1411,7 +1421,10 @@ class Window(QWidget):
     def done(self):
         job = self.job
         metrics = job.trace.finish('cancelled' if job.cancelled else 'error' if job.error else job.outcome)
+        self.view.paint_trace=None
+        release_start=perf_counter()
         self.engine.resources.finish()
+        job.trace.intervals.append(('release',release_start-job.trace.start,perf_counter()-job.trace.start))
         self.sync_picker()
         self.model_picker.setEnabled(True)
         job,self.job = self.job,None
@@ -1485,23 +1498,21 @@ class Window(QWidget):
                         self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
                 self.show_files()
         if job.args and self.diagnostic_once:
+            metrics=job.trace.finish(metrics['outcome'])
             self.diagnostic_once=False
-            from tempfile import NamedTemporaryFile
             summary={k:metrics[k] for k in ('request_id','task_id','step_id','operation_id',
-                     'total','first_draw','calls','outcome','model') if k in metrics}
+                     'total','first_draw','calls','outcome','model','first_paint','last_paint',
+                     'queued','ttft','startup','prefill','generation','decode_tokens','rate',
+                     'intervals','first_http','cancel_at','tools') if k in metrics}
             summary['route']=job.trace.route or ('generation' if metrics['calls'] else 'adapter')
             summary['steps']=job.trace.operations
             from .config import VERSION,build_id
             summary.update(version=VERSION,build=build_id())
-            try:
-                with NamedTemporaryFile('w',dir=self.folder,delete=False) as report:
-                    json.dump(summary,report,ensure_ascii=False,indent=2)
-                os.replace(report.name,self.folder/'diagnostic.json')
-                self.notice.setText((self.notice.text()+' · ' if self.notice.text() else '')+
-                                    'Диагностика сохранена в diagnostic.json')
-                self.notice.setToolTip(str(self.folder/'diagnostic.json'))
-            except OSError:
-                self.notice.setText('Не удалось сохранить диагностику.')
+            self.save_diagnostic(summary)
+            if not job.error and not stopped and self.history:
+                self.view.paint_trace=job.trace
+                self.view.after_paint=(self.painted,summary,self.folder)
+                self.view.viewport().update()
         if job.args and not stopped and not job.error and self.engine.recent:
             self.kit.files.show(job.args[1],self.engine.recent)
         self.kit.send_icon(False)
@@ -1513,6 +1524,26 @@ class Window(QWidget):
         job.deleteLater()
         if self.closing:
             self.close()
+
+    def painted(self,summary,folder,trace):
+        if self.folder==folder and self.engine.request_id==summary['request_id']:
+            summary.update(first_paint=trace.first_paint,last_paint=trace.last_paint,
+                           total=max(summary['total'],trace.last_paint))
+            self.save_diagnostic(summary,True)
+
+    def save_diagnostic(self,summary,refresh=False):
+        from tempfile import NamedTemporaryFile
+        try:
+            with NamedTemporaryFile('w',dir=self.folder,delete=False) as report:
+                json.dump(summary,report,ensure_ascii=False,indent=2)
+            os.replace(report.name,self.folder/'diagnostic.json')
+            if refresh:
+                return
+            self.notice.setText((self.notice.text()+' · ' if self.notice.text() else '')+
+                                'Диагностика сохранена в diagnostic.json')
+            self.notice.setToolTip(str(self.folder/'diagnostic.json'))
+        except OSError:
+            self.notice.setText('Не удалось сохранить диагностику.')
 
     def closeEvent(self,event):
         self.screen_timer.stop()
@@ -1531,6 +1562,7 @@ class Window(QWidget):
         if self.job:
             self.closing = True
             self.job.cancelled = True
+            self.job.trace.cancel_at=perf_counter()-self.job.trace.start
             self.job.requestInterruption()
             self.pulse.stop()
             self.engine.interrupt()

@@ -1,4 +1,5 @@
 """Persistent portal capture and a separate, offline vision server."""
+from .metrics import span
 import base64
 import hashlib
 from time import monotonic
@@ -166,6 +167,7 @@ def encode(path, width=1024):
     return 'data:image/png;base64,'+base64.b64encode(buffer.data()).decode('ascii')
 
 
+@span('vision')
 def describe(client, image, question, stream_piece=None, model=NAME):
     images = [image] if isinstance(image, str) else image
     if not images or len(images)>3 or any(not i.startswith('data:image/png;base64,') for i in images):

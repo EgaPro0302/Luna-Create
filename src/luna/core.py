@@ -1,4 +1,5 @@
 """Plan a request inside one workspace. No global-search results enter this path."""
+from .metrics import span
 from dataclasses import dataclass
 from contextlib import closing
 from pathlib import Path
@@ -69,6 +70,7 @@ def route(request, policy, default, warm=None):
     return candidates[-1] if heavy else candidates[0]
 
 
+@span('history')
 def context(folder, request, history, files, question, chat, previous, memory=True, notes=True):
     boundary = next((i for i in range(len(history)-1,-1,-1) if history[i][0]=='user'
                      and re.match(r'(новая тема|сменим тему|начн[её]м заново|забудь контекст)\b',history[i][1],re.I)),None)

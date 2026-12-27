@@ -1,5 +1,6 @@
 """One trace per Job. Token counts and decode durations come only from llama-server."""
 from contextvars import ContextVar
+from contextlib import contextmanager
 from dataclasses import dataclass,field
 from functools import wraps
 from math import isfinite
@@ -8,6 +9,21 @@ from time import perf_counter
 from .config import public_name
 
 current = ContextVar('response_metrics',default=None)
+
+
+@contextmanager
+def span(stage):
+    """Intervals relative to Enter may overlap. Never add nested durations."""
+    trace=current.get()
+    if trace is None:
+        yield
+        return
+    start=perf_counter()-trace.start
+    try:
+        yield
+    finally:
+        if len(trace.intervals)<128:
+            trace.intervals.append((stage,start,perf_counter()-trace.start))
 
 
 def timed(attribute):
@@ -20,7 +36,8 @@ def timed(attribute):
             previous = args[0].process if attribute=='startup' else None
             start = perf_counter()
             try:
-                return fn(*args,**kwargs)
+                with span(attribute):
+                    return fn(*args,**kwargs)
             finally:
                 if attribute!='startup' or args[0].process is not previous:
                     setattr(trace,attribute,getattr(trace,attribute)+(perf_counter()-start))
@@ -32,6 +49,12 @@ def timed(attribute):
 class Trace:
     start: float = field(default_factory=perf_counter)
     ttft: float | None = None
+    intervals: list = field(default_factory=list)
+    first_http: float | None = None
+    prefill: float | None = None
+    first_paint: float | None = None
+    last_paint: float | None = None
+    cancel_at: float | None = None
     queued: float | None = None
     first_draw: float | None = None
     request_id: str = ''
@@ -69,6 +92,9 @@ class Trace:
         timings = packet.get('timings') or {}
         if not isinstance(timings,dict):
             return
+        prompt=timings.get('prompt_ms')
+        if type(prompt) in (float,int) and isfinite(prompt) and prompt>=0:
+            self.prefill=(self.prefill or 0)+prompt/1000
         n,ms = timings.get('predicted_n'),timings.get('predicted_ms')
         if type(n) is int and n>1 and type(ms) in (float,int) and isfinite(ms) and ms>0:
             # The first token is produced by prompt evaluation, before decode.
@@ -79,7 +105,9 @@ class Trace:
     def finish(self,outcome):
         valid = self.measured==self.calls and self.generation>0 and outcome=='ok'
         ids = {name:getattr(self,name) for name in ('task_id','step_id','operation_id') if getattr(self,name)}
-        return dict(**ids,frames=self.frames.copy(),request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
+        return dict(**ids,intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
+                    first_paint=self.first_paint,last_paint=self.last_paint,cancel_at=self.cancel_at,
+                    frames=self.frames.copy(),request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
                     ttft=self.ttft,tools=self.tools,startup=self.startup,calls=self.calls,
                     generation=self.generation if valid else None,
                     decode_tokens=self.tokens if valid else None,

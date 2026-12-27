@@ -144,6 +144,8 @@ class Performance(unittest.TestCase):
             start.assert_not_called()
 
     def test_tool_guard(self):
+        self.assertFalse(needs_planner('Объясни в двух предложениях, почему меняются времена года.'))
+        self.assertTrue(needs_planner('Поясни ошибку и открой журнал'))
         self.assertFalse(needs_planner('Назови столицу Франции.'))
         self.assertFalse(needs_planner('Как работает радуга?'))
         self.assertTrue(needs_planner('Как работает программа на экране?'))

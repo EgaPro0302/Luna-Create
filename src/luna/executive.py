@@ -1,4 +1,5 @@
 """Luna Core. Only the current user's unquoted input may authorize an action."""
+from .metrics import span
 from dataclasses import dataclass
 import re
 from time import monotonic
@@ -201,6 +202,7 @@ def execute(engine,req,plan,cancelled,progress):
     return '\n'.join(results),'Luna Core'
 
 
+@span('dispatch')
 def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
     req = Request(engine.request_id,scope[0],engine.folder,question,tuple(paths),
                   engine.access.preset if engine.access else 'deny')
