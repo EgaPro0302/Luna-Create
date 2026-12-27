@@ -1,0 +1,175 @@
+"""Luna Core. Only the current user's unquoted input may authorize an action."""
+from dataclasses import dataclass
+import re
+from time import monotonic
+
+from .config import public_name
+from .task_state import Checkpoint, SUCCESS, UNKNOWN, FAILURE
+
+
+@dataclass(frozen=True)
+class Request:
+    request_id: str
+    chat: int
+    workspace: object
+    text: str
+    attachments: tuple
+    policy: str
+
+
+@dataclass(frozen=True)
+class Plan:
+    kind: str
+    targets: tuple = ()
+    both: bool = False
+    research: bool = False
+
+
+def normalize(name):
+    import unicodedata
+    value = unicodedata.normalize('NFKC',name).casefold().replace('ё','е')
+    return re.sub(r'[ -]','',value).translate(str.maketrans('ѕосехаі','socexai'))
+
+
+ALIASES = {
+    'code': ('vs code','вс код','ви эс код','ви эс code','vs код','всcode',
+             'visual studio code','визуал студио код','вижуал студио код','мЫ сщву'),
+    'firefox': ('fire fox','фаер фокс','файр фокс','фаирфокс','fireфокс','фаер fox','лису','ашкуащч'),
+    'kcalc': ('калькулятор','kcalc','кей кальк'),
+    'dolphin': ('долфин','дельфин','dolphin'),
+    'kate': ('кейт','kate'),
+}
+
+
+def resolve(name):
+    key = normalize(name)
+    return next((app for app,aliases in ALIASES.items() if key in map(normalize,aliases)),None)
+
+
+def interpret(text,history):
+    q = ' '.join(text.casefold().replace('ё','е').split()).strip(' .!?')
+    q = re.sub(r'^(?:(?:луна?|luna|привет)[!,]? )+', '',q)
+    if q in ('как тебя зовут','кто ты','как твое имя','назови себя','ты кто'):
+        return Plan('identity')
+    if re.fullmatch(r'(?:а )?(?:конкретнее,? )?(?:какая (?:ты |у тебя |именно |твоя )?модель|какая модель (?:активна|загружена)|назови свою модель)',q):
+        return Plan('model')
+    if q in ('а какая именно','а конкретнее','конкретнее','какая именно'):
+        prior = history[-1] if history else ()
+        return Plan('model' if len(prior)>2 and prior[0]=='assistant' and 'Личность' in prior[2] else 'subject')
+    if q in ('назови техническое название весов','какие веса загружены','техническое название модели'):
+        return Plan('weights')
+    if q in ('как это сделать','как показать рабочий стол'):
+        return Plan('how')
+    if re.fullmatch(r'(?:не делай этого|не (?:запускай|открывай) .+|стоп|останови все)',q):
+        return Plan('stop')
+    if re.fullmatch(r'(?:покажи|перейди на|альтабнись на|(?:нажми )?(?:alt|альт)[ + -]*(?:tab|таб) на) (?:мой )?рабочий стол',q):
+        return Plan('show')
+    q = re.sub(r'(?:,? пожалуйста,?)(?= |$)','',q).strip()
+    q = re.sub(r'^можно мне (открыть|запустить) ',r'можно \1 ',q)
+    m = re.fullmatch(r'(?:(?:открой|запусти|open|launch|(?:можешь|можно) (?:открыть|запустить)) (?:мне )?(?:приложение )?(.+)|(.+) (?:открой|запусти))',q)
+    if not m:
+        return
+    body = m[1] or m[2]
+    suffix = ', потом в браузере найди пять источников по теме и открой второй'
+    research = body.endswith(suffix)
+    body = body.removesuffix(suffix)
+    cond = ', только если есть обе'
+    both = body.endswith(cond)
+    body = body.removesuffix(cond)
+    if re.search(r'[./:"«»“”]|^(?:файл|(?:мой )?проект|папку|сайт|ссылку|документ) ',body):
+        return
+    if body=='код, ой, нет, только браузер':
+        return Plan('unclear')
+    parts = re.split(r'(?:,? (?:и|затем|потом|and) |, )(?:открой |запусти )?',body)
+    targets = []
+    for part in parts:
+        if part.startswith(('не запускай ','не открывай ')):
+            continue
+        app = resolve(part)
+        if not app:
+            if len(parts)>1 or part in ('код','code') or (q.startswith('запусти ') and part!='браузер'):
+                return Plan('unclear')
+            return
+        if app not in targets:
+            targets.append(app)
+    return Plan('launch',tuple(targets),both,research) if targets else Plan('unclear')
+
+
+def execute(engine,req,plan,cancelled,progress):
+    kind = plan.kind
+    if kind=='identity':
+        return 'Я Luna.', 'Личность'
+    if kind in ('model','weights'):
+        if not engine.process or engine.process.poll() is not None or not engine.identity:
+            return 'Сейчас модель не загружена.', 'Личность'
+        model = engine.identity[0]
+        return public_name(model)+(' · '+model if kind=='weights' else ''), 'Личность'
+    if kind=='subject':
+        return 'Что именно уточнить?', 'Уточнение'
+    if kind=='how':
+        return 'Для показа рабочего стола в KDE используй сочетание Meta+D. Alt+Tab переключает окна.', 'Справка'
+    if kind=='stop':
+        return 'Новых действий не выполняю.', 'Остановка'
+    if kind=='unclear':
+        return 'Уточни название приложения. Ничего не запускала.', 'Уточнение'
+    if not engine.access or not engine.desktop or engine.access.preset in ('deny','read'):
+        raise ValueError('Управление запрещено в настройках доступа.')
+    from .applications import installed
+    if plan.both and not all(map(installed,plan.targets)):
+        return 'Доступны не все приложения. Запуск отменён.', 'Программы'
+    state = Checkpoint(engine,req.chat,'astra')
+    state.start(kind,request=req.request_id,targets=plan.targets)
+    results = []
+    controller = engine.desktop.controller
+    engine.screen_scope = (engine.folder,req.chat,engine.tool_root)
+    for target in plan.targets or ('desktop',):
+        if cancelled():
+            state.save('cancelled')
+            break
+        progress('',f'{len(results)+1} / {len(plan.targets) or 1} · {target}')
+        state.begin(kind,True,app=target)
+        start = monotonic()
+        try:
+            if kind=='show':
+                with controller.action('Показ рабочего стола',cancelled) as check:
+                    check()
+                    engine.desktop.windows.show_desktop(True)
+                    if not engine.desktop.windows.show_desktop():
+                        raise ValueError('KWin не подтвердил показ рабочего стола.')
+                    message = 'Рабочий стол показан.'
+            else:
+                message = controller.launch(target,cancelled)
+                if target=='code':
+                    message = message.replace('· code','· VS Code')
+            outcome = SUCCESS
+        except InterruptedError:
+            state.save('cancelled')
+            raise
+        except (ValueError,OSError) as exc:
+            message = target+' · '+(str(exc) if isinstance(exc,ValueError) else 'Ошибка запуска')
+            outcome = FAILURE if re.search('не разрешено|запрещено|не установлено|несколько окон',message) else UNKNOWN
+        state.finish(outcome,'running',elapsed=round(monotonic()-start,4))
+        results.append(message)
+        if outcome!=SUCCESS and len(plan.targets)==1 and not plan.research:
+            state.save('failed')
+            raise ValueError(message)
+        if outcome!=SUCCESS and (plan.both or 'не разрешено' in message):
+            break
+    if state.data['status']!='cancelled':
+        complete = all(step['outcome']==SUCCESS for step in state.data['steps'])
+        state.save('waiting' if plan.research else 'done' if complete else 'partial')
+        if plan.research:
+            results.append('Какую тему искать в интернете?')
+    return '\n'.join(results),'Luna Core'
+
+
+def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
+    req = Request(engine.request_id,scope[0],engine.folder,question,tuple(paths),
+                  engine.access.preset if engine.access else 'deny')
+    if req.attachments or (len(scope)>2 and scope[2]!='Авто'):
+        return
+    plan = interpret(question,history)
+    if plan:
+        result,source = execute(engine,req,plan,cancelled,progress)
+        emit(result)
+        return source

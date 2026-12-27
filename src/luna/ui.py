@@ -115,7 +115,7 @@ class Job(QThread):
 class Window(QWidget):
     def __init__(self,folder):
         super().__init__()
-        self.setWindowTitle(f'Luna {VERSION}')
+        self.setWindowTitle(f'Luna Astra {VERSION}')
         self.setWindowIcon(QIcon(ICON))
         self.resize(1600,900)
         self.setMinimumSize(900,620)

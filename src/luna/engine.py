@@ -264,6 +264,10 @@ class Engine:
             self.seen_requests.add(request_id)
         if cancelled():
             raise InterruptedError
+        from .executive import dispatch
+        source = dispatch(self,history,question,paths,scope,emit,cancelled,progress)
+        if source is not None:
+            return source
         # A second step can consume only the receipt issued during this turn.
         last_step = re.search(r'(?:,? (?:а затем|затем|потом|и) |[.] )открой (?:его|этот файл|документ)[.!]?$',question,re.I)
         if (last_step and not paths and (len(scope)==2 or scope[2]=='Авто')
