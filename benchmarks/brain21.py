@@ -1,0 +1,61 @@
+"""Generate an offline Obsidian vault. Only Python imports from this source tree."""
+from pathlib import Path
+import ast, json, math, re, sys
+
+root=Path(__file__).resolve().parents[1]
+vault=root/'Luna Brain'
+modules={p.stem:p for p in (root/'src/luna').glob('*.py')}
+branches=[
+ ('Ввод','ui','tests/astra_input.py','Текст → Job','Финальная реплика и поле ввода имеют общий путь. Повторный идентификатор отклоняется.','проверено'),
+ ('Программы','catalog','benchmarks/astra_windows.py','Имя → запись → окно','Для запуска нужен контроль. Системная запись проверяется повторно.','KDE'),
+ ('Файлы','inventory','tests/test_astra.py','Седьмой файл → item7 — отчёт.pdf','Список по имени требует права на имена. Эталон в benchmarks/desktop_p0.py. Геометрия Plasma не установлена.','проверено'),
+ ('Документы','pdf_search','tests/test_pdf_search.py','Тема → страницы PDF','Нужны список и чтение. Вложения не передаются в сеть.','проверено'),
+ ('Зрение','capture','benchmarks/desktop_soak.py','PipeWire → свежий кадр','Доступ выдаёт портал. В dev21 тестовый поток синтетический.','частично'),
+ ('Интернет','web','benchmarks/research21.py','Публичная тема → ссылки','Не передавать приватный текст. Нужен сетевой режим. Поиск Доты на русском не дал источников.','частично'),
+ ('Firefox','browser','benchmarks/firefox21.py','Разрешённая вкладка → DOM','Локальный сокет и разрешение вкладки. Штатный жест владельца не проверен.','частично'),
+ ('Проекты','amend','benchmarks/review21.py','Ревизия → правка → сверка','Правка return требует точного текста, предыдущего обзора и подтверждения.','проверено'),
+ ('Измерения','native_backend','benchmarks/rgba21.py','RGBA → область изменений','Экспериментальный Rust не включён по умолчанию. На шуме NumPy быстрее.','опыт'),
+ ('Приёмка','task_state','tests/test_pilot.py','План → журнал → восстановление','Не повторять действие с неизвестным результатом. Открытые проверки в NEXT.','частично')]
+def save(name,text):
+    path=vault/name
+    if '--check' in sys.argv:
+        assert path.read_text()==text,path
+    else:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text(text)
+def graph(name,nodes,edges):
+    ids={node['id'] for node in nodes}
+    assert len(ids)==len(nodes)
+    assert all(a in ids and b in ids for a,b in edges)
+    values=[dict(id='link'+str(i),fromNode=a,toNode=b) for i,(a,b) in enumerate(edges)]
+    save(name+'.canvas',json.dumps(dict(nodes=nodes,edges=values),indent=1,ensure_ascii=False)+'\n')
+def note(key,title,x,y,color):
+    return dict(id=key,type='file',file=title+'.md',x=x,y=y,width=370,height=210,color=color)
+next_step=(root/'docs/release/NEXT.md').read_text().splitlines()[0]
+assert re.match(r'R\d\d',next_step)
+save('Где мы сейчас.md',f'# Luna Astra · dev21\n\n{next_step}\n\n[[Luna Core]] · [[Карта.canvas]] · [[Импорты.canvas]]\n\n[Журнал](../docs/release/PROGRESS.md) · [Результаты](../docs/release/PERFORMANCE.md) · [Продолжение](../docs/release/NEXT.md)\n\nЭто снимок сборки. Фиолетовый центр — координатор, зелёные ветви проверены на указанном стенде, жёлтые частичны, голубые — опыты.\n')
+save('Luna Core.md','# Luna Core\n\n[Решение](../src/luna/executive.py) получает текст от [Engine](../src/luna/engine.py). Сохраняет шаг до действия и проверяет результат через адаптер. [[Где мы сейчас]]\n\n'+' · '.join('[['+row[0]+']]' for row in branches)+'\n')
+nodes=[note('core','Luna Core',0,0,'6')]
+for i,(title,key,test,scenario,desc,status) in enumerate(branches):
+    assert (root/test).is_file()
+    angle=i*2*math.pi/len(branches)
+    nodes.append(note(key,title,round(960*math.cos(angle)),round(610*math.sin(angle)),{'частично':'3','опыт':'5'}.get(status,'4')))
+    extra='\n[Фикстура](../benchmarks/desktop_p0.py) · [Результат](../docs/release/PROGRESS.md#r05)\n' if key=='inventory' else ''
+    save(title+'.md',f'# {title} · {status}\n\n{scenario}\n\n{desc}\n\n[[Luna Core]] · [Модуль](../src/luna/{key}.py) · [Тест](../{test}) · [Решения](../docs/release/DECISIONS.md)\n'+extra)
+graph('Карта',nodes,[('core',n['id']) for n in nodes[1:]])
+edges=set()
+for k,p in modules.items():
+    for n in ast.walk(ast.parse(p.read_text())):
+        if isinstance(n,ast.ImportFrom) and n.level==1:
+            for dest in [n.module] if n.module else [a.name for a in n.names]:
+                if dest in modules and dest!=k:edges.add((k,dest))
+graph('Импорты',[dict(id=k,type='text',text=k+'.py',x=i%9*300,y=i//9*170,width=240,height=110)
+                  for i,k in enumerate(sorted(modules))],sorted(edges))
+template=Path(__file__).with_name('brain.html').read_text()
+save('index.html',template.replace('/*branches*/',json.dumps(branches,ensure_ascii=False)).replace('ACTIVE_STEP',next_step[:3]))
+for p in vault.glob('*.md'):
+    for path in re.findall(r'\]\(([^)#]+)',p.read_text()):
+        assert (vault/path).is_file(),path
+    for name in re.findall(r'\[\[([^\]]+)\]\]',p.read_text()):
+        assert (vault/(name if name.endswith('.canvas') else name+'.md')).is_file()
+print(len(modules),'modules',len(edges),'direct relative imports',len(branches),'branches')

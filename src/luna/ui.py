@@ -790,7 +790,7 @@ class Window(QWidget):
                 for line in text.splitlines():
                     safe = html.escape(line)
                     output.append(f'<p><a href="{safe}">{safe}</a></p>' if line in allowed else '<p>'+safe+'</p>')
-            elif user or file_text:
+            elif user or file_text or source in ('Источник · Firefox · расширение','Источник · Проверка файла'):
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
             else:
                 doc = QTextDocument()
@@ -838,6 +838,12 @@ class Window(QWidget):
             if not user and stats.get(mid):
                 data = json.loads(stats[mid])
                 metric = caption(data)
+                if data.get('first_draw') is not None:
+                    metric+=f" · первый вывод {data['first_draw']:.2f} с"
+                if data.get('frames'):
+                    last=data['frames'][-1]
+                    if 'received' in last and 'sampled' in last:
+                        metric+=f" · доставка кадра {1000*max(0,last['received']-last['sampled']):.0f} мс"
                 output.append('<p style="color:#aaa8bd;font-size:12px">'+html.escape(metric)+'</p>')
             longest = max((self.view.fontMetrics().horizontalAdvance(line[:180]) for line in text.splitlines()),default=0)
             ideal = 10000 if source or not user and ('|' in text or '```' in text) else max(255 if user else 160,longest+75)
@@ -861,11 +867,18 @@ class Window(QWidget):
 
     def link(self,url):
         if url.scheme() in ('https','http'):
-            from .web import mode
-            if mode(self.engine.access) in ('ask','auto'):
-                QDesktopServices.openUrl(url)
-            else:
+            from .web import mode,safe_url
+            record=self.engine.web_sources.get((self.engine.folder,self.chat,self.engine.tool_root))
+            if mode(self.engine.access) not in ('ask','auto'):
                 self.notice.setText('Интернет выключен.')
+            elif not record or url.toString() not in record[2] or not safe_url(url.toString()):
+                self.notice.setText('Ссылка не подтверждена текущим списком источников.')
+            elif not self.job and not self.paths() and not self.input.toPlainText().strip():
+                self.input.setPlainText('Открой сайт '+url.toString())
+                self.send()
+            else:
+                self.notice.setText('Заверши запрос и сохрани черновик перед открытием страницы.')
+            return
         if url.scheme() in ('edit','retry') and url.path().isdigit() and not self.job:
             key = int(url.path())
             if key in self.actions:

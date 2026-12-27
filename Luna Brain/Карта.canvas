@@ -1,0 +1,166 @@
+{
+ "nodes": [
+  {
+   "id": "core",
+   "type": "file",
+   "file": "Luna Core.md",
+   "x": 0,
+   "y": 0,
+   "width": 370,
+   "height": 210,
+   "color": "6"
+  },
+  {
+   "id": "ui",
+   "type": "file",
+   "file": "Ввод.md",
+   "x": 960,
+   "y": 0,
+   "width": 370,
+   "height": 210,
+   "color": "4"
+  },
+  {
+   "id": "catalog",
+   "type": "file",
+   "file": "Программы.md",
+   "x": 777,
+   "y": 359,
+   "width": 370,
+   "height": 210,
+   "color": "4"
+  },
+  {
+   "id": "inventory",
+   "type": "file",
+   "file": "Файлы.md",
+   "x": 297,
+   "y": 580,
+   "width": 370,
+   "height": 210,
+   "color": "4"
+  },
+  {
+   "id": "pdf_search",
+   "type": "file",
+   "file": "Документы.md",
+   "x": -297,
+   "y": 580,
+   "width": 370,
+   "height": 210,
+   "color": "4"
+  },
+  {
+   "id": "capture",
+   "type": "file",
+   "file": "Зрение.md",
+   "x": -777,
+   "y": 359,
+   "width": 370,
+   "height": 210,
+   "color": "3"
+  },
+  {
+   "id": "web",
+   "type": "file",
+   "file": "Интернет.md",
+   "x": -960,
+   "y": 0,
+   "width": 370,
+   "height": 210,
+   "color": "3"
+  },
+  {
+   "id": "browser",
+   "type": "file",
+   "file": "Firefox.md",
+   "x": -777,
+   "y": -359,
+   "width": 370,
+   "height": 210,
+   "color": "3"
+  },
+  {
+   "id": "amend",
+   "type": "file",
+   "file": "Проекты.md",
+   "x": -297,
+   "y": -580,
+   "width": 370,
+   "height": 210,
+   "color": "4"
+  },
+  {
+   "id": "native_backend",
+   "type": "file",
+   "file": "Измерения.md",
+   "x": 297,
+   "y": -580,
+   "width": 370,
+   "height": 210,
+   "color": "5"
+  },
+  {
+   "id": "task_state",
+   "type": "file",
+   "file": "Приёмка.md",
+   "x": 777,
+   "y": -359,
+   "width": 370,
+   "height": 210,
+   "color": "3"
+  }
+ ],
+ "edges": [
+  {
+   "id": "link0",
+   "fromNode": "core",
+   "toNode": "ui"
+  },
+  {
+   "id": "link1",
+   "fromNode": "core",
+   "toNode": "catalog"
+  },
+  {
+   "id": "link2",
+   "fromNode": "core",
+   "toNode": "inventory"
+  },
+  {
+   "id": "link3",
+   "fromNode": "core",
+   "toNode": "pdf_search"
+  },
+  {
+   "id": "link4",
+   "fromNode": "core",
+   "toNode": "capture"
+  },
+  {
+   "id": "link5",
+   "fromNode": "core",
+   "toNode": "web"
+  },
+  {
+   "id": "link6",
+   "fromNode": "core",
+   "toNode": "browser"
+  },
+  {
+   "id": "link7",
+   "fromNode": "core",
+   "toNode": "amend"
+  },
+  {
+   "id": "link8",
+   "fromNode": "core",
+   "toNode": "native_backend"
+  },
+  {
+   "id": "link9",
+   "fromNode": "core",
+   "toNode": "task_state"
+  }
+ ]
+}
