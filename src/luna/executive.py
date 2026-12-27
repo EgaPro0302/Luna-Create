@@ -295,7 +295,8 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
         emit(page)
         return "Firefox · расширение"
     from .web import navigation
-    if navigation(question):
+    from .releases import intent
+    if navigation(question) or intent(question.strip(' .!?')):
         return  # The URL handler opens the requested browser exactly once.
     plan = interpret(question,history)
     if (not plan and engine.pending_topic

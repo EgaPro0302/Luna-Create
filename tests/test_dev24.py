@@ -56,3 +56,40 @@ class Daily(TestCase):
         with patch('luna.structure.generate',return_value='\n'.join(f'{i}. Одно и то же утверждение.' for i in range(5))):
             with self.assertRaises(ValueError):
                 writing.prepare(None,None,operand,lambda:False)
+
+    def test_sites(self):
+        from luna.web import Delivered
+        self.e.access.settings().setValue('control',True)
+        self.e.access.settings().setValue('internet','auto')
+        with patch('luna.web.open_url',return_value=Delivered('sent')) as deliver,patch('luna.releases.discover') as search:
+            search.return_value='https://example.org/'
+            ask(self.e,'Запусти Chromium и зайди там на Example')
+            self.assertEqual(deliver.call_args.args[2],'chromium')
+            search.return_value=('https://example.org/','https://example.org/news','release')
+            ask(self.e,'Узнай последнюю стабильную версию Example')
+            ask(self.e,OWNER[8])
+            self.assertEqual(deliver.call_args.args[0],'https://example.org/')
+            search.return_value=None
+            ask(self.e,'Узнай последнюю стабильную версию Another')
+            ask(self.e,OWNER[8])
+            self.assertEqual(deliver.call_count,2)
+
+    def test_offline(self):
+        self.e.access.settings().setValue('internet','off')
+        for q in OWNER[3],OWNER[7],OWNER[8]:
+            self.assertIn('сети',ask(self.e,q)[0])
+            self.assertEqual(self.e.outcome,'unavailable')
+
+    def test_focus_intervention(self):
+        import os
+        self.e.access.settings().setValue('control',True)
+        w=self.e.desktop.windows
+        w.transition=(('window',42),('own',os.getpid()))
+        w.list=Mock(return_value=[dict(id='other',pid=55,active=True),
+                                  dict(id='window',pid=42,active=False,eligible=True)])
+        w._query=Mock()
+        ask(self.e,OWNER[4])
+        w._query.assert_not_called()
+        w.list.return_value=[dict(id='own',pid=os.getpid(),active=True)]
+        ask(self.e,OWNER[4])
+        w._query.assert_not_called()

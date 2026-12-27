@@ -1,6 +1,6 @@
 import json
 from time import perf_counter
-from .metrics import Trace, caption, current
+from .metrics import Trace, caption, current, span
 from .provenance import history_for, complete_codes
 from .config import FLASH, VERSION
 import os, sys, html, logging
@@ -87,6 +87,7 @@ class Job(QThread):
         self.error = self.source = ''
         self.cancelled = False
         self.outcome = "ok"
+    @span("consent")
     def ask(self, action, path, value):
         from threading import Event
         request = dict(action=action,path=path,value=value,done=Event(),allowed=False)
@@ -134,7 +135,8 @@ class Job(QThread):
 class Window(QWidget):
     def __init__(self,folder):
         super().__init__()
-        self.setWindowTitle(f'Luna Astra {VERSION}')
+        from .config import build_id
+        self.setWindowTitle(f'Luna Astra {VERSION} · {(build_id() or "локальная сборка")[:12]}')
         self.setWindowIcon(QIcon(ICON))
         self.resize(1600,900)
         self.setMinimumSize(900,620)
@@ -1724,7 +1726,7 @@ class Window(QWidget):
 def main():
     os.umask(0o077)
     app = QApplication(sys.argv)
-    app.setApplicationName('Luna-Compare' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra')
+    app.setApplicationName('Luna-Compare-dev24' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra-dev24')
     app.setDesktopFileName("Luna-Astra")
     app.setStyle('Fusion')
     app.setStyleSheet((ASSETS/'style.qss').read_text())

@@ -13,3 +13,4 @@ screenshots/
 
 assets/audio/*.wav
 native/luna_native/target/
+/BUILD

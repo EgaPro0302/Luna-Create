@@ -111,6 +111,10 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
     return choice['message']['content'].strip()
 
 
+from .metrics import span
+
+
+@span('planner')
 def plan(client, model, question, last=''):
     messages = [dict(role='system',content=PROMPT),
                 dict(role='user',content=(f'Последний файл: {last}. Если просят записать в него, выбери write_file.\n' if last else '')+question)]
@@ -240,7 +244,6 @@ def direct_read(question):
     return re.fullmatch(r'(?:прочитай|покажи) (?:файл )?([\w-]+(?: [\w-]+)*\.(?:txt|md|csv|log|json|pdf|docx|xlsx))[.!]?',question,re.I)
 
 
-from .metrics import span
 
 
 @span('file_tool')

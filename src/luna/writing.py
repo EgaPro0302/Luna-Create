@@ -93,4 +93,6 @@ def explicit(question,last):
 
 
 def creative(operand):
+    if re.match(r'(?:\d+|'+'|'.join(structure.NUMBERS)+r') (?:интересных )?факт(?:а|ов)?\b',operand,re.I):
+        return True
     return bool(re.match(r'(?:сочини|придумай|составь|напиши|стих\w*|рассказ|эссе|письмо|историю|список|план)\b',operand,re.I))

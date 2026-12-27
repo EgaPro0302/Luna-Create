@@ -178,6 +178,7 @@ class Selection:
     active: bool = True
     position: int | None = None
     page: str = ''
+    homepage: str = ''
 
 
 from .applications import BROWSERS,normalize,flatpak_browser
@@ -227,6 +228,10 @@ def answer(engine,key,text,progress,cancelled):
     if previous and (go or cpp or re.match(r'^(?:луна,? )?(?:найди|поищи|новая тема|сменим тему|теперь про|а теперь про|загугли)\b',q,re.I)):
         previous[4].active=False
     target = navigation(text)
+    from .releases import intent,discover
+    product=None if go or target else intent(q)
+    if product and product[0]!='home' and previous:
+        previous[4].active=False
     restore = re.fullmatch(r'вернись к теме (.{2,100})',q,re.I)
     multi = re.fullmatch(r'(?:в браузере )?найди(?: пять источников (?:по теме|про))?[,]? (.+?), изучи (?:хотя бы )?пять сайтов',q,re.I)
     docs = re.fullmatch(r'найди (?:документацию|документацию по) ([а-яёa-z0-9 -]{2,45})',q,re.I)
@@ -237,7 +242,9 @@ def answer(engine,key,text,progress,cancelled):
     opening = re.fullmatch(r'открой (первый|второй|третий|четвертый|четвёртый|пятый|шестой|седьмой|восьмой|девятый|десятый)(?: источник| результат)?',q,re.I)
     pair = re.fullmatch(r'сравни(?: сведения из)?(?: статьи| две статьи)? (https://\S+) (?:и |с )?(https://\S+)',q,re.I)
     again = re.fullmatch(r'сравни(?: сведения из)? (?:этих двух статей|эти статьи|первые два источника|источники)',q,re.I)
-    if not any((go,cpp,target,restore,match,firefox,direct,follow,opening,pair,again)):
+    if firefox:
+        product=None
+    if not any((product,go,cpp,target,restore,match,firefox,direct,follow,opening,pair,again)):
         return
     engine.outcome='unavailable'
     previous = engine.web_sources.get(key)
@@ -247,6 +254,11 @@ def answer(engine,key,text,progress,cancelled):
     policy = mode(engine.access)
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
         return 'У меня нет доступа к сети для этого запроса.'
+    if product and product[0]!='version' and engine.access.preset in ('deny','read'):
+        return 'Открытие браузера запрещено в настройках доступа.'
+    if product and policy=='ask' and product[0]=='version' and not re.match('узнай|найди|проверь',q,re.I):
+        engine.outcome='waiting'
+        return 'Для проверки в сети скажи «Узнай последнюю стабильную версию '+product[1]+'».'
     if go and policy!='auto' and not re.search('найди',q,re.I):
         engine.outcome='waiting'
         return 'Для проверки на go.dev скажи «Найди стабильную версию Go».'
@@ -307,6 +319,29 @@ def answer(engine,key,text,progress,cancelled):
         return 'Нет доступа к управлению браузером.'
     try:
         check()
+        if product:
+            kind,name,browser=product
+            if browser=='?':
+                engine.outcome='waiting'
+                return 'Какой браузер использовать? Укажи его точное название.'
+            if kind=='home':
+                if not active_urls(previous) or not previous[4].homepage:
+                    engine.outcome='waiting'
+                    return 'Нет проверенного адреса. О какой программе речь?'
+                return launch(previous[4].homepage)
+            if kind=='site' and name.startswith('https://'):
+                return launch(name,browser)
+            found=discover(name,kind=='version',check)
+            check()
+            if not found:
+                return ('Актуальность версии не подтверждена по первоисточнику.' if kind=='version'
+                        else 'Не удалось однозначно определить сайт. Укажи публичный HTTPS-адрес.')
+            if kind=='site':
+                return launch(found,browser)
+            home,notes,report=found
+            remember_sources(engine,key,name,(notes,))
+            engine.web_sources[key][4].homepage=home
+            return report
         if go:
             return stable_go(engine,key,check)
         if cpp:
