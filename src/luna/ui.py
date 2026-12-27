@@ -789,7 +789,8 @@ class Window(QWidget):
             file_text = source in ('Источник · Точная математика','Источник · Локальные файлы','Источник · Рабочий стол')
             if not user and source=='Источник · Интернет':
                 record = self.engine.web_sources.get((self.engine.folder,self.chat,self.engine.tool_root))
-                allowed = record[2] if record else ()
+                from .web import active_urls
+                allowed = active_urls(record)
                 for line in text.splitlines():
                     safe = html.escape(line)
                     output.append(f'<p><a href="{safe}">{safe}</a></p>' if line in allowed else '<p>'+safe+'</p>')
@@ -871,11 +872,11 @@ class Window(QWidget):
 
     def link(self,url):
         if url.scheme() in ('https','http'):
-            from .web import mode,safe_url
+            from .web import mode,safe_url,active_urls
             record=self.engine.web_sources.get((self.engine.folder,self.chat,self.engine.tool_root))
             if mode(self.engine.access) not in ('ask','auto'):
                 self.notice.setText('Интернет выключен.')
-            elif not record or url.toString() not in record[2] or not safe_url(url.toString()):
+            elif url.toString() not in active_urls(record) or not safe_url(url.toString()):
                 self.notice.setText('Ссылка не подтверждена текущим списком источников.')
             elif not self.job and not self.paths() and not self.input.toPlainText().strip():
                 self.input.setPlainText('Открой сайт '+url.toString())

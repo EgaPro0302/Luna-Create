@@ -14,7 +14,7 @@ browser.browserAction.onClicked.addListener(tab=>{
   }
 })
 browser.tabs.onUpdated.addListener((id,change)=>{
-  if(id===grant && change.status==="loading") revoke()
+  if(id===grant && (change.status==="loading" || change.url)) revoke()
 })
 browser.tabs.onRemoved.addListener(id=>{ if(id===grant) revoke() })
 browser.tabs.onActivated.addListener(info=>{ if(info.tabId!==grant) revoke() })

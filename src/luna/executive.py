@@ -252,6 +252,9 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
     if page is not None:
         emit(page)
         return "Firefox · расширение"
+    from .web import navigation
+    if navigation(question):
+        return  # The URL handler opens the requested browser exactly once.
     plan = interpret(question,history)
     if (not plan and engine.pending_topic
             and re.fullmatch(r'(?:тема[ :]+|как |почему |что |кто ).{2,90}',question,re.I)
@@ -268,6 +271,8 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
             current = engine.web_sources.get(key)
             ok = current is not None and current is not previous
             state.finish(SUCCESS if ok else FAILURE,'done' if ok else 'failed')
+            if ok:
+                state.save('done',result_set_id=current[4].result_set_id,expected=None)
             rank=state.data['research']
             if ok and 1<=rank<=min(len(current[2]),len(ORDINALS)) and not cancelled():
                 state.begin('open',True,index=rank)

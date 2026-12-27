@@ -1,5 +1,8 @@
 """Public sources only. No browser cookies, model-generated queries or automatic redirects."""
 import ipaddress
+import os
+import uuid
+from dataclasses import dataclass,field
 import json
 import re
 import socket
@@ -169,6 +172,44 @@ def compare(excerpts,urls):
     return '\n\n'.join(lines+[f'{i}. {body[:220]}\n{url}' for i,(body,url) in enumerate(zip(excerpts[:2],urls),1)])
 
 
+@dataclass
+class Selection:
+    result_set_id: str = field(default_factory=lambda:uuid.uuid4().hex)
+    active: bool = True
+    position: int | None = None
+    page: str = ''
+
+
+BROWSERS = {
+    'firefox':'firefox','фаерфокс':'firefox','файрфокс':'firefox',
+    'chrome':'google-chrome','хром':'google-chrome','googlechrome':'google-chrome',
+    'chromium':'chromium','хромиум':'chromium','brave':'brave-browser','брейв':'brave-browser'
+}
+
+
+def navigation(text):
+    """Match the whole request. One URL delivery also starts the requested browser."""
+    verb = r'(?:открой|запусти|(?:можешь|можно) открыть)'
+    m=re.fullmatch(r'(?:луна,? )?(?:пожалуйста,? )?'+verb+
+                   r' (?:мне )?(?:([\w -]{2,24}) и (?:открой )?)?(?:сайт |ссылку )?'
+                   r'(википедию|википедия|wikipedia|https://\S+)(?: в (?:браузере )?([\w -]{2,24}))?'
+                   r'(?:,? пожалуйста)?',text.strip(' !?.'),re.I)
+    if not m or (m[1] and m[3]):
+        return
+    name = (m[1] or m[3] or '').casefold().replace(' ','').replace('-','')
+    if name and name not in BROWSERS:
+        return
+    return (m[2] if '://' in m[2] else 'https://ru.wikipedia.org/', BROWSERS.get(name))
+
+
+def active_urls(record):
+    return record[2] if record and record[4].active and time.monotonic()-record[0]<=900 else ()
+
+
+class Delivered(str):
+    """The OS accepted the URL. This is not a page load receipt."""
+
+
 def remember_sources(engine,key,topic,urls,excerpts=()):
     now = time.monotonic()
     for old,data in tuple(engine.web_sources.items()):
@@ -176,33 +217,50 @@ def remember_sources(engine,key,topic,urls,excerpts=()):
             engine.web_sources.pop(old,None)
     if len(engine.web_sources)>=16:
         engine.web_sources.pop(next(iter(engine.web_sources)))
-    engine.web_sources[key] = now,topic,tuple(urls),tuple(excerpts)
+    engine.web_sources[key] = now,topic,tuple(urls),tuple(excerpts),Selection()
+    engine.outcome='ok'
 
 
 def answer(engine,key,text,progress,cancelled):
     q = text.strip(' .!?')
+    target = navigation(text)
+    restore = re.fullmatch(r'вернись к теме (.{2,100})',q,re.I)
     multi = re.fullmatch(r'(?:в браузере )?найди(?: пять источников (?:по теме|про))?[,]? (.+?), изучи (?:хотя бы )?пять сайтов',q,re.I)
-    match = multi or REQUEST.fullmatch(q)
+    docs = re.fullmatch(r'найди (?:документацию|документацию по) ([а-яёa-z0-9 -]{2,45})',q,re.I)
+    match = multi or docs or REQUEST.fullmatch(q)
     firefox = re.fullmatch(r'(?:найди (?:последнюю )?стабильную версию firefox(?:,? укажи дату и официальный источник)?|когда вышла последняя версия firefox)',q,re.I)
     direct = re.fullmatch(r'(прочитай|открой|перескажи)(?: сайт| ссылку)? (https://[^ ]+)',q,re.I)
     follow = re.fullmatch(r'(?:а )?(?:теперь только про|что тогда было в) ([а-яё -]{3,48})',q,re.I)
-    opening = re.fullmatch(r'открой (первый|второй|третий|четвертый|четвёртый|пятый)(?: источник| результат)?',q,re.I)
+    opening = re.fullmatch(r'открой (первый|второй|третий|четвертый|четвёртый|пятый|шестой|седьмой|восьмой|девятый|десятый)(?: источник| результат)?',q,re.I)
     pair = re.fullmatch(r'сравни(?: сведения из)?(?: статьи| две статьи)? (https://\S+) (?:и |с )?(https://\S+)',q,re.I)
     again = re.fullmatch(r'сравни(?: сведения из)? (?:этих двух статей|эти статьи|первые два источника|источники)',q,re.I)
-    if not any((match,firefox,direct,follow,opening,pair,again)):
+    if not any((target,restore,match,firefox,direct,follow,opening,pair,again)):
         return
+    engine.outcome='unavailable'
+    previous = engine.web_sources.get(key)
+    active = previous and previous[4].active
+    if previous and (match or firefox or follow):
+        previous[4].active=False
     policy = mode(engine.access)
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
         return 'У меня нет доступа к сети для этого запроса.'
     if firefox and policy!='auto' and not q.lower().startswith('найди'):
         return 'Нужны свежие данные. Скажи «Найди последнюю стабильную версию Firefox».'
-    previous = engine.web_sources.get(key)
-    if (opening or direct and direct[1].casefold()=='открой') and engine.access.preset in ('deny','read'):
+    if restore:
+        if previous and time.monotonic()-previous[0]<=900 and previous[1].casefold()==restore[1].casefold():
+            previous[4].active=True
+            engine.outcome='ok'
+            return previous[1]+'\n'+'\n'.join(f'{i}. {url}' for i,url in enumerate(previous[2],1))
+        return 'Нет сохранённого списка по этой теме.'
+    if (target or opening or direct and direct[1].casefold()=='открой') and engine.access.preset in ('deny','read'):
         return 'Открытие браузера запрещено в настройках доступа.'
+    if previous and (opening or again or follow) and not active:
+        return 'Нет результатов нового поиска. Для прошлого списка скажи «Вернись к теме '+previous[1]+'».'
     if opening or follow or again:
         if not previous or time.monotonic()-previous[0]>900:
             return 'Сначала уточни тему или запроси новый список источников.'
     if again:
+        engine.outcome='ok'
         return compare(previous[3],previous[2])
 
     topic = match[1] if match else ''
@@ -218,6 +276,8 @@ def answer(engine,key,text,progress,cancelled):
             return 'Что поискать в интернете?'
         if not re.fullmatch(r'[а-яёa-z0-9 -]{2,100}',topic,re.I) or PRIVATE.search(topic):
             return 'Укажи короткую публичную тему без личных данных, путей и имён файлов.'
+    if docs:
+        topic+=' documentation'
     endpoint = engine.access.settings().value('searxng','',type=str)
     deadline = time.monotonic()+18
     def check():
@@ -226,20 +286,31 @@ def answer(engine,key,text,progress,cancelled):
             raise InterruptedError
         if time.monotonic()>deadline:
             raise TimeoutError
-    def launch(url):
+    def launch(url,browser=None):
         controller = getattr(getattr(engine,'desktop',None),'controller',None)
         if controller:
-            with controller.action('Открытие ссылки в Firefox',cancelled) as guard:
+            with controller.action('Открытие ссылки · '+(browser or 'системный браузер'),cancelled) as guard:
                 guard()
-                return open_url(url,check)
+                def authorize():
+                    guard()
+                    check()
+                result=open_url(url,authorize,browser) if browser else open_url(url,authorize)
+                engine.outcome='sent' if isinstance(result,Delivered) else 'unavailable'
+                return result
         return 'Нет доступа к управлению браузером.'
     try:
         check()
+        if target:
+            return launch(*target)
         if opening:
-            index = ('первый','второй','третий','четвертый','пятый').index(opening[1].casefold().replace('ё','е'))
+            index = ('первый','второй','третий','четвертый','пятый','шестой','седьмой','восьмой','девятый','десятый').index(opening[1].casefold().replace('ё','е'))
             if index>=len(previous[2]):
                 return 'В списке нет такого номера.'
-            return launch(previous[2][index])
+            result=launch(previous[2][index])
+            if isinstance(result,Delivered):
+                previous[4].position=index+1
+                previous[4].page=previous[2][index]
+            return result
         if pair:
             urls = pair.groups()
             if not all(map(safe_url,urls)):
@@ -266,7 +337,7 @@ def answer(engine,key,text,progress,cancelled):
             if direct[1].casefold()=='открой':
                 return launch(url)
             return article(engine,key,url,check)
-        if multi and not endpoint:
+        if (docs or multi) and not endpoint:
             return general_search(engine,key,'',topic,False,progress,check)
         if endpoint:
             return general_search(engine,key,endpoint,topic,'найди ссылки' in q.casefold(),progress,check)
@@ -325,39 +396,36 @@ def answer(engine,key,text,progress,cancelled):
 def safe_url(url):
     from urllib.parse import urlsplit
     from urllib.parse import parse_qsl,unquote
-    if not isinstance(url,str) or len(url)>1800 or not re.fullmatch(
+    if not isinstance(url,str) or len(url)>4096 or not re.fullmatch(
             r'https://[a-z0-9.-]{3,180}(?:/[\w./~%+-]*)?(?:\?[\w=&%+.-]+)?(?:#[\w.-]*)?',url):
         return False
     if re.search(r'%(?![a-fA-F0-9]{2})',url) or re.search(r'[\x00-\x20\\@]',unquote(url.split('?')[0])):
+        return False
+    if '%25' in url or re.search(r'[a-zA-Z0-9_]{32,}',unquote(url)):
         return False
     if any(k not in ('q','page','lang','curid','id','hl') or not re.fullmatch(r'[\w .-]{1,100}',v)
            or PRIVATE.search(v) for k,v in parse_qsl(urlsplit(url).query,keep_blank_values=True)):
         return False
     host = urlsplit(url).hostname
     return bool(host and re.fullmatch(r'(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,24}',host)
-                and not host.endswith(('.local','.internal','.localhost','.home','.lan'))
-                and not re.search(r'[a-zA-Z0-9_]{32,}',urlsplit(url).path))
+                and not host.endswith(('.local','.internal','.localhost','.home','.lan')))
 
 
-def open_url(url,check):
+def open_url(url,check,browser=None):
+    """Pass the URL to the system handler or one explicitly requested executable."""
     from PySide6.QtCore import QProcess
-    check()
     from urllib.parse import urlsplit
+    check()
+    if not safe_url(url):
+        return 'Нужна публичная HTTPS-ссылка без личных данных.'
+    program='/usr/bin/'+(browser or 'xdg-open')
+    if (browser and browser not in BROWSERS.values()) or not os.access(program,os.X_OK):
+        return 'Обработчик не установлен · '+(browser or 'xdg-open')
     public_ip(urlsplit(url).hostname)
     check()
-    from .browser import exchange
-    try:
-        # Never retry delivery if the native host may have received this command.
-        response = exchange(dict(op='open',url=url),lambda:False)
-        return ('Firefox создал вкладку. Загрузка не проверена. Для чтения нажми значок Luna Astra.'
-                if response.get('state')=='created' else 'Создание вкладки не подтверждено.')
-    except (FileNotFoundError,ConnectionRefusedError):
-        pass
-    except (OSError,ValueError):
-        return 'Создание вкладки не подтверждено. Повторный запуск остановлен.'
-    check()
-    ok,_ = QProcess.startDetached('/usr/bin/firefox',[url])
-    return 'Адрес передан Firefox. Загрузка не проверена.' if ok else 'Не удалось запустить Firefox.'
+    ok,_ = QProcess.startDetached(program,[url])
+    return (Delivered('Адрес передан · '+(browser or 'xdg-open')+'. Загрузка не проверена.')
+            if ok else 'Не удалось передать адрес браузеру.')
 
 
 def release(engine,key,check):
@@ -443,6 +511,7 @@ def article(engine,key,url,check):
         return 'Не нашла доступных абзацев. Содержимое страницы не подтверждено.'
     if key not in engine.web_sources:
         remember_sources(engine,key,'',(url,),(body,))
+    engine.outcome='ok'
     return 'Фрагменты страницы\n'+body[:2000]+'\n'+url
 
 
@@ -487,7 +556,7 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
             continue
         urls.append(url)
         titles.append(' '.join(title.split())[:180])
-        if len(urls)==5:
+        if len(urls)==(5 if links else 10):
             break
     if not urls:
         return 'Нет подходящих публичных HTTPS-ссылок. Попробуй другую тему или настрой SearXNG.'
@@ -506,18 +575,27 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
     texts = ['']*len(urls)
     if not links:
         with ThreadPoolExecutor(max_workers=2,thread_name_prefix='LunaWeb') as pool:
-            jobs = {pool.submit(read,url):i for i,url in enumerate(urls)}
-            for job in as_completed(jobs):
-                i=jobs[job]
-                texts[i],urls[i] = job.result()
-                progress('',f'Прочитано {sum(bool(t) for t in texts)} из {len(urls)}')
+            start=0
+            used=set()
+            while start<len(urls) and len(used)<5:
+                check()
+                end=min(len(urls),start+5-len(used))
+                jobs = {pool.submit(read,urls[i]):i for i in range(start,end)}
+                for job in as_completed(jobs):
+                    i=jobs[job]
+                    texts[i],urls[i] = job.result()
+                    progress('',f'Прочитано {sum(bool(t) for t in texts)} из {end}')
+                for i in range(start,end):
+                    domain=group(urls[i])
+                    if domain in used:
+                        texts[i]=''
+                    elif texts[i]:
+                        used.add(domain)
+                start=end
+            # Keep provider order, including failed pages that precede a backup.
+            urls,titles,texts=urls[:start],titles[:start],texts[:start]
     check()
     lines = []
-    used=set()
-    for i,url in enumerate(urls):
-        if group(url) in used:
-            texts[i]=''
-        used.add(group(url))
     terms = [t.casefold() for t in topic.split() if len(t)>2]
     for index,(title,url,body) in enumerate(zip(titles,urls,texts),1):
         paragraphs = body.splitlines()
@@ -526,4 +604,6 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
     if not links and not any(texts):
         return 'Страницы не прочитаны. Предыдущий список сохранён.'
     remember_sources(engine,key,topic,urls,texts)
-    return f'{label} · Прочитано {sum(bool(t) for t in texts)} из {len(urls)}\n\n'+'\n\n'.join(lines)
+    if not links and sum(bool(t) for t in texts)<5:
+        engine.outcome='partial'
+    return f'{label} · Найдено {len(urls)} · Прочитано {sum(bool(t) for t in texts)} из {len(urls)}\n\n'+'\n\n'.join(lines)

@@ -1734,25 +1734,20 @@
   {
    "id": "link218",
    "fromNode": "web",
-   "toNode": "browser"
-  },
-  {
-   "id": "link219",
-   "fromNode": "web",
    "toNode": "memory"
   },
   {
-   "id": "link220",
+   "id": "link219",
    "fromNode": "windows",
    "toNode": "applications"
   },
   {
-   "id": "link221",
+   "id": "link220",
    "fromNode": "windows",
    "toNode": "catalog"
   },
   {
-   "id": "link222",
+   "id": "link221",
    "fromNode": "writing",
    "toNode": "structure"
   }

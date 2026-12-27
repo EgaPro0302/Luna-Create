@@ -56,7 +56,7 @@ def answer(engine,text,cancelled):
         'прочитай активную вкладку':'read','что выделено на странице':'read',
         'прочитай третий абзац':'read','перескажи второй абзац':'read',
         'проверь расширение firefox':'status','обнови страницу':'reload',
-        'перейди назад':'back','вернись вперед':'forward','вернись вперёд':'forward',
+        'назад':'back','перейди назад':'back','вернись вперед':'forward','вернись вперёд':'forward',
         'предыдущая вкладка':'previous','вернись к прошлой статье':'previous',
     }.get(q.casefold())
     params={}
@@ -96,6 +96,9 @@ def answer(engine,text,cancelled):
     if 'выделено' in q.casefold():
         body=response.get('selected','')
     elif 'абзац' in q.casefold():
+        paragraphs=response.get('paragraphs',[])
+        if not isinstance(paragraphs,list):
+            return STATES['unavailable']
         index=2 if 'третий' in q.casefold() else 1
         body=paragraphs[index] if len(paragraphs)>index else ''
     else:
