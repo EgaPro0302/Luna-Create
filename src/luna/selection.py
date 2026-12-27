@@ -181,6 +181,15 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
             if not engine.access.allows(engine.tool_root,'list_directory'):
                 raise ValueError('Нет разрешения на список файлов.')
             names = tuple(item.path for item in listing.items)
+            for item in listing.items[pick]:
+                try:
+                    valid=inspect(engine.tool_root,item.path)==item.revision
+                except (ValueError,OSError):
+                    valid=False
+                if not valid:
+                    engine.receipts.pop(key,None)
+                    engine.last_files.pop(key,None)
+                    return 'Объект из прежнего списка изменился. Уточни текущий список.'
         elif engine.access.preset=='custom':
             names = listing.names
         else:
@@ -190,6 +199,27 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         engine.receipts.pop(key,None)
         engine.last_files.pop(key,None)
         return '\n'.join(names[pick]) or f'Такого номера нет. Всего в списке — {len(names)}.'
+    if q in ('а сейчас','а теперь','а сейчас по имени'):
+        listing=engine.selections.get(key)
+        if (not isinstance(listing,Listing) or not history or len(history)<2 or
+                history[-2][0]!='user' or history[-1][0]!='assistant' or len(history[-1])<3
+                or not any(label in (history[-1][2] or '') for label in ('Локальные файлы','Рабочий стол'))):
+            return 'Какой список и номер перепроверить?'
+        rank=position(history[-2][1])
+        if not rank or rank.start is None or rank.start<0 or rank.stop!=rank.start+1:
+            return 'Уточни номер из списка.'
+        items=fresh(engine,listing,cancelled,aggregate=True)
+        engine.receipts.pop(key,None)
+        engine.last_files.pop(key,None)
+        engine.selections[key]=Listing(listing.query,items,items[rank],engine.access.generation)
+        if not items[rank]:
+            return f'Такого номера нет. Всего в списке — {len(items)}.'
+        item=items[rank][0]
+        if inspect(engine.tool_root,item.path)!=item.revision:
+            raise ValueError('Файл изменился. Запроси список заново.')
+        engine.receipts[key]=item
+        engine.last_files[key]=item.path
+        return item.path
     if 'сейчас по имени' in q:
         return
     if 'рабоч' in q or 'экран' in q or 'столе' in q:

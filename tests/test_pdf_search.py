@@ -63,3 +63,22 @@ class PdfSearch(TestCase):
         self.assertFalse(self.e.receipts)
         with self.assertRaises(InterruptedError):
             ask(self.e,QUESTION,cancel=lambda:True)
+
+    def test_ticket(self):
+        page(self.root/'a.pdf','Билет №3. Фотосинтез PRIVATE747')
+        self.e.access.grant(self.root)
+        self.e.approve.return_value=True
+        q='Найди в разрешённой папке PDF с билетами, объясни третий билет, подбери публичные источники по теме и сохрани краткий ответ в новый TXT'
+        with patch('luna.web.fetch') as network:
+            result=ask(self.e,q)[0]
+            self.assertIn('стр. 2',result)
+            network.assert_not_called()
+            with self.assertRaises(ValueError):
+                ask(self.e,'Публичная тема: фотосинтез',2)
+            network.side_effect=[{'search':[{'title':'Свет','pageid':51}]},
+                                 {'pages':[{'pageid':51,'extract':'Энергия света используется для синтеза органических веществ.'}]}]
+            answer=ask(self.e,'Публичная тема: фотосинтез')[0]
+            self.assertIn('Сохранено и проверено',answer)
+            self.assertNotIn('PRIVATE747',repr(network.call_args_list))
+            self.assertIn('Энергия света',(self.root/'Билет-3.txt').read_text())
+            self.assertIn('PRIVATE747',(self.root/'Билет-3.txt').read_text())

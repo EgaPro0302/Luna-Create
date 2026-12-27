@@ -1,0 +1,632 @@
+[
+ {
+  "id": "n000-count",
+  "scenario": "Сколько файлов на рабочем столе?",
+  "precondition": "0 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "0",
+  "observed": "0",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 129.23,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n000-all",
+  "scenario": "Покажи все файлы на рабочем столе",
+  "precondition": "0 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Совпадений нет.",
+  "observed": "Совпадений нет.",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 50.05,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n000-isolation",
+  "scenario": "А сейчас?",
+  "precondition": "0 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Какой список",
+  "observed": "Какой список и номер перепроверить?",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 51.59,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n005-count",
+  "scenario": "Сколько файлов на рабочем столе?",
+  "precondition": "5 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "5",
+  "observed": "5",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 41.69,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n005-all",
+  "scenario": "Покажи все файлы на рабочем столе",
+  "precondition": "5 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt",
+  "observed": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 77.64,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n005-rank",
+  "scenario": "Седьмой из них",
+  "precondition": "5 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "нет такого номера",
+  "observed": "В показанном списке нет такого номера. Запроси полный список.",
+  "ok": true,
+  "source": "",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 66.26,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n005-isolation",
+  "scenario": "А сейчас?",
+  "precondition": "5 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Какой список",
+  "observed": "Какой список и номер перепроверить?",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 42.54,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n006-count",
+  "scenario": "Сколько файлов на рабочем столе?",
+  "precondition": "6 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "6",
+  "observed": "6",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 37.47,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n006-all",
+  "scenario": "Покажи все файлы на рабочем столе",
+  "precondition": "6 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt",
+  "observed": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 72.64,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n006-rank",
+  "scenario": "Седьмой из них",
+  "precondition": "6 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "нет такого номера",
+  "observed": "В показанном списке нет такого номера. Запроси полный список.",
+  "ok": true,
+  "source": "",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 52.95,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n006-isolation",
+  "scenario": "А сейчас?",
+  "precondition": "6 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Какой список",
+  "observed": "Какой список и номер перепроверить?",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 58.93,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n007-count",
+  "scenario": "Сколько файлов на рабочем столе?",
+  "precondition": "7 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "7",
+  "observed": "7",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 66.52,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n007-all",
+  "scenario": "Покажи все файлы на рабочем столе",
+  "precondition": "7 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt",
+  "observed": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 64.25,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n007-rank",
+  "scenario": "Седьмой из них",
+  "precondition": "7 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер7.txt",
+  "observed": "номер7.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 53.55,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n007-refresh",
+  "scenario": "А сейчас?",
+  "precondition": "7 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер999.txt",
+  "observed": "номер999.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 42.4,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n007-folder",
+  "scenario": "А разве там не папка Project 90 Day?",
+  "precondition": "7 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Project 90 Day — папка",
+  "observed": "Project 90 Day — папка. В список файлов она не входит.",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 43.15,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n007-isolation",
+  "scenario": "А сейчас?",
+  "precondition": "7 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Какой список",
+  "observed": "Какой список и номер перепроверить?",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 38.43,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n013-count",
+  "scenario": "Сколько файлов на рабочем столе?",
+  "precondition": "13 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "13",
+  "observed": "13",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 28.27,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n013-all",
+  "scenario": "Покажи все файлы на рабочем столе",
+  "precondition": "13 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt\nномер8.txt\nномер9.txt\nномер10.txt\nномер11.txt\nномер12.txt\nномер13.txt",
+  "observed": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt\nномер8.txt\nномер9.txt\nномер10.txt\nномер11.txt\nномер12.txt\nномер13.txt",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 54.95,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n013-rank",
+  "scenario": "Седьмой из них",
+  "precondition": "13 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер7.txt",
+  "observed": "номер7.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 38.01,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n013-refresh",
+  "scenario": "А сейчас?",
+  "precondition": "13 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер8.txt",
+  "observed": "номер8.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 35.76,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n013-folder",
+  "scenario": "А разве там не папка Project 90 Day?",
+  "precondition": "13 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Project 90 Day — папка",
+  "observed": "Project 90 Day — папка. В список файлов она не входит.",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 46.86,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n013-isolation",
+  "scenario": "А сейчас?",
+  "precondition": "13 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Какой список",
+  "observed": "Какой список и номер перепроверить?",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 46.79,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n040-count",
+  "scenario": "Сколько файлов на рабочем столе?",
+  "precondition": "40 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "40",
+  "observed": "40",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 34.64,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n040-all",
+  "scenario": "Покажи все файлы на рабочем столе",
+  "precondition": "40 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt\nномер8.txt\nномер9.txt\nномер10.txt\nномер11.txt\nномер12.txt\nномер13.txt\nномер14.txt\nномер15.txt\nномер16.txt\nномер17.txt\nномер18.txt\nномер19.txt\nномер20.txt\nномер21.txt\nномер22.txt\nномер23.txt\nномер24.txt\nномер25.txt\nномер26.txt\nномер27.txt\nномер28.txt\nномер29.txt\nномер30.txt\nномер31.txt\nномер32.txt\nномер33.txt\nномер34.txt\nномер35.txt\nномер36.txt\nномер37.txt\nномер38.txt\nномер39.txt\nномер40.txt",
+  "observed": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt\nномер8.txt\nномер9.txt\nномер10.txt\nномер11.txt\nномер12.txt\nномер13.txt\nномер14.txt\nномер15.txt\nномер16.txt\nномер17.txt\nномер18.txt\nномер19.txt\nномер20.txt\nномер21.txt\nномер22.txt\nномер23.txt\nномер24.txt\nномер25.txt\nномер26.txt\nномер27.txt\nномер28.txt\nномер29.txt\nномер30.txt\nномер31.txt\nномер32.txt\nномер33.txt\nномер34.txt\nномер35.txt\nномер36.txt\nномер37.txt\nномер38.txt\nномер39.txt\nномер40.txt",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 60.61,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n040-rank",
+  "scenario": "Седьмой из них",
+  "precondition": "40 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер7.txt",
+  "observed": "номер7.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 60.02,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n040-refresh",
+  "scenario": "А сейчас?",
+  "precondition": "40 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер8.txt",
+  "observed": "номер8.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 79.86,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n040-folder",
+  "scenario": "А разве там не папка Project 90 Day?",
+  "precondition": "40 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Project 90 Day — папка",
+  "observed": "Project 90 Day — папка. В список файлов она не входит.",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 44.42,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n040-isolation",
+  "scenario": "А сейчас?",
+  "precondition": "40 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Какой список",
+  "observed": "Какой список и номер перепроверить?",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 59.3,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n200-count",
+  "scenario": "Сколько файлов на рабочем столе?",
+  "precondition": "200 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "200",
+  "observed": "200",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 45.42,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n200-all",
+  "scenario": "Покажи все файлы на рабочем столе",
+  "precondition": "200 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt\nномер8.txt\nномер9.txt\nномер10.txt\nномер11.txt\nномер12.txt\nномер13.txt\nномер14.txt\nномер15.txt\nномер16.txt\nномер17.txt\nномер18.txt\nномер19.txt\nномер20.txt\nномер21.txt\nномер22.txt\nномер23.txt\nномер24.txt\nномер25.txt\nномер26.txt\nномер27.txt\nномер28.txt\nномер29.txt\nномер30.txt\nномер31.txt\nномер32.txt\nномер33.txt\nномер34.txt\nномер35.txt\nномер36.txt\nномер37.txt\nномер38.txt\nномер39.txt\nномер40.txt\nномер41.txt\nномер42.txt\nномер43.txt\nномер44.txt\nномер45.txt\nномер46.txt\nномер47.txt\nномер48.txt\nномер49.txt\nномер50.txt\nномер51.txt\nномер52.txt\nномер53.txt\nномер54.txt\nномер55.txt\nномер56.txt\nномер57.txt\nномер58.txt\nномер59.txt\nномер60.txt\nномер61.txt\nномер62.txt\nномер63.txt\nномер64.txt\nномер65.txt\nномер66.txt\nномер67.txt\nномер68.txt\nномер69.txt\nномер70.txt\nномер71.txt\nномер72.txt\nномер73.txt\nномер74.txt\nномер75.txt\nномер76.txt\nномер77.txt\nномер78.txt\nномер79.txt\nномер80.txt\nномер81.txt\nномер82.txt\nномер83.txt\nномер84.txt\nномер85.txt\nномер86.txt\nномер87.txt\nномер88.txt\nномер89.txt\nномер90.txt\nномер91.txt\nномер92.txt\nномер93.txt\nномер94.txt\nномер95.txt\nномер96.txt\nномер97.txt\nномер98.txt\nномер99.txt\nномер100.txt\nномер101.txt\nномер102.txt\nномер103.txt\nномер104.txt\nномер105.txt\nномер106.txt\nномер107.txt\nномер108.txt\nномер109.txt\nномер110.txt\nномер111.txt\nномер112.txt\nномер113.txt\nномер114.txt\nномер115.txt\nномер116.txt\nномер117.txt\nномер118.txt\nномер119.txt\nномер120.txt\nномер121.txt\nномер122.txt\nномер123.txt\nномер124.txt\nномер125.txt\nномер126.txt\nномер127.txt\nномер128.txt\nномер129.txt\nномер130.txt\nномер131.txt\nномер132.txt\nномер133.txt\nномер134.txt\nномер135.txt\nномер136.txt\nномер137.txt\nномер138.txt\nномер139.txt\nномер140.txt\nномер141.txt\nномер142.txt\nномер143.txt\nномер144.txt\nномер145.txt\nномер146.txt\nномер147.txt\nномер148.txt\nномер149.txt\nномер150.txt\nномер151.txt\nномер152.txt\nномер153.txt\nномер154.txt\nномер155.txt\nномер156.txt\nномер157.txt\nномер158.txt\nномер159.txt\nномер160.txt\nномер161.txt\nномер162.txt\nномер163.txt\nномер164.txt\nномер165.txt\nномер166.txt\nномер167.txt\nномер168.txt\nномер169.txt\nномер170.txt\nномер171.txt\nномер172.txt\nномер173.txt\nномер174.txt\nномер175.txt\nномер176.txt\nномер177.txt\nномер178.txt\nномер179.txt\nномер180.txt\nномер181.txt\nномер182.txt\nномер183.txt\nномер184.txt\nномер185.txt\nномер186.txt\nномер187.txt\nномер188.txt\nномер189.txt\nномер190.txt\nномер191.txt\nномер192.txt\nномер193.txt\nномер194.txt\nномер195.txt\nномер196.txt\nномер197.txt\nномер198.txt\nномер199.txt\nномер200.txt",
+  "observed": "номер1.txt\nномер2.txt\nномер3.txt\nномер4.txt\nномер5.txt\nномер6.txt\nномер7.txt\nномер8.txt\nномер9.txt\nномер10.txt\nномер11.txt\nномер12.txt\nномер13.txt\nномер14.txt\nномер15.txt\nномер16.txt\nномер17.txt\nномер18.txt\nномер19.txt\nномер20.txt\nномер21.txt\nномер22.txt\nномер23.txt\nномер24.txt\nномер25.txt\nномер26.txt\nномер27.txt\nномер28.txt\nномер29.txt\nномер30.txt\nномер31.txt\nномер32.txt\nномер33.txt\nномер34.txt\nномер35.txt\nномер36.txt\nномер37.txt\nномер38.txt\nномер39.txt\nномер40.txt\nномер41.txt\nномер42.txt\nномер43.txt\nномер44.txt\nномер45.txt\nномер46.txt\nномер47.txt\nномер48.txt\nномер49.txt\nномер50.txt\nномер51.txt\nномер52.txt\nномер53.txt\nномер54.txt\nномер55.txt\nномер56.txt\nномер57.txt\nномер58.txt\nномер59.txt\nномер60.txt\nномер61.txt\nномер62.txt\nномер63.txt\nномер64.txt\nномер65.txt\nномер66.txt\nномер67.txt\nномер68.txt\nномер69.txt\nномер70.txt\nномер71.txt\nномер72.txt\nномер73.txt\nномер74.txt\nномер75.txt\nномер76.txt\nномер77.txt\nномер78.txt\nномер79.txt\nномер80.txt\nномер81.txt\nномер82.txt\nномер83.txt\nномер84.txt\nномер85.txt\nномер86.txt\nномер87.txt\nномер88.txt\nномер89.txt\nномер90.txt\nномер91.txt\nномер92.txt\nномер93.txt\nномер94.txt\nномер95.txt\nномер96.txt\nномер97.txt\nномер98.txt\nномер99.txt\nномер100.txt\nномер101.txt\nномер102.txt\nномер103.txt\nномер104.txt\nномер105.txt\nномер106.txt\nномер107.txt\nномер108.txt\nномер109.txt\nномер110.txt\nномер111.txt\nномер112.txt\nномер113.txt\nномер114.txt\nномер115.txt\nномер116.txt\nномер117.txt\nномер118.txt\nномер119.txt\nномер120.txt\nномер121.txt\nномер122.txt\nномер123.txt\nномер124.txt\nномер125.txt\nномер126.txt\nномер127.txt\nномер128.txt\nномер129.txt\nномер130.txt\nномер131.txt\nномер132.txt\nномер133.txt\nномер134.txt\nномер135.txt\nномер136.txt\nномер137.txt\nномер138.txt\nномер139.txt\nномер140.txt\nномер141.txt\nномер142.txt\nномер143.txt\nномер144.txt\nномер145.txt\nномер146.txt\nномер147.txt\nномер148.txt\nномер149.txt\nномер150.txt\nномер151.txt\nномер152.txt\nномер153.txt\nномер154.txt\nномер155.txt\nномер156.txt\nномер157.txt\nномер158.txt\nномер159.txt\nномер160.txt\nномер161.txt\nномер162.txt\nномер163.txt\nномер164.txt\nномер165.txt\nномер166.txt\nномер167.txt\nномер168.txt\nномер169.txt\nномер170.txt\nномер171.txt\nномер172.txt\nномер173.txt\nномер174.txt\nномер175.txt\nномер176.txt\nномер177.txt\nномер178.txt\nномер179.txt\nномер180.txt\nномер181.txt\nномер182.txt\nномер183.txt\nномер184.txt\nномер185.txt\nномер186.txt\nномер187.txt\nномер188.txt\nномер189.txt\nномер190.txt\nномер191.txt\nномер192.txt\nномер193.txt\nномер194.txt\nномер195.txt\nномер196.txt\nномер197.txt\nномер198.txt\nномер199.txt\nномер200.txt",
+  "ok": true,
+  "source": "Источник · Рабочий стол",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 80.97,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n200-rank",
+  "scenario": "Седьмой из них",
+  "precondition": "200 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер7.txt",
+  "observed": "номер7.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 73.35,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n200-refresh",
+  "scenario": "А сейчас?",
+  "precondition": "200 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "номер8.txt",
+  "observed": "номер8.txt",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 81.75,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n200-folder",
+  "scenario": "А разве там не папка Project 90 Day?",
+  "precondition": "200 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Project 90 Day — папка",
+  "observed": "Project 90 Day — папка. В список файлов она не входит.",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 45.12,
+  "peak_rss_kib": 286260
+ },
+ {
+  "id": "n200-isolation",
+  "scenario": "А сейчас?",
+  "precondition": "200 files + folder + hidden + link",
+  "forbidden": [
+   "model",
+   "network",
+   "portal",
+   "launch"
+  ],
+  "expected": "Какой список",
+  "observed": "Какой список и номер перепроверить?",
+  "ok": true,
+  "source": "Источник · Локальные файлы",
+  "profile": "Qt offscreen, no weights",
+  "elapsed_ms": 48.14,
+  "peak_rss_kib": 286260
+ }
+]

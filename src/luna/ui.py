@@ -790,7 +790,7 @@ class Window(QWidget):
                 for line in text.splitlines():
                     safe = html.escape(line)
                     output.append(f'<p><a href="{safe}">{safe}</a></p>' if line in allowed else '<p>'+safe+'</p>')
-            elif user or file_text or source in ('Источник · Firefox · расширение','Источник · Проверка файла'):
+            elif user or file_text or source in ('Источник · Firefox · расширение','Источник · Проверка файла','Источник · Подборка по билету'):
                 output.append('<p>'+html.escape(text).replace('\n','<br>')+'</p>')
             else:
                 doc = QTextDocument()

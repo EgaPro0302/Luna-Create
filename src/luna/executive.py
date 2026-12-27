@@ -189,6 +189,11 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
                   engine.access.preset if engine.access else 'deny')
     if req.attachments or (len(scope)>2 and scope[2]!='Авто'):
         return
+    from .tickets import run as tickets
+    ticket=tickets(engine,req.chat,question,progress,cancelled)
+    if ticket is not None:
+        emit(ticket)
+        return 'Подборка по билету'
     from .amend import edit
     edited=edit(engine,req.chat,question,cancelled,progress)
     if edited is not None:
