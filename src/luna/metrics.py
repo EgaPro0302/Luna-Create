@@ -47,6 +47,8 @@ class Trace:
     model: str = ''
     models: list = field(default_factory=list)
     frames: list = field(default_factory=list)
+    route: str = ''
+    operations: list = field(default_factory=list)
 
     def capture(self,frame):
         self.frames.append(dict(session=getattr(frame,'generation',0),source=frame.source,

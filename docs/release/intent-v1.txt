@@ -1,0 +1,3 @@
+rules {"matrix": {"none": {"none": 17, "code": 0, "firefox": 0}, "code": {"none": 1, "code": 6, "firefox": 0}, "firefox": {"none": 1, "code": 0, "firefox": 5}}, "errors": [8, 9], "p50": 0.015, "p95": 3.84}
+classify {"matrix": {"none": {"none": 11, "code": 3, "firefox": 3}, "code": {"none": 2, "code": 5, "firefox": 0}, "firefox": {"none": 2, "code": 0, "firefox": 4}}, "errors": [3, 4, 18, 20, 22, 24, 25, 28, 29, 30], "p50": 0.59, "p95": 0.75}
+lite {"matrix": {"none": {"none": 9, "code": 1, "firefox": 7}, "code": {"none": 1, "code": 6, "firefox": 0}, "firefox": {"none": 2, "code": 0, "firefox": 4}}, "errors": [3, 4, 8, 9, 14, 16, 23, 24, 25, 27, 30], "p50": 148.935, "p95": 297.18}

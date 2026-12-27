@@ -84,3 +84,6 @@ class Checkpoint:
     def finish(self,outcome,status,**evidence):
         self.data['steps'][-1].update(outcome=outcome,evidence=evidence)
         self.save(status)
+        if trace:=current.get():
+            step=self.data['steps'][-1]
+            trace.operations.append(dict(id=step['operation_id'],effect=step['effect'],outcome=outcome))

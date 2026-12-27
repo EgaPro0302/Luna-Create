@@ -193,6 +193,11 @@ class Window(QWidget):
         from .kit import Shell
         self.kit = Shell(self,Input,Transcript)
         self.input.pasted.connect(self.paste_attachment)
+        from PySide6.QtGui import QShortcut
+        self.diagnostic_once=False
+        self.diagnostic_shortcut=QShortcut('Ctrl+Shift+F12',self)
+        self.diagnostic_shortcut.activated.connect(self.diagnose_next)
+        self.transcripts=set()
         self.unsent = {}
         self.fit_hero()
         last = self.settings.value('chat/'+folder.name,self.settings.value('chat',0,type=int) if folder==self.root else 0,type=int)
@@ -1225,11 +1230,35 @@ class Window(QWidget):
         else:
             self.send()
 
+    def diagnose_next(self):
+        if not self.job:
+            self.diagnostic_once=not self.diagnostic_once
+            self.notice.setText('Диагностика следующего запроса включена.' if self.diagnostic_once else '')
+
+    def transcript_final(self,event_id,text,final=True):
+        # A future speech adapter may only forward a confirmed text event.
+        if not final or not isinstance(text,str) or not text.strip() or len(text)>4000:
+            return False
+        if not isinstance(event_id,str) or not 1<=len(event_id)<=128 or event_id in self.transcripts:
+            return False
+        if self.intro or self.input.toPlainText().strip() or self.paths() or len(self.transcripts)>=4096:
+            return False
+        if self.job and text.strip().casefold() not in ('стоп','останови всё','останови все'):
+            return False
+        self.transcripts.add(event_id)
+        self.input.setPlainText(text)
+        self.send()
+        return True
+
     def send(self):
         started = perf_counter()
         q = self.input.toPlainText().strip()
         if not q and self.paths():
             q = 'Выдели главное в прикреплённых документах.'
+        if self.job and self.job.args and q.casefold().strip(' !.') in ('стоп','останови всё','останови все'):
+            self.input.clear()
+            self.action()
+            return
         if self.job or self.intro or not q:
             return
         import re
@@ -1437,6 +1466,22 @@ class Window(QWidget):
                     if not self.states.get(path,'').startswith('Готово'):
                         self.states[path] = 'Остановлено' if stopped else 'Ошибка чтения'
                 self.show_files()
+        if job.args and self.diagnostic_once:
+            self.diagnostic_once=False
+            from tempfile import NamedTemporaryFile
+            summary={k:metrics[k] for k in ('request_id','task_id','step_id','operation_id',
+                     'total','first_draw','calls','outcome','model') if k in metrics}
+            summary['route']=job.trace.route or ('generation' if metrics['calls'] else 'adapter')
+            summary['steps']=job.trace.operations
+            try:
+                with NamedTemporaryFile('w',dir=self.folder,delete=False) as report:
+                    json.dump(summary,report,ensure_ascii=False,indent=2)
+                os.replace(report.name,self.folder/'diagnostic.json')
+                self.notice.setText((self.notice.text()+' · ' if self.notice.text() else '')+
+                                    'Диагностика сохранена в diagnostic.json')
+                self.notice.setToolTip(str(self.folder/'diagnostic.json'))
+            except OSError:
+                self.notice.setText('Не удалось сохранить диагностику.')
         if job.args and not stopped and not job.error and self.engine.recent:
             self.kit.files.show(job.args[1],self.engine.recent)
         self.kit.send_icon(False)
