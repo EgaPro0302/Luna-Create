@@ -19,6 +19,8 @@ def parse(text):
     blocked = bool(re.search(r'без экрана|не (?:смотри|используй|захватывай) (?:на )?экран',q))
     if re.match(r'^(?:как |что такое |если |не |объясни )',q) and not q.startswith(('как называется','как называются')):
         return Query(blocked=blocked)
+    if re.match(r'^(?:луна,? )?открой .*файл на (?:моем )?рабочем столе',q):
+        q = q.replace('открой','назови',1)
     if re.search(r'\b(?:прочитай|открой|создай|скопируй|переименуй|запиши|удали|замени|сохрани|перемести|исправь)\b',q):
         return Query(blocked=blocked)
     m = re.search(r'(?<![\w.])(?:\*?\.)?(pdf|txt)\b(?!\.\w)|(?<![\w.])(docx?|xlsx?|csv|zip|png|jpe?g|md|json|log|py|go|rs|html|mp[34]|wav)(?=[- ]файл)',q)

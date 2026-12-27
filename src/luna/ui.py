@@ -1527,7 +1527,7 @@ class Window(QWidget):
         self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   '+idle))
         if job.args and (job.error or stopped or job.source and not self.engine.evidence):
             labels = dict(ok='Выполнено', waiting='Нужно уточнение', no_coordinates='Нет координат',
-                          partial='Частично', cancelled='Остановлено', unknown='Нужна сверка',
+                          partial='Частично', cancelled='Остановлено', unknown='Нужна сверка', forbidden='Запрещено',
                           unavailable='Недоступно', error='Ошибка', sent='Передано')
             self.usage.setText(labels.get(metrics['outcome'],'Ответ получен'))
             self.usage.setToolTip(job.source)

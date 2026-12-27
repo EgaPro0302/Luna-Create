@@ -381,6 +381,8 @@ class Engine:
         from .task_state import file_choice,directory_revision
         pending = self.pending_order
         q = question.casefold().replace('ё','е').strip(' .!?')
+        opening_rank = bool(re.fullmatch(
+            r'(?:луна,? )?открой (?:первый|второй|третий|четвертый|пятый|шестой|седьмой|восьмой|девятый|десятый|\d+(?:-й)?) файл на (?:моем )?рабочем столе(?: по имени| по расположению(?: значков)?)?',q))
         if pending and pending['order']=='full':
             if (not paths and mode=='Авто' and q in ('да','давай','из полного','из полного списка')
                     and self.selections.get(key) is pending['listing']):
@@ -402,7 +404,9 @@ class Engine:
                 self.outcome='waiting'
                 emit('Состав каталога или доступ изменился. Укажи номер заново.')
                 return 'Уточнение'
-            question = f"Назови {pending['rank']}-й файл на рабочем столе" + (' по имени' if by_name else ' по расположению значков')
+            opening_rank = pending.get('verb')=='открой'
+            verb = 'Открой' if opening_rank else 'Назови'
+            question = f"{verb} {pending['rank']}-й файл на рабочем столе" + (' по имени' if by_name else ' по расположению значков')
             spec = parse(question)
             q = question.casefold()
             intent = screen_intent(question)
@@ -464,8 +468,9 @@ class Engine:
                 rank=position(q)
                 if (rank and rank.start is not None and rank.start>=0 and rank.stop==rank.start+1
                         and 'файл' in q and not spec.extension):
-                    self.order_prompts[key]=file_choice(self,rank.stop,True)
-                    emit(f'Не могу подтвердить расположение значков. Назвать {rank.stop}-й файл по имени?')
+                    self.order_prompts[key]=dict(file_choice(self,rank.stop,True),verb='открой' if opening_rank else 'назови')
+                    offer = 'Открыть' if opening_rank else 'Назвать'
+                    emit(f'Не могу подтвердить расположение значков. {offer} {rank.stop}-й файл по имени?')
                 else:
                     emit('Не могу подтвердить расположение значков. Могу перечислить файлы по имени.')
                 self.outcome = 'no_coordinates'
@@ -479,12 +484,12 @@ class Engine:
                     return 'Уточнение'
                 ambiguous = (rank and rank.start is not None and rank.start>=0 and
                              rank.stop==rank.start+1 and 'файл' in q and
-                             ('по счету' in q or rank.start>0 and spec.desktop
+                             (opening_rank or 'по счету' in q or rank.start>0 and spec.desktop
                               and not re.search(r'\d|номер|№',q)) and
                              not re.search(r'с конца|измен|из них|по дате|по имени|первых',q))
                 if ambiguous and not spec.extension and key not in self.name_order:
                     self.desktop.inventory.trace = dict(route='clarify',reason='order',seen=0)
-                    self.order_prompts[key] = file_choice(self,rank.stop)
+                    self.order_prompts[key] = dict(file_choice(self,rank.stop),verb='открой' if opening_rank else 'назови')
                     self.selections.pop(key,None)
                     self.receipts.pop(key,None)
                     self.last_files.pop(key,None)
@@ -598,6 +603,17 @@ class Engine:
                         if len(selected_items)==1:
                             self.receipts[key] = selected_items[0]
                             self.last_files[key] = selected_items[0].path
+                    if opening_rank:
+                        from .cards import open_document
+                        item = self.receipts.get(key)
+                        if not item or not inventory.trace.get('complete'):
+                            self.outcome='unavailable'
+                        elif self.access.preset in ('deny','read'):
+                            self.outcome='forbidden'
+                            result='Открытие запрещено настройками доступа.'
+                        else:
+                            result=open_document(self,item)
+                            self.outcome='sent'
                 emit(result)
                 from .vision import selected
                 from .config import model_label
