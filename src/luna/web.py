@@ -334,6 +334,17 @@ def open_url(url,check):
     from urllib.parse import urlsplit
     public_ip(urlsplit(url).hostname)
     check()
+    from .browser import exchange
+    try:
+        # Never retry delivery if the native host may have received this command.
+        response = exchange(dict(op='open',url=url),lambda:False)
+        return ('Firefox создал вкладку. Загрузка не проверена. Для чтения нажми значок Luna Astra.'
+                if response.get('state')=='created' else 'Создание вкладки не подтверждено.')
+    except (FileNotFoundError,ConnectionRefusedError):
+        pass
+    except (OSError,ValueError):
+        return 'Создание вкладки не подтверждено. Повторный запуск остановлен.'
+    check()
     ok,_ = QProcess.startDetached('/usr/bin/firefox',[url])
     return 'Адрес передан Firefox. Загрузка не проверена.' if ok else 'Не удалось запустить Firefox.'
 

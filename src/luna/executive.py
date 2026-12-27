@@ -188,6 +188,11 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
                   engine.access.preset if engine.access else 'deny')
     if req.attachments or (len(scope)>2 and scope[2]!='Авто'):
         return
+    from .browser import answer as browser_answer
+    page = browser_answer(engine,question,cancelled)
+    if page is not None:
+        emit(page)
+        return "Firefox · расширение"
     plan = interpret(question,history)
     if (not plan and history and history[-1][0]=='assistant' and len(history[-1])>2
             and 'Luna Core' in history[-1][2] and history[-1][1].endswith('Какую тему искать в интернете?')

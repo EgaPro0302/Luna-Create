@@ -1,0 +1,29 @@
+{
+  "manifest_version": 2,
+  "name": "Luna Astra",
+  "version": "0.3.0.21",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "astra@luna.local"
+    }
+  },
+  "permissions": [
+    "activeTab",
+    "nativeMessaging"
+  ],
+  "browser_action": {
+    "default_title": "Разрешить Luna чтение этой вкладки или отозвать доступ"
+  },
+  "background": {
+    "scripts": [
+      "bridge.js"
+    ]
+  },
+  "commands": {
+    "_execute_browser_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y"
+      }
+    }
+  }
+}
