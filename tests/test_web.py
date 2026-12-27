@@ -67,6 +67,9 @@ class Public(TestCase):
     @patch('luna.web.open_url')
     @patch('luna.web.fetch')
     def test_number(self,fetch,opening):
+        from luna.windows import DesktopController
+        self.e.desktop.controller=DesktopController(self.e,Mock())
+        self.e.access.settings().setValue('control',True)
         fetch.return_value = {'search':[dict(title='Тема',pageid=i) for i in [3,9]]}
         self.ask('найди ссылки в сети космос')
         web.answer(self.e,2,'открой второй источник',Mock(),lambda:False)
@@ -133,3 +136,36 @@ class Public(TestCase):
             thread.join(2)
             self.assertLess(monotonic()-start,1.5)
             self.assertFalse(any(t.name=='Luna-public-read' for t in threading.enumerate()))
+
+    @patch('luna.web.download')
+    def test_owner_provider(self,download):
+        import json
+        self.e.access.settings().setValue('searxng','https://search.example.org/search')
+        hits = [dict(title='Одинаковые',url=url,content='Не использовать') for url in
+                ['https://localhost/a','https://example.org/a','https://example.org/a','https://example.net/b']]
+        download.side_effect = [json.dumps(dict(results=hits)).encode(),
+                                b'<p>A long paragraph from the linked document, including 47.</p>',TimeoutError()]
+        result = self.ask('Луна, поищи в сети природу')
+        self.assertIn('Прочитано 1 из 2',result)
+        self.assertIn('47',result)
+        self.assertNotIn('Не использовать',result)
+        self.assertEqual(download.call_count,3)
+        self.assertEqual(download.call_args_list[0].args[0],'search.example.org')
+        self.assertIn('format=json',download.call_args_list[0].args[1])
+
+    @patch('luna.web.download',return_value=b'<html>not JSON</html>')
+    def test_no_fallback(self,download):
+        self.e.access.settings().setValue('searxng','https://search.example.org/search')
+        self.assertIn('JSON',self.ask('Загугли историю'))
+        download.assert_called_once()
+        for endpoint in ['https://localhost/search','http://example.org/search','https://example.org/search?q=key']:
+            self.assertFalse(web.provider_url(endpoint))
+
+    def test_url_and_history(self):
+        self.assertTrue(web.safe_url('https://example.org/статья?q=поиск&page=2#часть'))
+        for url in ['https://example.org/?token=test','https://example.org/?q=пароль','https://example.org/%0a']:
+            self.assertFalse(web.safe_url(url))
+        web.remember_sources(self.e,1,'Тема',['https://example.org/'])
+        with patch('luna.web.fetch',side_effect=TimeoutError):
+            self.ask('Загугли историю')
+        self.assertEqual(self.e.web_sources[1][1],'Тема')

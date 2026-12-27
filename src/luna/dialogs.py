@@ -262,10 +262,21 @@ class Settings(Panel):
         for title,value in [('Выключен','off'),('По просьбе','ask'),('Автоматически','auto')]:
             self.internet.addItem(title,value)
         self.internet.setCurrentIndex(max(0,self.internet.findData(parent.engine.access.settings().value('internet','ask'))))
-        form.addRow('Интернет',self.internet)
-        privacy = QLabel('Википедия получает поисковую фразу. Сайты видят сетевой адрес. Автопроверка доступна для версии Firefox.')
-        privacy.setWordWrap(True)
-        form.addRow(privacy)
+        network = QWidget()
+        tabs.addTab(network,'Интернет')
+        privacy = QFormLayout(network)
+        privacy.setSpacing(16)
+        privacy.addRow('Доступ',self.internet)
+        self.searxng = QLineEdit(parent.engine.access.settings().value('searxng','',type=str))
+        self.searxng.setPlaceholderText('https://search.example.org/search')
+        privacy.addRow('SearXNG',self.searxng)
+        for notice in (
+            'Без адреса обычный поиск идёт в русскую Википедию, запрос «изучи пять сайтов» — в Hacker News через Algolia. Для поиска по разным сайтам нужен доверенный публичный сервер SearXNG с поддержкой JSON.',
+            'Поставщик получает тему запроса и может передать её поисковикам. Открываемые сайты видят сетевой адрес. Файлы и история не передаются.',
+            'Режим «Автоматически» проверяет версию Firefox по данным Mozilla. В режиме «По просьбе» скажи «Найди последнюю стабильную версию Firefox».'):
+            label = QLabel(notice)
+            label.setWordWrap(True)
+            privacy.addRow(label)
         self.box.addLayout(form)
         self.previous = QCheckBox('Разрешить поиск в прошлых диалогах только по явной просьбе')
         self.previous.setChecked(s.value('previous',True,type=bool))
@@ -282,6 +293,14 @@ class Settings(Panel):
         self.action('Отмена',self.reject)
         self.action('Сохранить',self.accept,True)
         self.box.addLayout(self.actions)
+
+    def accept(self):
+        from .web import provider_url
+        endpoint = self.searxng.text().strip()
+        if endpoint and not provider_url(endpoint):
+            QMessageBox.warning(self,'Интернет','Укажи адрес вида https://search.example.org/search без ключей и параметров.')
+            return
+        super().accept()
 
     def show_intro(self):
         self.preview=True

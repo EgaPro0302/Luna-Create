@@ -77,3 +77,17 @@ class CoreTest(TestCase):
         self.c.launch.assert_not_called()
         ask(self.e,'Открой VS Code и ви эс код')
         self.c.launch.assert_called_once()
+
+    def test_wait_for_topic(self):
+        import json
+        self.c.launch=Mock(return_value='подтверждено')
+        self.e.access.settings().setValue('control',True)
+        result,source=ask(self.e,'Лун, запусти мне виэскод и Fire Фокс, потом в браузере найди пять источников по теме и открой второй')
+        history=[('assistant',result,source)]
+        hits=[dict(title='Title',url='https://example.'+domain+'/article') for domain in ['org','com','net']]
+        with patch('luna.web.download',return_value=json.dumps(dict(hits=hits))),patch(
+                'luna.web.read_article',return_value='Independent page'),patch('luna.web.open_url',return_value='Передан') as opened:
+            answer,_=ask(self.e,'как поднять порядочность в Доте',history=history)
+            self.assertIn('Прочитано 3 из 3',answer)
+            self.assertEqual(opened.call_args.args[0],hits[1]['url'])
+            self.assertEqual(self.c.launch.call_count,2)

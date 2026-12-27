@@ -189,6 +189,29 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
     if req.attachments or (len(scope)>2 and scope[2]!='Авто'):
         return
     plan = interpret(question,history)
+    if (not plan and history and history[-1][0]=='assistant' and len(history[-1])>2
+            and 'Luna Core' in history[-1][2] and history[-1][1].endswith('Какую тему искать в интернете?')
+            and re.fullmatch(r'(?:тема[ :]+|как |почему |что |кто ).{2,90}',question,re.I)
+            and not re.search('без интернета|не ищи|не открывай|локально',question,re.I)):
+        state = Checkpoint(engine,req.chat,'astra')
+        if (state.data.get('status')=='waiting' and state.data.get('research')
+                and state.data.get('root')==str(engine.tool_root)):
+            from .web import answer
+            key = (req.workspace,req.chat,engine.tool_root)
+            previous = engine.web_sources.get(key)
+            topic = re.sub(r'^тема[ :]+','',question.strip(' ?!.'),flags=re.I)
+            state.begin('search',False)
+            result = answer(engine,key,'В браузере найди, '+topic+', изучи пять сайтов',progress,cancelled)
+            current = engine.web_sources.get(key)
+            ok = current is not None and current is not previous
+            state.finish(SUCCESS if ok else FAILURE,'done' if ok else 'failed')
+            if ok and len(current[2])>=2 and not cancelled():
+                state.begin('open',True,index=2)
+                opened = answer(engine,key,'Открой второй источник',progress,cancelled)
+                state.finish(UNKNOWN,'partial')
+                result += '\n'+opened
+            emit(result or 'Не удалось прочитать источники.')
+            return 'Интернет'
     if not plan and question.casefold().strip(' !?.') in ('проверь запуск','продолжи запуск'):
         state = Checkpoint(engine,req.chat,'astra')
         if (not state.data or state.data.get('root')!=str(engine.tool_root) or

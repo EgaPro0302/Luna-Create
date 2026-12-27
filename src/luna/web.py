@@ -173,11 +173,12 @@ def remember_sources(engine,key,topic,urls,excerpts=()):
 
 def answer(engine,key,text,progress,cancelled):
     q = text.strip(' .!?')
-    match = REQUEST.fullmatch(q)
+    multi = re.fullmatch(r'(?:в браузере )?найди(?: пять источников (?:по теме|про))?[,]? (.+?), изучи (?:хотя бы )?пять сайтов',q,re.I)
+    match = multi or REQUEST.fullmatch(q)
     firefox = re.fullmatch(r'(?:найди (?:последнюю )?стабильную версию firefox(?:,? укажи дату и официальный источник)?|когда вышла последняя версия firefox)',q,re.I)
     direct = re.fullmatch(r'(прочитай|открой|перескажи)(?: сайт| ссылку)? (https://[^ ]+)',q,re.I)
     follow = re.fullmatch(r'(?:а )?(?:теперь только про|что тогда было в) ([а-яё -]{3,48})',q,re.I)
-    opening = re.fullmatch(r'открой (первый|второй|третий) источник',q,re.I)
+    opening = re.fullmatch(r'открой (первый|второй|третий|четвертый|четвёртый|пятый)(?: источник| результат)?',q,re.I)
     pair = re.fullmatch(r'сравни(?: сведения из)?(?: статьи| две статьи)? (https://\S+) (?:и |с )?(https://\S+)',q,re.I)
     again = re.fullmatch(r'сравни(?: сведения из)? (?:этих двух статей|эти статьи|первые два источника|источники)',q,re.I)
     if not any((match,firefox,direct,follow,opening,pair,again)):
@@ -188,13 +189,14 @@ def answer(engine,key,text,progress,cancelled):
     if firefox and policy!='auto' and not q.lower().startswith('найди'):
         return 'Нужны свежие данные. Скажи «Найди последнюю стабильную версию Firefox».'
     previous = engine.web_sources.get(key)
+    if (opening or direct and direct[1].casefold()=='открой') and engine.access.preset in ('deny','read'):
+        return 'Открытие браузера запрещено в настройках доступа.'
     if opening or follow or again:
         if not previous or time.monotonic()-previous[0]>900:
             return 'Сначала уточни тему или запроси новый список источников.'
     if again:
         return compare(previous[3],previous[2])
-    if not opening:
-        engine.web_sources.pop(key,None)
+
     topic = match[1] if match else ''
     if follow:
         if not previous[1]:
@@ -202,24 +204,34 @@ def answer(engine,key,text,progress,cancelled):
         topic = previous[1]+' '+follow[1]
     if match or follow:
         topic = re.sub(r',? (?:и объясни коротко|но не открывай браузер)$','',topic,flags=re.I)
-        topic = dated_topic(topic)
+        topic = dated_topic(topic.strip(' «»“”"'))
         if not topic:
+            engine.web_sources.pop(key,None)
             return 'Что поискать в интернете?'
         if not re.fullmatch(r'[а-яёa-z0-9 -]{2,100}',topic,re.I) or PRIVATE.search(topic):
             return 'Укажи короткую публичную тему без личных данных, путей и имён файлов.'
+    endpoint = engine.access.settings().value('searxng','',type=str)
     deadline = time.monotonic()+18
     def check():
-        if cancelled() or mode(engine.access)!=policy:
+        if (cancelled() or mode(engine.access)!=policy
+                or engine.access.settings().value('searxng','',type=str)!=endpoint):
             raise InterruptedError
         if time.monotonic()>deadline:
             raise TimeoutError
+    def launch(url):
+        controller = getattr(getattr(engine,'desktop',None),'controller',None)
+        if controller:
+            with controller.action('Открытие ссылки в Firefox',cancelled) as guard:
+                guard()
+                return open_url(url,check)
+        return 'Нет доступа к управлению браузером.'
     try:
         check()
         if opening:
-            index = ('первый','второй','третий').index(opening[1].casefold())
+            index = ('первый','второй','третий','четвертый','пятый').index(opening[1].casefold().replace('ё','е'))
             if index>=len(previous[2]):
                 return 'В списке нет такого номера.'
-            return open_url(previous[2][index],check)
+            return launch(previous[2][index])
         if pair:
             urls = pair.groups()
             if not all(map(safe_url,urls)):
@@ -241,8 +253,12 @@ def answer(engine,key,text,progress,cancelled):
             if not safe_url(url):
                 return 'Нужна публичная HTTPS-ссылка без параметров и личных данных.'
             if direct[1].casefold()=='открой':
-                return open_url(url,check)
+                return launch(url)
             return article(engine,key,url,check)
+        if multi and not endpoint:
+            return general_search(engine,key,'',topic,False,progress,check)
+        if endpoint:
+            return general_search(engine,key,endpoint,topic,'найди ссылки' in q.casefold(),progress,check)
         progress('','Ищу в русской Википедии')
         check()
         hits = fetch(dict(list='search',srsearch=topic,srlimit=3,srprop=''),check)['search']
@@ -297,7 +313,14 @@ def answer(engine,key,text,progress,cancelled):
 
 def safe_url(url):
     from urllib.parse import urlsplit
-    if not re.fullmatch(r'https://[a-z0-9.-]{3,180}(?:/[a-zA-Z0-9_./~-]{0,300})?',url):
+    from urllib.parse import parse_qsl,unquote
+    if not isinstance(url,str) or len(url)>1800 or not re.fullmatch(
+            r'https://[a-z0-9.-]{3,180}(?:/[\w./~%+-]*)?(?:\?[\w=&%+.-]+)?(?:#[\w.-]*)?',url):
+        return False
+    if re.search(r'%(?![a-fA-F0-9]{2})',url) or re.search(r'[\x00-\x20\\@]',unquote(url.split('?')[0])):
+        return False
+    if any(k not in ('q','page','lang','curid','id','hl') or not re.fullmatch(r'[\w .-]{1,100}',v)
+           or PRIVATE.search(v) for k,v in parse_qsl(urlsplit(url).query,keep_blank_values=True)):
         return False
     host = urlsplit(url).hostname
     return bool(host and re.fullmatch(r'(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,24}',host)
@@ -354,7 +377,7 @@ def read_article(url,check):
             if tag=='p' and self.current is not None:
                 line = ' '.join(''.join(self.current).split())
                 if len(line)>45:
-                    self.rows.append(line[:480])
+                    self.rows.append(line[:1800])
                 self.current = None
 
         def handle_data(self,data):
@@ -362,17 +385,87 @@ def read_article(url,check):
                 self.current.append(data)
 
     address = urlsplit(url)
-    body = download(address.hostname,quote(address.path or '/'),check,'text/html')
+    body = download(address.hostname,quote(address.path or '/',safe='/%')+('?' + quote(address.query,safe='=&%+') if address.query else ''),check,'text/html')
     parser = Paragraphs()
     parser.feed(body.decode('utf-8'))
     parser.close()
     check()
-    return '\n'.join(parser.rows[:2])
+    return '\n'.join(parser.rows)[:16000]
 
 
 def article(engine,key,url,check):
     body = read_article(url,check)
     if not body:
         return 'Не нашла доступных абзацев. Содержимое страницы не подтверждено.'
-    remember_sources(engine,key,'',(url,),(body,))
-    return 'Фрагменты страницы\n'+body+'\n'+url
+    if key not in engine.web_sources:
+        remember_sources(engine,key,'',(url,),(body,))
+    return 'Фрагменты страницы\n'+body[:2000]+'\n'+url
+
+
+def provider_url(value):
+    from urllib.parse import urlsplit
+    return safe_url(value) and value.endswith('/search') and urlsplit(value).path=='/search'
+
+
+def general_search(engine,key,endpoint,topic,links,progress,check):
+    """The owner chooses a provider. The response cannot change its own endpoint."""
+    from urllib.parse import urlsplit
+    if endpoint and not provider_url(endpoint):
+        return 'Проверь адрес SearXNG в настройках интернета.'
+    provider = urlsplit(endpoint or 'https://hn.algolia.com/api/v1/search')
+    label = 'SearXNG' if endpoint else 'Hacker News · Algolia'
+    progress('','Ищу через '+provider.hostname)
+    check()
+    path = provider.path+'?'+urlencode(dict(q=topic,language='ru',format='json',safesearch=1))
+    try:
+        if not endpoint:
+            path = provider.path+'?'+urlencode(dict(query=topic,tags='story',hitsPerPage=15))
+        results = json.loads(download(provider.hostname,path,check,'application/json'))['results' if endpoint else 'hits']
+    except (ValueError,TypeError,KeyError) as error:
+        return 'Поиск '+label+' недоступен. Проверь поддержку JSON. '+(str(error) if type(error) is ValueError else '')
+    if not isinstance(results,list):
+        return 'Поставщик не вернул список результатов.'
+    urls,titles,texts = [],[],[]
+    for row in results[:40]:
+        if not isinstance(row,dict):
+            continue
+        url = row.get('url')
+        title = row.get('title')
+        if not (isinstance(url,str) and safe_url(url) and isinstance(title,str)) or url in urls:
+            continue
+        if any(urlsplit(old).hostname==urlsplit(url).hostname for old in urls):
+            continue
+        urls.append(url)
+        titles.append(' '.join(title.split())[:180])
+        if len(urls)==5:
+            break
+    if not urls:
+        return 'Нет подходящих публичных HTTPS-ссылок. Попробуй другую тему или настрой SearXNG.'
+    from concurrent.futures import ThreadPoolExecutor,as_completed
+    def read(url):
+        check()
+        try:
+            return read_article(url,check)
+        except InterruptedError:
+            raise
+        except (OSError,ValueError,HTTPException):
+            check()
+            return ''
+    texts = ['']*len(urls)
+    if not links:
+        with ThreadPoolExecutor(max_workers=2,thread_name_prefix='LunaWeb') as pool:
+            jobs = {pool.submit(read,url):i for i,url in enumerate(urls)}
+            for job in as_completed(jobs):
+                texts[jobs[job]] = job.result()
+                progress('',f'Прочитано {sum(bool(t) for t in texts)} из {len(urls)}')
+    check()
+    lines = []
+    terms = [t.casefold() for t in topic.split() if len(t)>2]
+    for index,(title,url,body) in enumerate(zip(titles,urls,texts),1):
+        paragraphs = body.splitlines()
+        best = max(paragraphs,key=lambda line:sum(t in line.casefold() for t in terms),default='')
+        lines.append(f'{index}. {title} · {urlsplit(url).hostname}\n'+(best[:750] or 'Не прочитано')+'\n'+url)
+    if not links and not any(texts):
+        return 'Страницы не прочитаны. Предыдущий список сохранён.'
+    remember_sources(engine,key,topic,urls,texts)
+    return f'{label} · Прочитано {sum(bool(t) for t in texts)} из {len(urls)}\n\n'+'\n\n'.join(lines)
