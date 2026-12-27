@@ -1,4 +1,4 @@
-"""Public sources only. No browser cookies, model-generated queries or redirects."""
+"""Public sources only. No browser cookies, model-generated queries or automatic redirects."""
 import ipaddress
 import json
 import re
@@ -44,6 +44,12 @@ def fetch(params,check):
     return json.loads(download(HOST,path,check,'application/json'))['query']
 
 
+class Redirect(ValueError):
+    def __init__(self,location):
+        self.location=location
+        super().__init__('Источник требует перехода на другую страницу.')
+
+
 def download(host,path,check,mime):
     from threading import Event,Thread
     conn = PublicConnection(host,timeout=4)
@@ -71,6 +77,8 @@ def download(host,path,check,mime):
         conn.request('GET',path,headers={'User-Agent':AGENT,'Accept-Encoding':'identity'})
         with conn.getresponse() as response:
             check()
+            if response.status in (301,302,303,307,308) and mime=='text/html':
+                raise Redirect(response.getheader('Location',''))
             if response.status!=200:
                 raise ValueError(f'Источник недоступен (HTTP {response.status}).')
             if response.headers.get_content_type()!=mime or response.getheader('Content-Encoding','identity')!='identity':
@@ -242,7 +250,10 @@ def answer(engine,key,text,progress,cancelled):
             for i,url in enumerate(urls):
                 check()
                 progress('',f'Читаю источник {i+1} из 2')
-                texts.append(read_article(url,check))
+                final=[]
+                texts.append(read_article(url,check,final))
+                if final:
+                    urls=(*urls[:i],final[0],*urls[i+1:])
             check()
             remember_sources(engine,key,'',urls,texts)
             return compare(texts,urls)
@@ -325,7 +336,7 @@ def safe_url(url):
     host = urlsplit(url).hostname
     return bool(host and re.fullmatch(r'(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,24}',host)
                 and not host.endswith(('.local','.internal','.localhost','.home','.lan'))
-                and not re.search(r'[a-zA-Z0-9_-]{32,}',urlsplit(url).path))
+                and not re.search(r'[a-zA-Z0-9_]{32,}',urlsplit(url).path))
 
 
 def open_url(url,check):
@@ -366,7 +377,7 @@ def release(engine,key,check):
     return f'Firefox {version} · {date}\nMozilla\n'+'\n'.join(urls)
 
 
-def read_article(url,check):
+def read_article(url,check,final=None):
     from html.parser import HTMLParser
     from urllib.parse import urlsplit,quote
     class Paragraphs(HTMLParser):
@@ -395,8 +406,28 @@ def read_article(url,check):
             if not self.skip and self.current is not None:
                 self.current.append(data)
 
-    address = urlsplit(url)
-    body = download(address.hostname,quote(address.path or '/',safe='/%')+('?' + quote(address.query,safe='=&%+') if address.query else ''),check,'text/html')
+    from urllib.parse import urljoin
+    seen=set()
+    for _ in range(3):
+        check()
+        if url in seen or not safe_url(url):
+            raise ValueError('Непроверенный адрес или цикл переходов.')
+        seen.add(url)
+        address=urlsplit(url)
+        path=quote(address.path or '/',safe='/%')
+        if address.query:
+            path+='?'+quote(address.query,safe='=&%+')
+        try:
+            body=download(address.hostname,path,check,'text/html')
+            break
+        except Redirect as move:
+            if not move.location or any(ord(c)<33 for c in move.location):
+                raise ValueError('Некорректный адрес перехода.')
+            url=urljoin(url,move.location)
+    else:
+        raise ValueError('Слишком много переходов.')
+    if final is not None:
+        final.append(url)
     parser = Paragraphs()
     parser.feed(body.decode('utf-8'))
     parser.close()
@@ -405,7 +436,9 @@ def read_article(url,check):
 
 
 def article(engine,key,url,check):
-    body = read_article(url,check)
+    final=[]
+    body = read_article(url,check,final)
+    url=final[-1] if final else url
     if not body:
         return 'Не нашла доступных абзацев. Содержимое страницы не подтверждено.'
     if key not in engine.web_sources:
@@ -430,21 +463,27 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
     path = provider.path+'?'+urlencode(dict(q=topic,language='ru',format='json',safesearch=1))
     try:
         if not endpoint:
-            path = provider.path+'?'+urlencode(dict(query=topic,tags='story',hitsPerPage=15))
+            path = provider.path+'?'+urlencode(dict(query=topic,tags='story',hitsPerPage=35))
         results = json.loads(download(provider.hostname,path,check,'application/json'))['results' if endpoint else 'hits']
     except (ValueError,TypeError,KeyError) as error:
         return 'Поиск '+label+' недоступен. Проверь поддержку JSON. '+(str(error) if type(error) is ValueError else '')
     if not isinstance(results,list):
         return 'Поставщик не вернул список результатов.'
     urls,titles,texts = [],[],[]
+    def group(url):
+        return '.'.join(urlsplit(url).hostname.split('.')[-2:])
     for row in results[:40]:
         if not isinstance(row,dict):
             continue
         url = row.get('url')
         title = row.get('title')
+        if isinstance(url,str) and url.startswith('http://'):
+            url='https://'+url[7:]
+        if isinstance(url,str) and re.search(r'\.(?:pdf|zip|jpg|png|mp4)(?:[?#]|$)',url,re.I):
+            continue
         if not (isinstance(url,str) and safe_url(url) and isinstance(title,str)) or url in urls:
             continue
-        if any(urlsplit(old).hostname==urlsplit(url).hostname for old in urls):
+        if any(group(old)==group(url) for old in urls):
             continue
         urls.append(url)
         titles.append(' '.join(title.split())[:180])
@@ -456,21 +495,29 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
     def read(url):
         check()
         try:
-            return read_article(url,check)
+            final=[]
+            body=read_article(url,check,final)
+            return body,final[-1] if final else url
         except InterruptedError:
             raise
         except (OSError,ValueError,HTTPException):
             check()
-            return ''
+            return '',url
     texts = ['']*len(urls)
     if not links:
         with ThreadPoolExecutor(max_workers=2,thread_name_prefix='LunaWeb') as pool:
             jobs = {pool.submit(read,url):i for i,url in enumerate(urls)}
             for job in as_completed(jobs):
-                texts[jobs[job]] = job.result()
+                i=jobs[job]
+                texts[i],urls[i] = job.result()
                 progress('',f'Прочитано {sum(bool(t) for t in texts)} из {len(urls)}')
     check()
     lines = []
+    used=set()
+    for i,url in enumerate(urls):
+        if group(url) in used:
+            texts[i]=''
+        used.add(group(url))
     terms = [t.casefold() for t in topic.split() if len(t)>2]
     for index,(title,url,body) in enumerate(zip(titles,urls,texts),1):
         paragraphs = body.splitlines()

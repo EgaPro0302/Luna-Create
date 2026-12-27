@@ -169,3 +169,17 @@ class Public(TestCase):
         with patch('luna.web.fetch',side_effect=TimeoutError):
             self.ask('Загугли историю')
         self.assertEqual(self.e.web_sources[1][1],'Тема')
+
+    @patch('luna.web.download')
+    def test_follow_public_only(self,download):
+        body=b'<p>A verified paragraph, independent from the text of the search result.</p>'
+        download.side_effect=[web.Redirect('/a-long-path-with-real-words-and-dashes/article?q=text'),body]
+        result=self.ask('прочитай https://example.org/a')
+        self.assertIn('verified',result)
+        self.assertIn('/article?q=text',self.e.web_sources[1][2][0])
+        for url in ['https://localhost/a','http://example.org/a','https://127.0.0.1/a','https://example.org/?token=x']:
+            download.reset_mock()
+            download.side_effect=[web.Redirect(url)]
+            with self.assertRaises(ValueError):
+                self.ask('прочитай https://example.org/a')
+            download.assert_called_once()
