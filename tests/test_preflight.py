@@ -85,3 +85,18 @@ class LaunchGuardTests(TestCase):
         self.ask('Открой Firefox и VS Code')
         self.launch.assert_called_once()
         self.assertEqual(self.e.outcome,'partial')
+
+    def test_composition(self):
+        for clause,index in [('затем найди источники и открой третий',3),
+                             ('потом в браузере поищи пять сайтов по теме и открой 4-й результат',4),
+                             ('далее найди пять источников по теме и открой первый источник',1)]:
+            plan=interpret('Запусти Firefox и Kate, '+clause,[])
+            self.assertEqual(plan.targets,('firefox','kate'))
+            self.assertEqual(plan.research,index)
+        self.assertEqual(interpret('Открой Kate и Firefox, если оба установлены',[]).both,True)
+        self.assertNotEqual(interpret('Запусти Firefox, затем найди сайты и открой 99-й',[]).kind,'launch')
+
+    def test_desktop_alias(self):
+        for q in ['Пожалуйста, открой VS Code','Луна, можешь мне запустить VS Code?']:
+            self.assertEqual(interpret(q,[]).targets,('code',))
+        self.assertEqual(interpret('Мне нужен браузер, открой Firefox',[]).targets,('firefox',))

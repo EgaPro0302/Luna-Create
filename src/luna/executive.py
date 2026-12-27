@@ -23,7 +23,7 @@ class Plan:
     kind: str
     targets: tuple = ()
     both: bool = False
-    research: bool = False
+    research: int = 0
 
 
 def normalize(name):
@@ -63,9 +63,19 @@ def resolve(name):
         return '?'
 
 
+ORDINALS = ('первый','второй','третий','четвертый','пятый')
+SEARCH_STEP = re.compile(
+    r'(?:,? (?:а затем|затем|далее|потом|и) |, )(?:в (?:браузере|интернете) )?'
+    r'(?:найди|поищи) (?:(?:пять|5) )?(?:источники|источников|сайты|сайтов|страницы|страниц)'
+    r'(?: по теме)?(?:,? (?:и|затем|потом) )открой (\w+)(?:-й)?(?: источник| результат| сайт)?$')
+CONDITION = re.compile(r',? (?:только )?если (?:есть (?:оба|обе|все)|(?:оба|обе|все) (?:есть|установлены|доступны))$')
+
+
 def interpret(text,history):
     q = ' '.join(text.casefold().replace('ё','е').split()).strip(' .!?')
     q = re.sub(r'^(?:(?:луна?|luna|привет)[!,]? )+', '',q)
+    q = re.sub(r'^(?:пожалуйста|мне нужен (?:браузер|редактор)|мне нужна программа),? ', '',q)
+    q = re.sub(r'^(можно|можешь) мне (открыть|запустить) ',r'\1 \2 ',q)
     if q in ('как тебя зовут','кто ты','как твое имя','назови себя','ты кто'):
         return Plan('identity')
     if re.fullmatch(r'(?:а )?(?:конкретнее,? )?(?:какая (?:ты |у тебя |именно |твоя )?модель|какая модель (?:активна|загружена)|назови свою модель)',q):
@@ -87,15 +97,21 @@ def interpret(text,history):
     if not m:
         return
     body = m[1] or m[2]
-    suffix = ', потом в браузере найди пять источников по теме и открой второй'
-    research = body.endswith(suffix)
-    body = body.removesuffix(suffix)
-    cond = ', только если есть обе'
-    both = body.endswith(cond)
-    body = body.removesuffix(cond)
+    research=0
+    if step:=SEARCH_STEP.search(body):
+        rank=step[1]
+        if rank in ORDINALS:
+            research=ORDINALS.index(rank)+1
+        elif rank in ('1','2','3','4','5'):
+            research=int(rank)
+        else:
+            return Plan('unclear')
+        body=body[:step.start()]
+    both=bool(CONDITION.search(body))
+    body=CONDITION.sub('',body)
     if re.search(r'[./:"«»“”]|^(?:файл|(?:мой )?проект|папку|сайт|ссылку|документ) ',body):
         return
-    if body=='код, ой, нет, только браузер':
+    if re.search(r'\b(?:ой|нет|только если|кроме|или|либо)\b',body):
         return Plan('unclear')
     if (' и ' in body and not all(any(normalize(part) in map(normalize,variants) for variants in ALIASES.values())
                                      for part in body.split(' и ')) and (exact:=resolve(body)) and exact!='?'):
@@ -104,7 +120,7 @@ def interpret(text,history):
     targets = []
     for part in parts:
         if part.startswith(('не запускай ','не открывай ')):
-            continue
+            return Plan('unclear')
         app = resolve(part)
         if app=='?':
             return Plan('unclear')
@@ -247,11 +263,19 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
             current = engine.web_sources.get(key)
             ok = current is not None and current is not previous
             state.finish(SUCCESS if ok else FAILURE,'done' if ok else 'failed')
-            if ok and len(current[2])>=2 and not cancelled():
-                state.begin('open',True,index=2)
-                opened = answer(engine,key,'Открой второй источник',progress,cancelled)
+            rank=state.data['research']
+            if ok and 1<=rank<=min(len(current[2]),len(ORDINALS)) and not cancelled():
+                state.begin('open',True,index=rank)
+                opened = answer(engine,key,'Открой '+ORDINALS[rank-1]+' источник',progress,cancelled)
                 state.finish(UNKNOWN,'partial')
+                engine.outcome='unknown'
                 result += '\n'+opened
+            elif ok:
+                state.save('partial',reason='missing_rank')
+                result+=f'\nВ выдаче нет результата №{rank}.'
+                engine.outcome='partial'
+            else:
+                engine.outcome='unavailable'
             emit(result or 'Не удалось прочитать источники.')
             return 'Интернет'
     if not plan and question.casefold().strip(' !?.') in ('проверь запуск','продолжи запуск'):
