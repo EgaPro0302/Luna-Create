@@ -240,6 +240,10 @@ def direct_read(question):
     return re.fullmatch(r'(?:прочитай|покажи) (?:файл )?([\w-]+(?: [\w-]+)*\.(?:txt|md|csv|log|json|pdf|docx|xlsx))[.!]?',question,re.I)
 
 
+from .metrics import span
+
+
+@span('file_tool')
 def perform(engine, client, question, chat, emit, progress, cancelled):
     progress('', 'Анализ запроса')
     key = (engine.folder,chat,engine.tool_root)

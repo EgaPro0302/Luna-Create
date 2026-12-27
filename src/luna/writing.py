@@ -21,6 +21,22 @@ def prepare(client, model, operand, cancelled):
         return operand[1:end]
     if literal:
         return operand
+    facts=re.fullmatch(r'(\d+|'+'|'.join(structure.NUMBERS)+r') (?:интересных )?факт(?:а|ов)? (?:о|об|про) (.+)',operand,re.I)
+    if facts:
+        count=facts[1].casefold()
+        n=int(count) if count.isdigit() else structure.NUMBERS[count]
+        if not 1<=n<=32:
+            raise ValueError('Укажи от 1 до 32 фактов.')
+        if cancelled():
+            raise InterruptedError
+        prompt='Напиши '+operand+'. Каждый факт — отдельное конкретное утверждение без повторов и вступления.'
+        result=structure.generate(client,model,[dict(role='user',content=prompt)],('list',n,1))
+        rows=[re.sub(r'^\d+[.)]\s*','',line).strip() for line in result.splitlines()]
+        keys=[tuple(re.findall(r'[а-яёa-z0-9]+',s.casefold())) for s in rows]
+        if (len(set(keys))!=n or len(rows)!=n or any(len(set(k))<4 for k in keys)
+                or re.search(r'(?i)</?think|\x00|\x60{3}|^вот факты',result)):
+            raise ValueError('Не удалось подтвердить число разных фактов. Записи не было.')
+        return result
     if not creative(operand):
         return operand
     spec = structure.shape('Напиши '+operand)
@@ -53,6 +69,19 @@ def prepare(client, model, operand, cancelled):
 
 
 def explicit(question,last):
+    create=re.fullmatch(r'создай (?:на рабочем столе )?(?:новый )?(?:текстовый )?файл '
+        r'(?:«([^«»]+)»|"([^"]+)")(?: на рабочем столе)? и (?:запиши|напиши|помести)'
+        r'(?: туда| в него)?\s*:?\s+(.+)',question,re.I|re.S)
+    if create:
+        name=create[1] or create[2]
+        if not re.fullmatch(r'[\w-]+(?: [\w-]+)*(?:\.txt)?',name,re.I):
+            raise ValueError('Укажи простое имя текстового файла без пути.')
+        if not name.lower().endswith('.txt'):
+            name+='.txt'
+        operand=create[3]
+        if re.search(r'мои заметки|экспорт|содержимое|скопируй|(?:,| и) (?:не |открой|удали|запусти)',operand,re.I):
+            raise ValueError('Уточни текст и дополнительные действия отдельно.')
+        return 'create_file',name,operand
     for pattern,tool in ((CREATE,'create_file'),(REPLACE,'write_file'),(APPEND,'append_file')):
         match = pattern.fullmatch(question)
         if match:

@@ -269,3 +269,65 @@ class DesktopInventory:
             return result
         result = title+('\n'.join(labels) or 'Совпадений нет.')
         return result
+
+
+ARCHIVES=('.zip','.rar','.7z','.tar','.tgz','.tar.gz','.tar.xz','.tar.bz2',
+          '.tbz2','.txz','.gz','.bz2','.xz','.zst','.tar.zst')
+
+
+def grouped(engine,key,text,cancelled):
+    """Keep immutable top-level names, never infer an openable selection."""
+    from .task_state import directory_revision
+    from .desk_query import parse
+    q=' '.join(text.lower().replace('ё','е').split()).strip(' !?.')
+    initial=('на рабочем столе' in q and re.search(r'\bпап(?:ки|ок)\b',q)
+             and re.search(r'\bфайл(?:ы|ов)\b',q) and not re.search(r'подпап|в папке|сколько|только|кроме|без |по имени|сначала',q)
+             and re.match(r'(?:покажи|расскажи|перечисли|назови|что|какие)\b',q)
+             and not re.search(r'открой|запусти|создай|удали|окна|приложени',q)
+             and not any((parse(q).visual,parse(q).extension,parse(q).deep)))
+    archives=re.fullmatch(r'(?:а )?сколько (?:среди них|из них|в этом списке) архивов',q)
+    expand=q in ('покажи еще','раскрой список','покажи все')
+    previous=engine.groups.pop(key,None)
+    if not initial and not archives and not (expand and previous):
+        return
+    if not engine.desktop or not engine.access:
+        raise ValueError('Нужен доступ к списку рабочего стола.')
+    revision=directory_revision(engine)
+    if initial:
+        engine.selections.pop(key,None)
+        inv=engine.desktop.inventory
+        rows=inv.list(text,cancelled,overview=True,objects=True)
+        if isinstance(rows,str):
+            engine.outcome='partial'
+            return rows
+        folders=tuple(n for n,d in rows if d)
+        files=tuple(n for n,d in rows if not d and not n.lower().endswith('.desktop'))
+        if revision is not None and revision!=directory_revision(engine):
+            raise ValueError('Каталог изменился. Запроси список заново.')
+        previous=(engine.access.generation,revision,folders,files,False)
+    elif not previous or revision is None or previous[:2]!=(engine.access.generation,revision):
+        engine.outcome='waiting'
+        return 'Нет актуального списка с тем же доступом. Показать папки и файлы заново?'
+    if cancelled():
+        raise InterruptedError
+    _,_,folders,files,subset=previous
+    archives=bool(archives or subset)
+    if revision is not None:
+        engine.groups[key]=previous
+    if archives:
+        names=tuple(n for n in files if n.casefold().endswith(ARCHIVES))
+        groups=[('Архивы',names)]
+    else:
+        groups=[('Папки',folders),('Файлы',files)]
+    limit=5000 if expand or revision is None else 7
+    lines=[]
+    for title,names in groups:
+        lines.append(f'{title} ({len(names)})')
+        lines.extend(names[:limit])
+        if len(names)>limit:
+            lines.append(f'Показано {limit} из {len(names)}.')
+    if any(len(names)>limit for _,names in groups):
+        lines.append('Чтобы раскрыть список, скажи «Покажи все».')
+        if archives:
+            engine.groups[key]=(*previous[:4],True)
+    return '\n'.join(lines)

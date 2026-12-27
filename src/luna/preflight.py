@@ -80,18 +80,39 @@ def command(raw,task):
     from .selection import position
     from .executive import CONDITION
     q=re.sub(r'^(?:луна|luna)[,!]?\s+','',raw.strip(),flags=re.I)
+    # Vocatives and fillers are syntax only outside literal operands.
+    if not re.search(r'[/:«»"\n]',q):
+        q=re.sub(r',\s*(?:луна|luna|пожалуйста)(?:,|(?=[.!?]*$))', '', q, flags=re.I)
+        q=re.sub(r'^(?:пожалуйста|луна|luna),?\s+', '', q,flags=re.I)
+    indirect=re.fullmatch(r'(?:мне бы|хочу|можно мне|мне надо) (?:сейчас )?'
+        r'(?:(?:редактор(?: кода)?|приложение|программу|браузер) )?'
+        r'(?:открыть|запустить)(?:,? (?:ну )?т(?:от|у|о),? котор(?:ый|ая|ое))? (.+?)[.!?]*',q,re.I)
+    if indirect:
+        q='Открой '+indirect[1]
     if re.match(r'^как (?:мне )?(?:открыть|запустить)\b',q,re.I):
         return Command(raw,task,'instruction',None,target=q.split()[-1].strip('?'))
     if re.match(r'^[«“"`].*(?:открой|запусти)',q,re.I):
         return Command(raw,task,'quote',None)
     veto=re.fullmatch(r'не (?:открывай|запускай) (.+?),? а (открой|запусти) (.+?)[!?.]*',q,re.I)
     denied=()
+    amended=re.fullmatch(r'(открой|запусти) (.+?),\s*(?:ой,?\s*)?(?:лучше|точнее|вернее) (.+?),\s*(.+?) не (?:открывай|запускай)[.!?]*',q,re.I)
+    if amended:
+        denied=(_app(amended[4]),)
+        if not denied[0] or _app(amended[2])!=denied[0] or _app(amended[3]) in (None,*denied):
+            return Command(raw,task,'conflict',None,forbidden=denied)
+        q=amended[1]+' '+amended[3]
     if veto:
         denied=(_app(veto[1]),)
         if not denied[0] or not _app(veto[3]) or _app(veto[3]) in denied:
             return Command(raw,task,'conflict',None,forbidden=denied)
         q=veto[2]+' '+veto[3]
-    prepared=prepare(q if veto else raw)
+    prepared=prepare(q if veto or amended or indirect or q!=raw.strip() else raw)
+    if indirect and (not prepared or re.search(r'\b(?:не|если|отмена|стоп|кроме)\b',q,re.I)):
+        return Command(raw,task,'conflict',None)
+    if indirect and re.fullmatch(r'[\w +#()-]+',indirect[1]):
+        from .executive import resolve
+        if not resolve(indirect[1]):
+            return Command(raw,task,'ambiguous',None,'открой',indirect[1],missing='application')
     # Quoted object names are data. Only the leading imperative authorizes dispatch.
     quoted=re.fullmatch(r'(открой|запусти) (?:приложение )?(?:«([^«»]+)»|"([^"]+)")[.!?]*',q,re.I)
     if quoted:

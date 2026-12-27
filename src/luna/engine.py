@@ -33,6 +33,7 @@ class Engine:
         self.receipt = None
         self.pending_plan = self.completed_plan = None
         self.selections = {}
+        self.groups = {}
         self.web_sources = {}
         self.order_prompts = {}
         self.topic_prompts = {}
@@ -58,7 +59,7 @@ class Engine:
         self.interrupted = None
 
     def forget_chat(self,chat):
-        for mapping in (self.web_sources,self.selections,self.receipts,self.last_files,self.order_prompts,self.topic_prompts,self.checkpoints):
+        for mapping in (self.groups,self.web_sources,self.selections,self.receipts,self.last_files,self.order_prompts,self.topic_prompts,self.checkpoints):
             for key in tuple(mapping):
                 if key[:2]==(self.folder,chat):
                     del mapping[key]
@@ -297,6 +298,10 @@ class Engine:
                     emit('Доступ изменился. Укажи приложения заново.')
                     return 'Уточнение'
                 question=re.split(r',? (?:только )?если ',original.original,flags=re.I)[0]+', только если есть обе'
+            if previous.get('order')=='application' and previous['generation']==getattr(self.access,'generation',None):
+                from .executive import resolve
+                if re.fullmatch(r'[\w +#()-]{2,64}',question) and resolve(question) not in (None,'?'):
+                    question='Открой '+question
             if previous.get('order')=='rank':
                 from .selection import position
                 from .task_state import directory_revision
@@ -320,6 +325,11 @@ class Engine:
             return 'Уточнение'
         if self.pending_order and self.pending_order.get('order')=='condition':
             self.pending_order=None
+        if cmd.missing=='application':
+            self.order_prompts[turn_key]=dict(order='application',command=cmd,generation=getattr(self.access,'generation',None))
+            self.outcome='waiting'
+            emit('Как точно называется приложение в меню KDE?')
+            return 'Уточнение'
         if prepared is None:
             self.outcome='waiting'
             emit('Ничего не запускаю. Нужна инструкция или запуск конкретного приложения?')
@@ -344,6 +354,12 @@ class Engine:
                     question=url_request
                 self.pending_order=None
         if not paths and (len(scope)==2 or scope[2]=='Авто'):
+            from .inventory import grouped
+            with span('directory'):
+                result=grouped(self,turn_key,question,cancelled)
+            if result is not None:
+                emit(result)
+                return 'Рабочий стол'
             from .example import handle
             result=handle(self,turn_key,question,cancelled,progress)
             if result is not None:
@@ -768,7 +784,8 @@ class Engine:
                 from .tools import perform, needs_planner
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
                     return source
-            history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
+            with span('history'):
+                history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,1800 if spec else self.output,extracts)
             if spec:
                 status(used)
