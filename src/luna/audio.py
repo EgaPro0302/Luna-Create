@@ -34,10 +34,17 @@ class Voice(QProcess):
         self.timer.timeout.connect(self.feed)
         self.started.connect(self.begin)
         self.finished.connect(self.deleteLater)
-        self.errorOccurred.connect(self.deleteLater)
+        self.errorOccurred.connect(self.failed)
         # PulseAudio volume units are cubic. The UI slider specifies linear PCM gain.
         self.start(player,['--raw','--format=s16le','--rate=48000','--channels=2',
                            '--latency-msec=45','--volume='+str(round(65536*(volume/100)**(1/3)))])
+
+    def failed(self,error):
+        self.timer.stop()
+        if self.state()!=QProcess.NotRunning:
+            self.kill()
+        else:
+            self.deleteLater()
 
     def begin(self):
         self.start_time=monotonic()
@@ -87,10 +94,13 @@ def read_cues():
 class Sound(QObject):
     def __init__(self,parent):
         super().__init__(parent)
+        self.closed=False
         self.player = shutil.which('paplay')
         self.cues = read_cues()
 
     def play(self,name,volume):
+        if self.closed or sum(v.state()!=QProcess.NotRunning for v in self.findChildren(Voice))>=3:
+            return
         if self.player and volume>0 and name in self.cues:
             try:
                 # Preserve the established startup level independently of UI clicks.
@@ -106,6 +116,7 @@ class Sound(QObject):
             voice.soften()
 
     def shutdown(self):
+        self.closed=True
         for voice in self.findChildren(Voice):
             voice.timer.stop()
             if voice.state()!=QProcess.NotRunning:

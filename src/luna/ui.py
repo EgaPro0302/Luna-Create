@@ -193,6 +193,9 @@ class Window(QWidget):
         from .resources import ResourceManager
         self.engine.resources = ResourceManager(self.engine)
         self.engine.resources.thread.start()
+        self.idle_check=QTimer(self,interval=5000)
+        self.idle_check.timeout.connect(self.trim_idle)
+        self.idle_check.start()
         from .kit import Shell
         self.kit = Shell(self,Input,Transcript)
         self.input.pasted.connect(self.paste_attachment)
@@ -210,6 +213,21 @@ class Window(QWidget):
         self.reload(last if self.db.execute('SELECT 1 FROM chats WHERE id=?',(last,)).fetchone() else None)
         self.input.setFocus()
         self.start(None)
+
+    def trim_idle(self):
+        if self.job or self.closing:
+            return
+        from .resources import GIB,memory
+        available=self.engine.resources.load.available
+        if available is None or available>=2*GIB or memory().get('MemAvailable',2*GIB)>=2*GIB:
+            return
+        # The GUI owns job creation. Do not wait for a server in the GUI thread.
+        for server in (self.engine.vision,self.engine):
+            if server and server.process and server.process.poll() is None and not server.serving:
+                server.interrupt()
+                if server is self.engine:
+                    self.state.setText('○   Модель выгружена · мало памяти')
+                break
 
     def toggle_sidebar(self):
         if self.engine.desktop.controller.busy or self.engine.screen.state=='Активно':
@@ -1604,6 +1622,7 @@ class Window(QWidget):
             self.notice.setText('Не удалось сохранить диагностику.')
 
     def closeEvent(self,event):
+        self.idle_check.stop()
         self.screen_timer.stop()
         self.kit.files.clear()
         self.engine.desktop.controller.stop.set()

@@ -16,6 +16,17 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
         for i in range(100):
             QTest.qWait(10)
             if not w.job:break
+        from luna.resources import Load,GIB
+        from unittest.mock import Mock
+        w.engine.resources.load=Load(available=GIB)
+        with patch.object(w.engine,'process',Mock()),patch.object(w.engine,'interrupt') as interrupt:
+            w.engine.process.poll.return_value=None
+            with patch('luna.resources.memory',return_value={'MemAvailable':4*GIB}):
+                w.trim_idle()
+                interrupt.assert_not_called()
+            with patch('luna.resources.memory',return_value={'MemAvailable':GIB}):
+                w.trim_idle()
+                interrupt.assert_called_once()
         tasks=w.engine.tasks=Tasks(['Поиск','Документы'])
         tasks.scope=w.folder,w.chat
         QTest.keyClick(w.input,Qt.Key_J,Qt.ControlModifier|Qt.ShiftModifier)
