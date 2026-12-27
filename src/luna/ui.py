@@ -827,6 +827,9 @@ class Window(QWidget):
                 doc.setDefaultFont(self.view.font())
                 doc.setMarkdown(text,QTextDocument.MarkdownNoHTML)
                 output.append(doc.toHtml().split('<body',1)[1].split('>',1)[1].split('</body>')[0])
+            if (not user and file_text and text.endswith('Чтобы раскрыть список, скажи «Покажи все».')
+                    and self.history[-1][1]==text):
+                output.append('<p><a href="expand:files">Раскрыть весь список</a></p>')
             if user:
                 self.actions[mid] = text
                 output.append(f'<p><a style="color:#b3a7ca;font-size:12px;text-decoration:none" href="edit:{mid}">Изменить</a> · '
@@ -897,6 +900,10 @@ class Window(QWidget):
         bar.setValue(bar.maximum() if follow else position)
 
     def link(self,url):
+        if url.toString()=='expand:files' and not self.job and not self.paths() and not self.input.toPlainText().strip():
+            self.input.setPlainText('Покажи ещё')
+            self.send()
+            return
         if url.scheme() in ('https','http'):
             from .web import mode,safe_url,active_urls
             record=self.engine.web_sources.get((self.engine.folder,self.chat,self.engine.tool_root))

@@ -48,3 +48,23 @@ class Actions(TestCase):
         rows=[row for i in range(25) for row in [('user',f'Назови число {i}',''),('assistant',str(i),'')]]
         self.assertEqual(relevant_pairs(rows,'Почему лёд плавает?'),[])
         self.assertEqual(relevant_pairs(rows,'Поясни последнее'),rows[-2:])
+
+    @patch('PySide6.QtCore.QProcess.startDetached',return_value=(True,1))
+    def test_grid(self,run):
+        d=self.root/'Desktop'
+        d.mkdir()
+        setup(self.e,d)
+        self.e.access.grant(d)
+        (d/'aaa.desktop').touch()
+        (d/'bbb').mkdir()
+        for i in range(1,41):
+            (d/f'item{i}.txt').touch()
+        ask(self.e,'Назови файлы на рабочем столе')
+        self.assertIn('40. item40.txt',ask(self.e,'Покажи ещё')[0])
+        for q in ('Открой седьмой видимый значок на рабочем столе',
+                  'Открой седьмой файл по расположению значков на рабочем столе'):
+            ask(self.e,q)
+            self.assertEqual(self.e.outcome,'no_coordinates')
+            run.assert_not_called()
+        ask(self.e,'Открой седьмой файл по имени на рабочем столе')
+        run.assert_called_once_with('/usr/bin/xdg-open',[str(d/'item7.txt')])

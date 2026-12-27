@@ -239,6 +239,14 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
     reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
     count = re.fullmatch(r'(?:а )?сколько (?:их|всего|там)(?: всего| файлов)?',q)
     all_names = re.fullmatch(r'(?:а )?(?:покажи|назови|перечисли)(?: теперь)? (?:все|все имена|весь список)',q)
+    expand = q in ('покажи еще','раскрой список')
+    if expand:
+        listing=engine.selections.get(key)
+        if not isinstance(listing,Listing) or listing.generation!=engine.access.generation:
+            raise ValueError('Запроси список файлов заново.')
+        items=fresh(engine,listing,cancelled)
+        engine.selections[key]=Listing(listing.query,items,items,listing.generation)
+        return f'Всего файлов — {len(items)}\n'+'\n'.join(f'{i}. {item.path}' for i,item in enumerate(items,1))
     explicit = re.search(r'из этих (?:\*?\.)?(txt|pdf)\b',q)
     if not (count or all_names or reading or explicit or order_question(q)):
         return

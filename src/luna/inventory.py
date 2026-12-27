@@ -164,6 +164,8 @@ class DesktopInventory:
                         if not is_dir and (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1):
                             trace['unsafe'] += 1
                             continue
+                        if files and name.casefold().endswith('.desktop'):
+                            continue
                         if (dirs and not is_dir) or (files and is_dir) or needle not in name.casefold():
                             continue
                         if folder and q.startswith('есть ли') and needle!=name.casefold():

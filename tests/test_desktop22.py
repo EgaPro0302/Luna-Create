@@ -43,7 +43,7 @@ class Desktop22(TestCase):
         (self.root/'.hidden').touch()
         (self.root/'shortcut.desktop').touch()
         text = self.ask('Какие файлы на рабочем столе?')
-        self.assertIn('5 из 41',text)
+        self.assertIn('5 из 40',text)
         self.assertEqual(self.ask('Какой седьмой файл на рабочем столе по имени?'),'item7.txt')
         self.screen.collect.assert_not_called()
         self.agent.vision.analyze.assert_not_called()

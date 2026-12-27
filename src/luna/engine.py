@@ -412,8 +412,19 @@ class Engine:
         from .task_state import file_choice,directory_revision
         pending = self.pending_order
         q = question.casefold().replace('ё','е').strip(' .!?')
+        if (mode=='Авто' and not paths and re.search(r'\b(?:значок|значка|иконку)\b',q)
+                and re.search(r'рабочем столе|по расположению',q)):
+            self.outcome='no_coordinates'
+            emit('Нет точных координат значков. Укажи имя документа или выбери его из списка файлов.')
+            return 'Уточнение'
+        q=re.sub(r' файл (по имени|по расположению(?: значков)?) (на (?:моем )?рабочем столе)$',r' файл \2 \1',q)
         opening_rank = self.command.verb=='открой' and bool(re.fullmatch(
             r'(?:луна,? )?открой (?:первый|второй|третий|четвертый|пятый|шестой|седьмой|восьмой|девятый|десятый|\d+(?:-й)?) файл на (?:моем )?рабочем столе(?: по имени| по расположению(?: значков)?)?',q))
+        if (mode=='Авто' and not paths and self.command.verb=='открой' and 'рабочем столе' in q
+                and 'файл' in q and not opening_rank and not re.search(r'\.\w+',q)):
+            self.outcome='waiting'
+            emit('Уточни номер файла и порядок, например «Открой седьмой файл на рабочем столе по имени».')
+            return 'Уточнение'
         if pending and pending['order']=='full':
             if (not paths and mode=='Авто' and q in ('да','давай','из полного','из полного списка')
                     and self.selections.get(key) is pending['listing']):
@@ -577,6 +588,7 @@ class Engine:
             from .cards import opening
             opened = opening(self,key,question,cancelled)
             if opened:
+                self.outcome='sent'
                 emit(opened)
                 return 'Локальные файлы'
             if self.tool_root and self.approve and len(question)<=1200:
