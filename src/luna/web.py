@@ -188,13 +188,15 @@ def navigation(text):
     verb = r'(?:открой|запусти|(?:можешь|можно) открыть)'
     m=re.fullmatch(r'(?:луна,? )?(?:пожалуйста,? )?'+verb+
                    r' (?:мне )?(?:([\w -]{2,24}) и (?:там )?(?:открой )?)?(?:сайт |ссылку )?'
-                   r'(википедию|википедия|wikipedia|https://\S+)(?: в (?:браузере )?([\w -]{2,24}))?'
+                   r'(википедию|википедия|wikipedia|soundcloud|саундклауд|https://\S+)(?: в (?:браузере )?([\w -]{2,24}))?'
                    r'(?:,? пожалуйста)?',text.strip(' !?.'),re.I)
     if not m or (m[1] and m[3]):
         return
     name = normalize(m[1] or m[3] or '')
     if name and name not in BROWSERS:
         return
+    if m[2].casefold() in ('soundcloud','саундклауд'):
+        return 'https://soundcloud.com/',BROWSERS.get(name)
     return (m[2] if '://' in m[2] else 'https://ru.wikipedia.org/', BROWSERS.get(name))
 
 
@@ -219,6 +221,11 @@ def remember_sources(engine,key,topic,urls,excerpts=()):
 
 def answer(engine,key,text,progress,cancelled):
     q = text.strip(' .!?')
+    previous=engine.web_sources.get(key)
+    go=re.fullmatch(r'(?:луна,? )?(?:какая (?:сейчас )?|найди )стабильн(?:ая версия|ую версию) go',q,re.I)
+    cpp=re.fullmatch(r'(?:луна,? )?найди и открой сайт (?:по|про) [cс]\+\+ для новичка',q,re.I)
+    if previous and (go or cpp or re.match(r'^(?:луна,? )?(?:найди|поищи|новая тема|сменим тему|теперь про|а теперь про|загугли)\b',q,re.I)):
+        previous[4].active=False
     target = navigation(text)
     restore = re.fullmatch(r'вернись к теме (.{2,100})',q,re.I)
     multi = re.fullmatch(r'(?:в браузере )?найди(?: пять источников (?:по теме|про))?[,]? (.+?), изучи (?:хотя бы )?пять сайтов',q,re.I)
@@ -230,7 +237,7 @@ def answer(engine,key,text,progress,cancelled):
     opening = re.fullmatch(r'открой (первый|второй|третий|четвертый|четвёртый|пятый|шестой|седьмой|восьмой|девятый|десятый)(?: источник| результат)?',q,re.I)
     pair = re.fullmatch(r'сравни(?: сведения из)?(?: статьи| две статьи)? (https://\S+) (?:и |с )?(https://\S+)',q,re.I)
     again = re.fullmatch(r'сравни(?: сведения из)? (?:этих двух статей|эти статьи|первые два источника|источники)',q,re.I)
-    if not any((target,restore,match,firefox,direct,follow,opening,pair,again)):
+    if not any((go,cpp,target,restore,match,firefox,direct,follow,opening,pair,again)):
         return
     engine.outcome='unavailable'
     previous = engine.web_sources.get(key)
@@ -240,6 +247,9 @@ def answer(engine,key,text,progress,cancelled):
     policy = mode(engine.access)
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
         return 'У меня нет доступа к сети для этого запроса.'
+    if go and policy!='auto' and not re.search('найди',q,re.I):
+        engine.outcome='waiting'
+        return 'Для проверки на go.dev скажи «Найди стабильную версию Go».'
     if firefox and policy!='auto' and not q.lower().startswith('найди'):
         return 'Нужны свежие данные. Скажи «Найди последнюю стабильную версию Firefox».'
     if restore:
@@ -248,7 +258,7 @@ def answer(engine,key,text,progress,cancelled):
             engine.outcome='ok'
             return previous[1]+'\n'+'\n'.join(f'{i}. {url}' for i,url in enumerate(previous[2],1))
         return 'Нет сохранённого списка по этой теме.'
-    if (target or opening or direct and direct[1].casefold()=='открой') and engine.access.preset in ('deny','read'):
+    if (cpp or target or opening or direct and direct[1].casefold()=='открой') and engine.access.preset in ('deny','read'):
         return 'Открытие браузера запрещено в настройках доступа.'
     if previous and (opening or again or follow) and not active:
         return 'Нет результатов нового поиска. Для прошлого списка скажи «Вернись к теме '+previous[1]+'».'
@@ -296,6 +306,26 @@ def answer(engine,key,text,progress,cancelled):
         return 'Нет доступа к управлению браузером.'
     try:
         check()
+        if go:
+            return stable_go(engine,key,check)
+        if cpp:
+            for url in ('https://metanit.com/cpp/tutorial/1.1.php','https://ravesli.com/urok-1-vvedenie-v-programmirovanie/'):
+                final=[]
+                try:
+                    body=read_article(url,check,final)
+                except InterruptedError:
+                    raise
+                except (ValueError,OSError,HTTPException):
+                    continue
+                if (re.search(r'[cс]\+\+',body,re.I) and len(re.findall('[а-я]',body))>150
+                        and re.search('основ|введени|начал|перв|урок|представляет',body,re.I)):
+                    dest=final[-1] if final else url
+                    if not dest.startswith(('https://metanit.com/','https://ravesli.com/')):
+                        continue
+                    check()
+                    remember_sources(engine,key,'C++',(dest,),(body,))
+                    return launch(dest)+'\n'+dest
+            return 'Не удалось подтвердить вводный материал на русском языке.'
         if target:
             return launch(*target)
         if opening:
@@ -554,13 +584,16 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
         return 'Проверь адрес SearXNG в настройках интернета.'
     provider = urlsplit(endpoint or 'https://hn.algolia.com/api/v1/search')
     label = 'SearXNG' if endpoint else 'Hacker News · Algolia'
-    progress('','Ищу через '+provider.hostname)
+    universal=not endpoint and re.search('[а-яё]',topic,re.I)
+    if universal:
+        label='DuckDuckGo Lite'
+    progress('','Ищу через '+label)
     check()
     path = provider.path+'?'+urlencode(dict(q=topic,language='ru',format='json',safesearch=1))
     try:
         if not endpoint:
             path = provider.path+'?'+urlencode(dict(query=topic,tags='story',hitsPerPage=35))
-        results = json.loads(download(provider.hostname,path,check,'application/json'))['results' if endpoint else 'hits']
+        results = public_results(topic,check) if universal else json.loads(download(provider.hostname,path,check,'application/json'))['results' if endpoint else 'hits']
     except (ValueError,TypeError,KeyError) as error:
         return 'Поиск '+label+' недоступен. Проверь поддержку JSON. '+(str(error) if type(error) is ValueError else '')
     if not isinstance(results,list):
@@ -581,7 +614,7 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
             continue
         # Algolia may fall back to unrelated popular stories. Filter its
         # default results before requesting a third-party page.
-        if not endpoint:
+        if not endpoint and not universal:
             terms=[word for word in re.findall(r'\w+',topic.casefold())
                    if len(word)>=3 and word not in ('как','что','для','или','the','and','with')]
             haystack=(title+' '+url).casefold()
@@ -608,12 +641,14 @@ def read_results(engine,key,topic,links,progress,check,urls,titles,label,*,chapt
         try:
             final=[]
             body=read_article(url,check,final)
-            return body,final[-1] if final else url
+            return body,final[-1] if final else url,True
         except InterruptedError:
             raise
         except (OSError,ValueError,HTTPException):
             check()
-            return '',url
+            return '',url,False
+    found=len(urls)
+    loaded=readable=0
     texts = ['']*len(urls)
     if not links:
         with ThreadPoolExecutor(max_workers=2,thread_name_prefix='LunaWeb') as pool:
@@ -625,13 +660,15 @@ def read_results(engine,key,topic,links,progress,check,urls,titles,label,*,chapt
                 jobs = {pool.submit(read,urls[i]):i for i in range(start,end)}
                 for job in as_completed(jobs):
                     i=jobs[job]
-                    texts[i],urls[i] = job.result()
+                    texts[i],urls[i],ok = job.result()
+                    loaded+=int(ok)
+                    readable+=int(bool(texts[i]))
                     progress('',f'Прочитано {sum(bool(t) for t in texts)} из {end}')
                 for i in range(start,end):
                     domain=group(urls[i])
                     if domain in used:
                         texts[i]=''
-                    elif texts[i]:
+                    elif texts[i] and (chapters or relevant(topic,texts[i])):
                         used.add(domain)
                 start=end
             # Keep provider order, including failed pages that precede a backup.
@@ -646,6 +683,58 @@ def read_results(engine,key,topic,links,progress,check,urls,titles,label,*,chapt
     if not links and not any(texts):
         return 'Страницы не прочитаны.'+(' Предыдущий список сохранён.' if key in engine.web_sources else '')
     remember_sources(engine,key,topic,urls,texts)
-    if not links and sum(bool(t) for t in texts)<5:
+    if not links and len(used)<5:
         engine.outcome='partial'
-    return f'{label} · Найдено {len(urls)} · Прочитано {sum(bool(t) for t in texts)} из {len(urls)}\n\n'+'\n\n'.join(lines)
+    count=0 if links else len(used)
+    return f'{label} · Найдено {found} · Загружено {loaded} · Прочитано {readable} из {len(urls)} · Релевантно {count}\n\n'+'\n\n'.join(lines)
+
+
+def public_results(topic,check):
+    """Read public links without cookies, tracking URLs or script execution."""
+    from html.parser import HTMLParser
+    from urllib.parse import parse_qs,urlsplit
+    rows=[]
+    class Links(HTMLParser):
+        active=False
+        def handle_starttag(self,tag,attrs):
+            if tag!='a':
+                return
+            a=dict(attrs)
+            self.active=a.get('class')=='result-link'
+            if self.active:
+                url=a.get('href') or ''
+                parts=urlsplit(url)
+                if parts.hostname=='duckduckgo.com':
+                    url=parse_qs(parts.query).get('uddg',[''])[0]
+                rows.append(dict(url=url,title=''))
+        def handle_data(self,data):
+            if self.active:
+                rows[-1]['title']+=data
+        def handle_endtag(self,tag):
+            if tag=='a':
+                self.active=False
+    data=download('lite.duckduckgo.com','/lite/?'+urlencode({'q':topic}),check,'text/html')
+    parser=Links()
+    parser.feed(data.decode())
+    parser.close()
+    return rows
+
+
+def relevant(topic,text):
+    keys={word[:5] for word in re.findall(r'\w+',topic.casefold())
+          if len(word)>=3 and word not in ('почему','для','the','как','что','когда','где','это')}
+    return bool(text) and (not keys or sum(k in text.casefold() for k in keys)>=min(2,len(keys)))
+
+
+def stable_go(engine,key,check):
+    from datetime import date
+    data=json.loads(download('go.dev','/dl/?mode=json',check,'application/json'))
+    versions=[row['version'] for row in data if row.get('stable') is True
+              and re.fullmatch(r'go\d+\.\d+(?:\.\d+)?',row.get('version',''))]
+    if not versions:
+        return 'Не удалось подтвердить стабильную версию Go.'
+    latest=max(versions,key=lambda v:tuple(map(int,v[2:].split('.'))))
+    check()
+    url='https://go.dev/dl/'
+    remember_sources(engine,key,'Go',(url,))
+    return f'Go {latest[2:]} · проверено {date.today().isoformat()}\n{url}'

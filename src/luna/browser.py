@@ -109,7 +109,10 @@ def answer(engine,text,cancelled):
         state=response.get('state')
         engine.outcome={'permission':'waiting','requested':'sent','selected':'partial',
                         'switched':'ok','ready':'ok','playing':'ok','paused':'ok'}.get(state,'unavailable')
-        return STATES.get(state,STATES['unavailable'])
+        message=STATES.get(state,STATES['unavailable'])
+        if command=='read':
+            message+=' Для отдельной публичной версии скажи «Прочитай сайт» и укажи публичный HTTPS-адрес.'
+        return message
     paragraphs=response.get('text','').splitlines()
     if command=='find':
         engine.outcome='ok'

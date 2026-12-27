@@ -68,3 +68,17 @@ class Actions(TestCase):
             run.assert_not_called()
         ask(self.e,'Открой седьмой файл по имени на рабочем столе')
         run.assert_called_once_with('/usr/bin/xdg-open',[str(d/'item7.txt')])
+
+    def test_public(self):
+        from luna import web
+        self.assertEqual(web.navigation('Открой SoundCloud')[0],'https://soundcloud.com/')
+        key=(self.e.folder,1,self.e.tool_root)
+        web.remember_sources(self.e,key,'раньше',['https://example.org/']*3)
+        web.answer(self.e,key,'Новая тема',Mock(),lambda:False)
+        with patch('luna.web.open_url') as tool:
+            ask(self.e,'Открой третий')
+            tool.assert_not_called()
+        with patch('luna.web.read_article',return_value='Текст о погоде'):
+            web.read_results(self.e,key,'извержения вулканов',False,Mock(),lambda:None,
+                             [f'https://site{i}.org/' for i in range(6)],['A']*6,'Test')
+            self.assertNotEqual(self.e.outcome,'ok')
