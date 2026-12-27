@@ -30,6 +30,17 @@ with TemporaryDirectory() as tmp, patch('luna.engine.Engine.start'):
         send('Какой седьмой файл на моём рабочем столе?', 'Нужно уточнение')
         send('Какой по расположению седьмой файл?', 'Нет координат')
         send('Сколько будет 7+5?', 'Выполнено')
+        desk=Path(tmp)/'Desktop'
+        desk.mkdir()
+        for i in range(1,41):
+            (desk/f'item{i}.txt').touch()
+        w.engine.tool_root=str(desk)
+        w.engine.desktop.inventory.root=desk
+        w.engine.access.grant(desk,['list'])
+        send('Назови файлы на рабочем столе','Выполнено')
+        send('Седьмой из них','Нужно уточнение')
+        send('Да','Выполнено')
+        assert w.history[-1][1]=='item7.txt'
         with patch.object(w.engine,'answer',side_effect=ValueError('Ошибка проверки')):
             send('Проверка', 'Ошибка')
     finally:

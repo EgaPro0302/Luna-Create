@@ -1693,120 +1693,125 @@
   {
    "id": "link208",
    "fromNode": "ui",
-   "toNode": "startup"
+   "toNode": "selection"
   },
   {
    "id": "link209",
    "fromNode": "ui",
-   "toNode": "storage"
+   "toNode": "startup"
   },
   {
    "id": "link210",
    "fromNode": "ui",
-   "toNode": "transcript"
+   "toNode": "storage"
   },
   {
    "id": "link211",
    "fromNode": "ui",
-   "toNode": "viewer"
+   "toNode": "transcript"
   },
   {
    "id": "link212",
    "fromNode": "ui",
-   "toNode": "vision"
+   "toNode": "viewer"
   },
   {
    "id": "link213",
    "fromNode": "ui",
-   "toNode": "visuals"
+   "toNode": "vision"
   },
   {
    "id": "link214",
    "fromNode": "ui",
-   "toNode": "web"
+   "toNode": "visuals"
   },
   {
    "id": "link215",
-   "fromNode": "viewer",
-   "toNode": "documents"
+   "fromNode": "ui",
+   "toNode": "web"
   },
   {
    "id": "link216",
    "fromNode": "viewer",
-   "toNode": "pdf_reader"
+   "toNode": "documents"
   },
   {
    "id": "link217",
-   "fromNode": "vision",
-   "toNode": "capture"
+   "fromNode": "viewer",
+   "toNode": "pdf_reader"
   },
   {
    "id": "link218",
    "fromNode": "vision",
-   "toNode": "config"
+   "toNode": "capture"
   },
   {
    "id": "link219",
    "fromNode": "vision",
-   "toNode": "desk_query"
+   "toNode": "config"
   },
   {
    "id": "link220",
    "fromNode": "vision",
-   "toNode": "engine"
+   "toNode": "desk_query"
   },
   {
    "id": "link221",
    "fromNode": "vision",
-   "toNode": "file_tools"
+   "toNode": "engine"
   },
   {
    "id": "link222",
    "fromNode": "vision",
-   "toNode": "metrics"
+   "toNode": "file_tools"
   },
   {
    "id": "link223",
    "fromNode": "vision",
-   "toNode": "native_backend"
+   "toNode": "metrics"
   },
   {
    "id": "link224",
    "fromNode": "vision",
-   "toNode": "qwen35"
+   "toNode": "native_backend"
   },
   {
    "id": "link225",
    "fromNode": "vision",
-   "toNode": "screen_detail"
+   "toNode": "qwen35"
   },
   {
    "id": "link226",
    "fromNode": "vision",
-   "toNode": "tools"
+   "toNode": "screen_detail"
   },
   {
    "id": "link227",
+   "fromNode": "vision",
+   "toNode": "tools"
+  },
+  {
+   "id": "link228",
    "fromNode": "visuals",
    "toNode": "router"
   },
   {
-   "id": "link228",
+   "id": "link229",
    "fromNode": "web",
    "toNode": "memory"
   },
   {
-   "id": "link229",
+   "id": "link230",
    "fromNode": "windows",
    "toNode": "applications"
   },
   {
-   "id": "link230",
+   "id": "link231",
    "fromNode": "windows",
    "toNode": "catalog"
   },
   {
-   "id": "link231",
+   "id": "link232",
    "fromNode": "writing",
    "toNode": "structure"
   }

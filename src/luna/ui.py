@@ -17,6 +17,7 @@ from .startup import Intro, preferences
 from .audio import Sound
 from .icons import icon
 from .engine import Engine
+from .selection import ConfirmList
 from .instance import Instance
 from .router import ASSETS
 from .storage import database
@@ -107,6 +108,10 @@ class Job(QThread):
                 self.engine.approve = self.ask
                 self.source = self.engine.answer(*self.args,self.piece.emit,self.usage.emit,self.isInterruptionRequested,self.progress.emit,request_id=self.request_id)
                 self.outcome = getattr(self.engine,"outcome","ok")
+        except ConfirmList as prompt:
+            self.outcome='waiting'
+            self.source='Уточнение'
+            self.piece.emit(str(prompt))
         except InterruptedError:
             self.cancelled = True
         except Exception as exc:

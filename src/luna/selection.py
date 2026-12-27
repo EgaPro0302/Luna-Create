@@ -104,6 +104,11 @@ class Listing:
     generation: int = 0
 
 
+class ConfirmList(ValueError):
+    # Existing non-Qt clients already treat selection outside a preview as a ValueError.
+    pass
+
+
 def fresh(engine,entries,cancelled,*,aggregate=False):
     if not isinstance(entries,Listing):
         return entries
@@ -262,6 +267,11 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         if referred:
             entries = shown
             if not entries[pick]:
+                if (not reading and pick.start is not None and pick.start>=0
+                        and pick.stop==pick.start+1 and original.items[pick]):
+                    engine.order_prompts[key]=dict(listing=original,rank=pick.stop,order='full',
+                                                   generation=original.generation)
+                    raise ConfirmList(f'Показано {len(shown)} из {len(original.items)}. Назвать №{pick.stop} из полного списка?')
                 raise ValueError('В показанном списке нет такого номера. Запроси полный список.')
         if count:
             return str(len(entries))

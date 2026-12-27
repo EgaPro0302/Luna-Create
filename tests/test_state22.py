@@ -43,3 +43,14 @@ class State22(TestCase):
             text,_=ask(self.e,'Тема: биология',history=[('assistant','Иная формулировка','')])
         self.assertIn('биология',web.call_args.args[2])
         self.assertIn('изучи пять',web.call_args.args[2])
+
+    def test_preview_confirmation(self):
+        for i in range(40):
+            (self.root/f'z{i}.pdf').touch()
+        ask(self.e,'Назови файлы на рабочем столе')
+        with self.assertRaisesRegex(ValueError,'полн'):
+            ask(self.e,'Седьмой из них')
+        self.assertEqual(ask(self.e,'Да')[0],FILES[6])
+        (self.root/'item0.py').touch()
+        with self.assertRaisesRegex(ValueError,'изменил'):
+            ask(self.e,'Второй из них')

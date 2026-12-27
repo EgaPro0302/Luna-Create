@@ -381,6 +381,19 @@ class Engine:
         from .task_state import file_choice,directory_revision
         pending = self.pending_order
         q = question.casefold().replace('ё','е').strip(' .!?')
+        if pending and pending['order']=='full':
+            if (not paths and mode=='Авто' and q in ('да','давай','из полного','из полного списка')
+                    and self.selections.get(key) is pending['listing']):
+                from .selection import fresh
+                if not self.access or self.access.generation!=pending['generation']:
+                    raise ValueError('Доступ изменился. Запроси список заново.')
+                listing=fresh(self,pending['listing'],cancelled)
+                item=listing[pending['rank']-1]
+                self.receipts[key]=item
+                self.last_files[key]=item.path
+                emit(item.path)
+                return 'Локальные файлы'
+            pending=None
         by_name=q in ('по имени','по названию','да, по имени') or (
             q in ('да','давай','покажи') and pending)
         if not paths and mode=='Авто' and pending and (by_name or q in ('по расположению','по расположению значков','на экране')):

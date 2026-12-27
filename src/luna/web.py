@@ -189,6 +189,7 @@ BROWSERS = {
 
 def navigation(text):
     """Match the whole request. One URL delivery also starts the requested browser."""
+    text=re.sub(r',?\s+пожалуйста[.!?]*$','',text.strip(),flags=re.I)
     verb = r'(?:открой|запусти|(?:можешь|можно) открыть)'
     m=re.fullmatch(r'(?:луна,? )?(?:пожалуйста,? )?'+verb+
                    r' (?:мне )?(?:([\w -]{2,24}) и (?:открой )?)?(?:сайт |ссылку )?'
