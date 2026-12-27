@@ -33,17 +33,31 @@ def normalize(name):
 
 ALIASES = {
     'code': ('vs code','вс код','ви эс код','ви эс code','vs код','всcode',
-             'visual studio code','визуал студио код','вижуал студио код','мЫ сщву'),
+             'visual studio code','визуал студио код','вижуал студио код','мы сщву'),
     'firefox': ('fire fox','фаер фокс','файр фокс','фаирфокс','fireфокс','фаер fox','лису','ашкуащч'),
     'kcalc': ('калькулятор','kcalc','кей кальк'),
     'dolphin': ('долфин','дельфин','dolphin'),
+    'konsole': ('консоль','konsole'),
+    'telegram': ('telegram','телеграм','телеграмм'),
+    'discord': ('discord','дискорд'),
     'kate': ('кейт','kate'),
 }
 
 
 def resolve(name):
     key = normalize(name)
-    return next((app for app,aliases in ALIASES.items() if key in map(normalize,aliases)),None)
+    from .catalog import entries
+    alias = next((app for app,aliases in ALIASES.items() if key in map(normalize,aliases)),None)
+    if alias in ('code','firefox','kate','dolphin','kcalc'):
+        return alias
+    if key in ('code','код','браузер','браузерслисой'):
+        return
+    matches = [ident for ident,item in entries().items()
+               if any(normalize(alias or name)==normalize(n) for n in item.names)]
+    if len(matches)==1:
+        return 'desktop:'+matches[0]
+    if matches or alias:
+        return '?'
 
 
 def interpret(text,history):
@@ -80,12 +94,16 @@ def interpret(text,history):
         return
     if body=='код, ой, нет, только браузер':
         return Plan('unclear')
+    if ' и ' in body and (exact:=resolve(body)) and exact!='?':
+        return Plan('launch',(exact,),both,research)
     parts = re.split(r'(?:,? (?:и|затем|потом|and) |, )(?:открой |запусти )?',body)
     targets = []
     for part in parts:
         if part.startswith(('не запускай ','не открывай ')):
             continue
         app = resolve(part)
+        if app=='?':
+            return Plan('unclear')
         if not app:
             if len(parts)>1 or part in ('код','code') or (q.startswith('запусти ') and part!='браузер'):
                 return Plan('unclear')
@@ -115,10 +133,12 @@ def execute(engine,req,plan,cancelled,progress):
     if not engine.access or not engine.desktop or engine.access.preset in ('deny','read'):
         raise ValueError('Управление запрещено в настройках доступа.')
     from .applications import installed
-    if plan.both and not all(map(installed,plan.targets)):
+    from .catalog import entries,verified
+    if plan.both and not all(verified(entries().get(t[8:])) if t.startswith('desktop:') else installed(t)
+                             for t in plan.targets):
         return 'Доступны не все приложения. Запуск отменён.', 'Программы'
     state = Checkpoint(engine,req.chat,'astra')
-    state.start(kind,request=req.request_id,targets=plan.targets)
+    state.start(kind,request=req.request_id,targets=plan.targets,root=str(engine.tool_root),research=plan.research)
     results = []
     controller = engine.desktop.controller
     engine.screen_scope = (engine.folder,req.chat,engine.tool_root)
@@ -169,6 +189,23 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
     if req.attachments or (len(scope)>2 and scope[2]!='Авто'):
         return
     plan = interpret(question,history)
+    if not plan and question.casefold().strip(' !?.') in ('проверь запуск','продолжи запуск'):
+        state = Checkpoint(engine,req.chat,'astra')
+        if (not state.data or state.data.get('root')!=str(engine.tool_root) or
+                state.data.get('goal')!='launch'):
+            emit('Нет запуска для проверки в этом чате.')
+        elif req.policy in ('deny','read') or not engine.access.settings().value('control',False,type=bool):
+            emit('Для проверки окон нужен доступ к управлению.')
+        else:
+            windows = engine.desktop.windows.list()
+            visible = {w['app'].casefold().split('.')[-1] for w in windows}
+            lines = []
+            for target in state.data['targets']:
+                name = target.removeprefix('desktop:').split('.')[-1].casefold()
+                found = name in visible or name=='code' and 'vs code' in visible
+                lines.append(target+(' · окно есть' if found else ' · окно не подтверждено'))
+            emit('Повторного запуска не было.\n'+'\n'.join(lines))
+        return 'Проверка запуска'
     if plan:
         result,source = execute(engine,req,plan,cancelled,progress)
         emit(result)

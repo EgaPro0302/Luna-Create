@@ -49,3 +49,31 @@ class CoreTest(TestCase):
                            ('назови второй PDF','item7 — отчёт.pdf'),('Сколько PDF с подпапками?','4'),
                            ('Сколько txt с подпапками?','5'),('Назови седьмой файл по имени на рабочем столе','item7 — отчёт.pdf')]:
             self.assertEqual(ask(self.e,q)[0],expected)
+
+    def test_unknown_does_not_repeat(self):
+        self.c.launch=Mock(side_effect=OSError)
+        with self.assertRaises(ValueError):
+            ask(self.e,'Открой Firefox')
+        self.e.access.settings().setValue('control',True)
+        self.c.windows.list=Mock(return_value=[dict(app='org.mozilla.firefox')])
+        self.assertIn('окно есть',ask(self.e,'Продолжи запуск')[0])
+        self.assertIn('Нет запуска',ask(self.e,'Проверь запуск',2)[0])
+        self.c.launch.assert_called_once()
+
+    def test_external_catalog(self):
+        from luna.catalog import scan
+        (self.root/'invented.desktop').write_text('[Desktop Entry]\nType=Application\nName=Кофе и молоко\nExec=never\n')
+        items=scan((self.root,),1)
+        with patch('luna.catalog.entries',return_value=items),patch('PySide6.QtCore.QProcess.startDetached') as run:
+            self.assertEqual(interpret('Открой Кофе и молоко',[]).targets,('desktop:invented',))
+            with self.assertRaisesRegex(ValueError,'не проверен'):
+                ask(self.e,'Открой Кофе и молоко')
+            run.assert_not_called()
+
+    def test_conditional_and_duplicate(self):
+        self.c.launch=Mock(return_value='подтверждено')
+        with patch('luna.applications.installed',side_effect=[True,False]):
+            ask(self.e,'Открой Firefox и VS Code, только если есть обе')
+        self.c.launch.assert_not_called()
+        ask(self.e,'Открой VS Code и ви эс код')
+        self.c.launch.assert_called_once()

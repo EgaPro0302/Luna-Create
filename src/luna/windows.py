@@ -148,10 +148,20 @@ class DesktopController:
     def launch(self,name,cancelled):
         from PySide6.QtCore import QProcess
         from .applications import CATALOG,installed
-        if name not in CATALOG:
+        from .catalog import entries,verified
+        item = entries().get(name[8:]) if name.startswith('desktop:') else None
+        if item and not verified(item):
+            raise ValueError('Этот ярлык не проверен. Открой приложение вручную через меню KDE.')
+        if item:
+            name = item.path.stem
+        elif name not in CATALOG:
             raise ValueError('Приложение не разрешено.')
 
         def matches():
+            if item:
+                keys = {key.casefold() for key in item.names}
+                return [w for w in self.windows.list()
+                        if w['app'].casefold() in keys or w.get('resource','').casefold() in keys]
             return [w for w in self.windows.list()
                     if w['app'].casefold() in (name,'org.kde.'+name,'org.mozilla.'+name)
                     or name=='code' and w['app']=='VS Code'
@@ -163,11 +173,16 @@ class DesktopController:
         if existing:
             self.activate(existing[0],cancelled)
             return 'Активно · '+name
-        if not installed(name):
+        if not item and not installed(name):
             raise ValueError('Приложение не установлено в системном каталоге.')
         with self.action('Запуск · '+name,cancelled) as check:
             check()
-            started,_ = QProcess.startDetached('/usr/bin/'+name,[])
+            if item:
+                if not verified(item):
+                    raise ValueError('Ярлык изменился. Повтори выбор.')
+                started,_ = QProcess.startDetached('/usr/bin/gio',['launch',str(item.path)])
+            else:
+                started,_ = QProcess.startDetached('/usr/bin/'+name,[])
             if not started:
                 raise ValueError('Не удалось запустить приложение.')
             for _ in range(30):
