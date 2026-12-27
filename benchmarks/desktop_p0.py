@@ -53,7 +53,7 @@ if __name__=='__main__':
                 print(route(q),screen_intent(q),exc)
         for i in range(1985):
             (root/f'z{i}').touch()
-        for q,expected in zip(QUESTIONS,('\n'.join(FILES[i] for i in (1,6,10)),'4','Считать по имени или по расположению значков на экране?',FILES[6])):
+        for q,expected in zip(QUESTIONS,('\n'.join(FILES[i] for i in (1,6,10)),'4','Считать по имени? По расположению значков пока определить не могу.',FILES[6])):
             times=[]
             cpu=time.process_time()
             ok=0

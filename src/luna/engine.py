@@ -35,6 +35,7 @@ class Engine:
         self.selections = {}
         self.web_sources = {}
         self.order_prompts = {}
+        self.topic_prompts = {}
         self.checkpoints = {}
         self.name_order = set()
         self.request_id = ''
@@ -56,7 +57,7 @@ class Engine:
         self.interrupted = None
 
     def forget_chat(self,chat):
-        for mapping in (self.web_sources,self.selections,self.receipts,self.last_files,self.order_prompts,self.checkpoints):
+        for mapping in (self.web_sources,self.selections,self.receipts,self.last_files,self.order_prompts,self.topic_prompts,self.checkpoints):
             for key in tuple(mapping):
                 if key[:2]==(self.folder,chat):
                     del mapping[key]
@@ -265,6 +266,9 @@ class Engine:
             self.seen_requests.add(request_id)
         if cancelled():
             raise InterruptedError
+        turn_key=(self.folder,scope[0],self.tool_root)
+        self.pending_order=self.order_prompts.pop(turn_key,None)
+        self.pending_topic=self.topic_prompts.pop(turn_key,None)
         from .preflight import prepare as prepare_request
         prepared = prepare_request(question)
         if prepared is None:
@@ -369,10 +373,18 @@ class Engine:
         from .screen_detail import follow_region,visual_request
         from .desk_query import parse
         spec = parse(question)
-        pending = self.order_prompts.pop(key,None)
+        from .task_state import file_choice,directory_revision
+        pending = self.pending_order
         q = question.casefold().replace('ё','е').strip(' .!?')
-        if not paths and mode=='Авто' and pending and q in ('по имени','по названию','по расположению','по расположению значков','на экране'):
-            question = pending + (' по имени' if q in ('по имени','по названию') else ' по расположению значков')
+        by_name=q in ('по имени','по названию','да, по имени') or (
+            q in ('да','давай','покажи') and pending)
+        if not paths and mode=='Авто' and pending and (by_name or q in ('по расположению','по расположению значков','на экране')):
+            if (pending['generation']!=getattr(self.access,'generation',None) or
+                    pending['source_revision'] is not None and pending['source_revision']!=directory_revision(self)):
+                self.outcome='waiting'
+                emit('Состав каталога или доступ изменился. Укажи номер заново.')
+                return 'Уточнение'
+            question = f"Назови {pending['rank']}-й файл на рабочем столе" + (' по имени' if by_name else ' по расположению значков')
             spec = parse(question)
             q = question.casefold()
             intent = screen_intent(question)
@@ -430,7 +442,14 @@ class Engine:
                 self.outcome = 'waiting'
                 return 'Уточнение'
             if spec.visual and re.search(r'по расположению|по рядам|значок.*(?:слева|справа)',q):
-                emit('Не могу подтвердить расположение значков. Показать нумерованный список файлов по имени?')
+                from .selection import position
+                rank=position(q)
+                if (rank and rank.start is not None and rank.start>=0 and rank.stop==rank.start+1
+                        and 'файл' in q and not spec.extension):
+                    self.order_prompts[key]=file_choice(self,rank.stop,True)
+                    emit(f'Не могу подтвердить расположение значков. Назвать {rank.stop}-й файл по имени?')
+                else:
+                    emit('Не могу подтвердить расположение значков. Могу перечислить файлы по имени.')
                 self.outcome = 'no_coordinates'
                 return 'Уточнение'
             if action==('inventory','') and self.desktop:
@@ -447,11 +466,11 @@ class Engine:
                              not re.search(r'с конца|измен|из них|по дате|по имени|первых',q))
                 if ambiguous and not spec.extension and key not in self.name_order:
                     self.desktop.inventory.trace = dict(route='clarify',reason='order',seen=0)
-                    self.order_prompts[key] = question
+                    self.order_prompts[key] = file_choice(self,rank.stop)
                     self.selections.pop(key,None)
                     self.receipts.pop(key,None)
                     self.last_files.pop(key,None)
-                    emit('Считать по имени или по расположению значков на экране?')
+                    emit('Считать по имени? По расположению значков пока определить не могу.')
                     self.outcome = 'waiting'
                     return 'Уточнение'
             if not action and not re.search(r'из них|из этих|по имени|по расположению',q):

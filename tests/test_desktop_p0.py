@@ -84,7 +84,7 @@ class Inventory(unittest.TestCase):
         self.assertEqual(position(QUESTIONS[2]),slice(6,7))
         for chat,history in enumerate(((),[('user','как дела'),('assistant','Хорошо','')],
                 [('user','Что видно?'),('assistant','Окно','Источник · Снимок экрана · OCR')]),1):
-            for q,value in zip(QUESTIONS,(PDF,'4','Считать по имени или по расположению значков на экране?')):
+            for q,value in zip(QUESTIONS,(PDF,'4','Считать по имени? По расположению значков пока определить не могу.')):
                 self.assertEqual(route(q),('inventory',''))
                 self.assertFalse(screen_intent(q))
                 self.assertEqual(self.query(q,history=history,chat=chat),value)

@@ -41,7 +41,12 @@ class Checkpoint:
         return db
 
     def start(self,goal,**fields):
-        self.data=dict(version=1,plan=1,task_id=uuid4().hex,goal=goal,created=time(),steps=[],**fields)
+        defaults=dict(chat_id=self.key[1],workspace=str(getattr(self.engine,'tool_root',None)),
+                      request_id=getattr(self.engine,'request_id',''),
+                      constraints=dict(access=getattr(getattr(self.engine,'access',None),'preset',None)),
+                      source_revision=None,expected=None,result_set_id=None,reason=None,evidence={})
+        defaults.update(fields)
+        self.data=dict(version=1,plan=1,task_id=uuid4().hex,goal=goal,created=time(),steps=[],**defaults)
         self.save('running')
 
     def save(self,status,**changes):
@@ -87,3 +92,22 @@ class Checkpoint:
         if trace:=current.get():
             step=self.data['steps'][-1]
             trace.operations.append(dict(id=step['operation_id'],effect=step['effect'],outcome=outcome))
+
+
+def directory_revision(engine):
+    """Observe directory metadata only within an existing listing grant."""
+    if not engine.desktop or not engine.access:
+        return None
+    root=engine.desktop.inventory.root
+    if not engine.access.allows(root,'list_directory'):
+        return None
+    try:
+        info=Path(root).stat()
+        return (info.st_dev,info.st_ino,info.st_mtime_ns,info.st_ctime_ns)
+    except OSError:
+        return None
+
+
+def file_choice(engine,rank,offer=False):
+    return dict(rank=rank,kind='file',source='desktop',order='name' if offer else None,
+                source_revision=directory_revision(engine),generation=getattr(engine.access,'generation',None))

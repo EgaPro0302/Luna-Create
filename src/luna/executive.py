@@ -197,6 +197,8 @@ def execute(engine,req,plan,cancelled,progress):
         engine.outcome='unknown' if unknown else 'waiting' if plan.research else 'ok' if complete else 'partial'
         state.save('done' if engine.outcome=='ok' else engine.outcome)
         if plan.research and not unknown:
+            engine.topic_prompts[(req.workspace,req.chat,engine.tool_root)]=state.data['task_id']
+            state.save('waiting',expected='topic')
             results.append('Какую тему искать в интернете?')
     return '\n'.join(results),'Luna Core'
 
@@ -222,12 +224,11 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
         emit(page)
         return "Firefox · расширение"
     plan = interpret(question,history)
-    if (not plan and history and history[-1][0]=='assistant' and len(history[-1])>2
-            and 'Luna Core' in history[-1][2] and history[-1][1].endswith('Какую тему искать в интернете?')
+    if (not plan and engine.pending_topic
             and re.fullmatch(r'(?:тема[ :]+|как |почему |что |кто ).{2,90}',question,re.I)
             and not re.search('без интернета|не ищи|не открывай|локально',question,re.I)):
         state = Checkpoint(engine,req.chat,'astra')
-        if (state.data.get('status')=='waiting' and state.data.get('research')
+        if (state.data.get('task_id')==engine.pending_topic and state.data.get('status')=='waiting' and state.data.get('research')
                 and state.data.get('root')==str(engine.tool_root)):
             from .web import answer
             key = (req.workspace,req.chat,engine.tool_root)

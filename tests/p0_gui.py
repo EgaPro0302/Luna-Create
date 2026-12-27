@@ -44,7 +44,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
                     ('какие файлы ты видишь на рабочем столе?', '\n'.join(FILES)),
                     (QUESTIONS[0],'\n'.join(FILES[i] for i in (1,6,10))),
                     (QUESTIONS[1],'4'),
-                    (QUESTIONS[2],FILES[6] if reverse else 'Считать по имени или по расположению значков на экране?'),
+                    (QUESTIONS[2],FILES[6] if reverse else 'Считать по имени? По расположению значков пока определить не могу.'),
                     (QUESTIONS[3] if reverse else 'По имени',FILES[6]),
                     ('Сколько файлов на рабочем столе','12'),
                     ('Сколько TXT включая подпапки','5'),('Сколько PDF включая подпапки','4'),

@@ -38,7 +38,7 @@ with TemporaryDirectory() as tmp:
         with patch.object(e,'start',side_effect=AssertionError),patch.object(e.screen,'collect',side_effect=AssertionError),patch('luna.file_tools.snapshot',side_effect=AssertionError):
             assert ask(QUESTIONS[0])=='\n'.join(FILES[i] for i in (1,6,10))
             assert ask(QUESTIONS[1])=='4'
-            assert ask(QUESTIONS[2])=='Считать по имени или по расположению значков на экране?'
+            assert ask(QUESTIONS[2])=='Считать по имени? По расположению значков пока определить не могу.'
             assert ask('По имени')==FILES[6]
             print('Real dialog OK')
     finally:
