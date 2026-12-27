@@ -277,6 +277,12 @@ class Engine:
         turn_key=(self.folder,scope[0],self.tool_root)
         self.pending_order=self.order_prompts.pop(turn_key,None)
         self.pending_topic=self.topic_prompts.pop(turn_key,None)
+        if not paths:
+            from .capabilities import preference
+            reply=preference(self,question)
+            if reply:
+                emit(reply)
+                return 'Настройки Luna'
         from .preflight import command
         self.command = cmd = command(question,self.request_id)
         prepared = cmd.text
@@ -535,7 +541,8 @@ class Engine:
                              (opening_rank or 'по счету' in q or rank.start>0 and spec.desktop
                               and not re.search(r'\d|номер|№',q)) and
                              not re.search(r'с конца|измен|из них|по дате|по имени|первых',q))
-                if ambiguous and not spec.extension and key not in self.name_order:
+                order=self.access.settings().value('prefs/order','') if self.access else ''
+                if ambiguous and not spec.extension and order!='по имени' and (key not in self.name_order or order or opening_rank):
                     self.desktop.inventory.trace = dict(route='clarify',reason='order',seen=0)
                     self.order_prompts[key] = dict(file_choice(self,rank.stop),task=self.command.task,verb='открой' if opening_rank else 'назови')
                     self.selections.pop(key,None)

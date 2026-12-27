@@ -123,3 +123,13 @@ class Actions(TestCase):
         self.assertEqual(self.e.outcome,'waiting')
         ask(self.e,'more/Книга 1.txt')
         self.assertEqual(run.call_args.args[1],[str(other/'Книга 1.txt')])
+
+    def test_prefs(self):
+        a=ask(self.e,'Что ты умеешь, Луна?')[0]
+        self.assertEqual(a,ask(self.e,'Луна, что ты умеешь?')[0])
+        self.assertIn('Запланировано',a)
+        ask(self.e,'Всегда открывай сайты в Brave')
+        ask(self.e,'Запомни порядок файлов по имени')
+        self.assertIn('brave-browser',ask(self.e,'Покажи предпочтения')[0])
+        ask(self.e,'Удали предпочтения')
+        self.assertNotIn('brave-browser',ask(self.e,'Покажи предпочтения')[0])

@@ -293,6 +293,7 @@ def answer(engine,key,text,progress,cancelled):
         if time.monotonic()>deadline:
             raise TimeoutError
     def launch(url,browser=None):
+        browser=browser or engine.access.settings().value('prefs/browser','') or None
         controller = getattr(getattr(engine,'desktop',None),'controller',None)
         if controller:
             with controller.action('Открытие ссылки · '+(browser or 'системный браузер'),cancelled) as guard:

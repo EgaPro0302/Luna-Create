@@ -813,7 +813,12 @@ class Window(QWidget):
             color = '#e2c6ff' if user else '#c9bedf'
             output = [f'<span style="color:{color};font-size:13px;font-weight:600">{name}</span>']
             file_text = source in ('Источник · Точная математика','Источник · Локальные файлы','Источник · Рабочий стол')
-            if not user and source=='Источник · Интернет':
+            if not user and source=='Источник · Справка' and '\n\nДоступно сейчас\n' in text:
+                output.append('<p>'+html.escape(text.split('\n\n')[0])+'</p>')
+                from .capabilities import sections
+                for i,title in enumerate(sections(self.engine)):
+                    output.append(f'<p><a href="help:{i}">{title}</a></p>')
+            elif not user and source=='Источник · Интернет':
                 record = self.engine.web_sources.get((self.engine.folder,self.chat,self.engine.tool_root))
                 from .web import active_urls
                 allowed = active_urls(record)
@@ -900,6 +905,11 @@ class Window(QWidget):
         bar.setValue(bar.maximum() if follow else position)
 
     def link(self,url):
+        if url.scheme()=='help' and url.path() in ('0','1','2','3'):
+            from .capabilities import sections
+            title,body=list(sections(self.engine).items())[int(url.path())]
+            QMessageBox.information(self,title,body)
+            return
         if url.toString()=='expand:files' and not self.job and not self.paths() and not self.input.toPlainText().strip():
             self.input.setPlainText('Покажи ещё')
             self.send()
@@ -1271,6 +1281,9 @@ class Window(QWidget):
         self.meter.setValue(n)
 
     def action(self):
+        if self.job and self.job.args is None:
+            self.send()
+            return
         if self.job:
             self.job.cancelled = True
             self.job.trace.cancel_at=perf_counter()-self.job.trace.start
@@ -1365,6 +1378,28 @@ class Window(QWidget):
             self.input.clear()
             self.action()
             return
+        if self.job and self.job.args is None and q and not self.paths() and not self.intro:
+            # Warm-up owns the server. Only pure, synchronous local answers can bypass it.
+            from .arithmetic import answer
+            from .capabilities import identify,describe
+            reply=answer(q)
+            label='Точная математика'
+            if identify(q)=='help':
+                reply=describe(self.engine,'help')
+                label='Справка'
+            if reply:
+                key=(self.engine.folder,self.chat,self.engine.tool_root)
+                self.engine.order_prompts.pop(key,None)
+                self.engine.topic_prompts.pop(key,None)
+                with self.db:
+                    self.db.execute("INSERT INTO messages VALUES(NULL,?,'user',?,'')",(self.chat,q))
+                    self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,?)",(self.chat,reply,'Источник · '+label))
+                self.input.clear()
+                self.save_draft()
+                self.reload(self.chat)
+            else:
+                self.notice.setText('Идёт прогрев. Черновик сохранён, отправь его после загрузки.')
+            return
         if self.job or self.intro or not q:
             return
         import re
@@ -1405,7 +1440,7 @@ class Window(QWidget):
                 self.save_draft()
                 self.notice.setText('Факт удалён.' if removed else 'Запись изменилась. Проверь память.')
             return
-        command = COMMAND.match(q)
+        command = None if re.match(r'^запомни[:,]? (?:мой )?(?:браузер|порядок файлов)\b',q,re.I) else COMMAND.match(q)
         if command:
             try:
                 category = remember(self.db,command.group(1),self.chat)
@@ -1476,7 +1511,7 @@ class Window(QWidget):
         self.meter.setRange(0,0)
         self.notice.setStyleSheet('color:#f5a6b6')
         self.job.finished.connect(self.done)
-        self.go.setEnabled(args is not None)
+        self.go.setEnabled(True)
         if args is not None:
             self.kit.send_icon(True)
             self.animate()
