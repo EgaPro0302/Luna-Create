@@ -1,0 +1,8 @@
+{
+  "build": "70a8674",
+  "after_case": 12,
+  "domains": [
+    "about.gitlab.com",
+    "www.blender.org"
+  ]
+}

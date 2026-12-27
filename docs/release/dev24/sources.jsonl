@@ -1,0 +1,4 @@
+{"case": 8, "url": "https://developer.blender.org/docs/release_notes/", "verified": "2026-12-27T22:25:28.662138+00:00", "sha256": "c3cc3d332d9dc6cfa80b68f79957168133655d6fa66bdf03fd69e921935c16c8"}
+{"case": 8, "url": "https://developer.blender.org/docs/release_notes/5.3/corrective_releases/", "verified": "2026-12-27T22:25:29.063709+00:00", "sha256": "a4f28735caa85830e65b5abaaf1393c35f1cc01b47bd9a1f447de2710ae2922d"}
+{"case": 11, "url": "https://krita.org/en/download/", "verified": "2026-12-27T22:25:29.357044+00:00", "sha256": "e770f592a44ba5b2e93258bc26866418344e230462a06b3ab6addca7f8ca8650"}
+{"case": 11, "url": "https://krita.org/en/posts/2026/krita-5.3.5-released/", "verified": "2026-12-27T22:25:29.657628+00:00", "sha256": "ae501a1ab1a65c1924343ea1dd340b45406328f00423fdc20813ff122f26d3a5"}
