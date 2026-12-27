@@ -179,6 +179,7 @@ class Window(QWidget):
         self.frame = 0
         self.job = self.chat = self.path = None
         self.closing = False
+        self.pending_enter = None
         self.partial = ''
         self.stream_key = None
         self.history = []
@@ -1030,9 +1031,18 @@ class Window(QWidget):
         self.export_btn.setEnabled(not self.job)
         self.notice.setStyleSheet('color:#f5a6b6' if job.error else 'color:#9bc9b7')
         self.notice.setText(job.error or 'Диалог сохранён · '+Path(job.args[0]).name)
+        pending, self.pending_enter = self.pending_enter, None
         job.deleteLater()
         if self.closing:
             self.close()
+        elif pending:
+            scope, entered = pending
+            if (not job.error and not self.intro and scope == self.enter_scope()
+                    and (job.args is None or stopped) and not published
+                    and job.outcome != 'unknown'):
+                self.send(queued_at=entered)
+            else:
+                self.notice.setText('Проверь черновик и результат предыдущей операции перед отправкой.')
 
     def copy_last(self):
         for role,text,source in reversed(self.history):
@@ -1303,7 +1313,28 @@ class Window(QWidget):
         self.meter.setRange(0,limit)
         self.meter.setValue(n)
 
+    def enter_scope(self):
+        return (self.folder, self.chat, self.engine.model, self.engine.tool_root,
+                self.engine.access.generation, self.engine.access.preset,
+                self.model_picker.currentData(), tuple(self.paths()),
+                self.input.document().revision(), self.input.toPlainText())
+
+    def defer_enter(self, started):
+        if os.getenv('LUNA_NO_QUEUE') == '1' or self.paths():
+            self.notice.setText('Черновик сохранён. Отправь после загрузки.')
+            return
+        self.pending_enter = (self.enter_scope(), started)
+        self.kit.send_icon(True)
+        self.go.setEnabled(True)
+        self.notice.setText('Запрос в очереди. Нажми Стоп для отмены.')
+        self.fit_hero()
+
     def action(self):
+        if self.pending_enter:
+            self.pending_enter = None
+            self.kit.send_icon(False)
+            self.notice.setText('Отправка отменена. Черновик сохранён.')
+            return
         if self.job and self.job.args is None:
             self.send()
             return
@@ -1392,14 +1423,21 @@ class Window(QWidget):
         self.send()
         return True
 
-    def send(self):
-        started = perf_counter()
+    def send(self, *, queued_at=None):
+        started = perf_counter() if queued_at is None else queued_at
         q = self.input.toPlainText().strip()
         if not q and self.paths():
             q = 'Выдели главное в прикреплённых документах.'
+        if self.pending_enter:
+            if q.casefold().strip(' !.') in ('стоп','отмена'):
+                self.action()
+            return
         if self.job and self.job.args and q.casefold().strip(' !.') in ('стоп','останови всё','останови все'):
             self.input.clear()
             self.action()
+            return
+        if self.job and self.job.cancelled and q and not self.intro:
+            self.defer_enter(started)
             return
         if self.job and self.job.args is None and q and not self.paths() and not self.intro:
             # Warm-up owns the server. Only pure, synchronous local answers can bypass it.
@@ -1421,7 +1459,7 @@ class Window(QWidget):
                 self.save_draft()
                 self.reload(self.chat)
             else:
-                self.notice.setText('Идёт прогрев. Черновик сохранён, отправь его после загрузки.')
+                self.defer_enter(started)
             return
         if self.job or self.intro or not q:
             return
@@ -1672,9 +1710,18 @@ class Window(QWidget):
         self.fit_hero()
         if not self.intro:
             self.input.setFocus()
+        pending, self.pending_enter = self.pending_enter, None
         job.deleteLater()
         if self.closing:
             self.close()
+        elif pending:
+            scope, entered = pending
+            if (not job.error and not self.intro and scope == self.enter_scope()
+                    and (job.args is None or stopped) and not published
+                    and job.outcome != 'unknown'):
+                self.send(queued_at=entered)
+            else:
+                self.notice.setText('Проверь черновик и результат предыдущей операции перед отправкой.')
 
     def painted(self,summary,folder,trace):
         if self.folder==folder and self.engine.request_id==summary['request_id']:
@@ -1735,7 +1782,7 @@ class Window(QWidget):
 def main():
     os.umask(0o077)
     app = QApplication(sys.argv)
-    app.setApplicationName('Luna-Compare-dev24' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra-dev24-trial')
+    app.setApplicationName('Luna-Compare-dev25' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra-dev25-trial')
     app.setDesktopFileName("Luna-Astra")
     app.setStyle('Fusion')
     app.setStyleSheet((ASSETS/'style.qss').read_text())
