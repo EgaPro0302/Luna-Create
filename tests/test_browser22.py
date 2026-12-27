@@ -55,10 +55,10 @@ class Browser22(TestCase):
     @patch('luna.web.download')
     def test_backup(self,download,read):
         import json
-        hits=[dict(title='Page',url=f'https://site{i}.org/') for i in range(8)]
+        hits=[dict(title='Python manual',url=f'https://site{i}.org/') for i in range(8)]
         download.return_value=json.dumps(dict(hits=hits))
         read.side_effect=lambda url,*args:'' if url==hits[1]['url'] else 'Python documentation'
-        answer=self.ask('Найди документацию Python')
+        answer=self.ask('В браузере найди, Python, изучи пять сайтов')
         self.assertIn('Прочитано 5 из 6',answer)
         self.assertEqual(read.call_count,6)
         self.assertEqual(self.e.web_sources[1][2][2],hits[2]['url'])
@@ -100,3 +100,26 @@ class Browser22(TestCase):
             exchange.return_value={'state':'offline'}
             browser.answer(self.e,'Что тут написано?',lambda:False)
             self.assertEqual(self.e.outcome,'unavailable')
+
+    @patch('luna.web.read_article',return_value='Language reference')
+    @patch('luna.web.download',return_value=b'{"hits":[]}')
+    def test_primary_docs(self,download,read):
+        self.ask('Найди документацию Python')
+        links=self.e.web_sources[1][2]
+        self.assertTrue(all(u.startswith('https://docs.python.org/3/') for u in links))
+        self.assertEqual(len(set(links)),5)
+        self.assertEqual(read.call_count,5)
+        download.assert_not_called()
+
+    @patch('luna.web.read_article',side_effect=AssertionError)
+    @patch('luna.web.download',return_value=b'{"hits":[{"title":"Cooking","url":"https://kitchen.example.org/"}]}')
+    def test_out_of_topic(self,download,read):
+        self.assertIn('Нет подходящих',self.ask('В браузере найди, велоспорт, изучи пять сайтов'))
+        read.assert_not_called()
+
+    @patch('luna.web.download',return_value=b'<aside><nav><nav><p>Not public article text</p></nav></aside>'
+           b'<main><p>Supported features and getting started with standard tooling.</p></main>')
+    def test_unclosed_nav(self,download):
+        body=web.read_article('https://example.org/doc/',lambda:None)
+        self.assertIn('Supported features',body)
+        self.assertNotIn('Not public',body)

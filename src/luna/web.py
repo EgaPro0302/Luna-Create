@@ -338,6 +338,8 @@ def answer(engine,key,text,progress,cancelled):
             if direct[1].casefold()=='открой':
                 return launch(url)
             return article(engine,key,url,check)
+        if docs and not endpoint and docs[1].casefold() in MANUALS:
+            return manual(engine,key,docs[1],progress,check)
         if (docs or multi) and not endpoint:
             return general_search(engine,key,'',topic,False,progress,check)
         if endpoint:
@@ -465,6 +467,11 @@ def read_article(url,check,final=None):
         def handle_endtag(self,tag):
             if self.skip and self.skip[-1]==tag:
                 self.skip.pop()
+            elif tag in ('aside','nav','footer') and tag in self.skip:
+                # A closed sidebar may contain missing navigation end tags.
+                index=len(self.skip)-1-self.skip[::-1].index(tag)
+                if all(t in ('aside','nav','footer') for t in self.skip[index:]):
+                    del self.skip[index:]
             if tag=='p' and self.current is not None:
                 line = ' '.join(''.join(self.current).split())
                 if len(line)>45:
@@ -521,6 +528,26 @@ def provider_url(value):
     return safe_url(value) and value.endswith('/search') and urlsplit(value).path=='/search'
 
 
+# Stable entry points only. Never report a page as read until its HTML is parsed.
+MANUALS={
+    'python':('https://docs.python.org/3/',[
+        ('','Обзор'),('tutorial/','Руководство'),('library/','Стандартная библиотека'),
+        ('reference/','Справочник языка'),('howto/','Практические руководства'),
+        ('faq/','Вопросы и ответы'),('glossary.html','Глоссарий')]),
+    'go':('https://go.dev/',[
+        ('doc/','Документация'),('doc/tutorial/getting-started','Начало работы'),
+        ('ref/spec','Спецификация'),('doc/effective_go','Практика Go'),
+        ('doc/faq','Вопросы и ответы'),('doc/modules/managing-dependencies','Зависимости')])
+}
+
+
+def manual(engine,key,topic,progress,check):
+    root,entries=MANUALS[topic.casefold()]
+    urls=[root+path for path,title in entries]
+    titles=[title for path,title in entries]
+    return read_results(engine,key,topic,False,progress,check,urls,titles,'Документация '+topic,chapters=True)
+
+
 def general_search(engine,key,endpoint,topic,links,progress,check):
     """The owner chooses a provider. The response cannot change its own endpoint."""
     from urllib.parse import urlsplit
@@ -553,6 +580,14 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
             continue
         if not (isinstance(url,str) and safe_url(url) and isinstance(title,str)) or url in urls:
             continue
+        # Algolia may fall back to unrelated popular stories. Filter its
+        # default results before requesting a third-party page.
+        if not endpoint:
+            terms=[word for word in re.findall(r'\w+',topic.casefold())
+                   if len(word)>=3 and word not in ('как','что','для','или','the','and','with')]
+            haystack=(title+' '+url).casefold()
+            if terms and not any(word in haystack for word in terms):
+                continue
         if any(group(old)==group(url) for old in urls):
             continue
         urls.append(url)
@@ -561,6 +596,13 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
             break
     if not urls:
         return 'Нет подходящих публичных HTTPS-ссылок. Попробуй другую тему или настрой SearXNG.'
+    return read_results(engine,key,topic,links,progress,check,urls,titles,label)
+
+
+def read_results(engine,key,topic,links,progress,check,urls,titles,label,*,chapters=False):
+    from urllib.parse import urlsplit
+    def group(url):
+        return url if chapters else '.'.join(urlsplit(url).hostname.split('.')[-2:])
     from concurrent.futures import ThreadPoolExecutor,as_completed
     def read(url):
         check()
@@ -603,7 +645,7 @@ def general_search(engine,key,endpoint,topic,links,progress,check):
         best = max(paragraphs,key=lambda line:sum(t in line.casefold() for t in terms),default='')
         lines.append(f'{index}. {title} · {urlsplit(url).hostname}\n'+(best[:750] or 'Не прочитано')+'\n'+url)
     if not links and not any(texts):
-        return 'Страницы не прочитаны. Предыдущий список сохранён.'
+        return 'Страницы не прочитаны.'+(' Предыдущий список сохранён.' if key in engine.web_sources else '')
     remember_sources(engine,key,topic,urls,texts)
     if not links and sum(bool(t) for t in texts)<5:
         engine.outcome='partial'

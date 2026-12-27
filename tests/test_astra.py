@@ -84,7 +84,7 @@ class CoreTest(TestCase):
         self.e.access.settings().setValue('control',True)
         result,source=ask(self.e,'Лун, запусти мне виэскод и Fire Фокс, потом в браузере найди пять источников по теме и открой второй')
         history=[('assistant',result,source)]
-        hits=[dict(title='Title',url='https://example.'+domain+'/article') for domain in ['org','com','net']]
+        hits=[dict(title='Порядочность в Доте',url='https://example.'+domain+'/article') for domain in ['org','com','net']]
         with patch('luna.web.download',return_value=json.dumps(dict(hits=hits))),patch(
                 'luna.web.read_article',return_value='Independent page'),patch('luna.web.open_url',return_value='Передан') as opened:
             answer,_=ask(self.e,'как поднять порядочность в Доте',history=history)
