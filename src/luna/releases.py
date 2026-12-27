@@ -14,7 +14,9 @@ VERSION=re.compile(r'(?:(?:узнай|проверь|найди)(?:,)? )?(?:ка
     r'('+PRODUCT+r')(?: и (?:что (?:в ней )?(?:изменилось|нового)|изменения))?',re.I)
 SITE=re.compile(r'(?:открой|запусти) (?:браузер )?([\w -]{2,28}) и (?:там )?(?:открой|зайди|перейди) '
     r'(?:там )?(?:на )?(?:сайт )?('+PRODUCT+r'|https://\S+)',re.I)
-HOME=re.compile(r'открой (?:официальный )?сайт (?:этой программы|этого приложения|этого проекта)',re.I)
+BY_PRODUCT=re.compile(r'какая (?:сейчас )?у ('+PRODUCT+r') (?:сейчас )?(?:последняя |актуальная )?(?:стабильная )?версия',re.I)
+VISIT=re.compile(r'(?:зайди на|перейди на|открой) (?:официальный )?сайт ('+PRODUCT+r')(?: в (?:браузере )?([\w -]{2,28}))?',re.I)
+HOME=re.compile(r'открой (?:(?:официальный )?сайт (?:этой программы|этого приложения|этого проекта)|(?:е[её]|его) официальный сайт)',re.I)
 
 
 def intent(q):
@@ -23,7 +25,9 @@ def intent(q):
     if m:=SITE.fullmatch(q):
         app=m[1].casefold()
         return 'site',m[2],None if app=='браузер' else browser_key(app) or '?'
-    if m:=VERSION.fullmatch(q):
+    if m:=VISIT.fullmatch(q):
+        return 'site',m[1],(browser_key(m[2]) or '?') if m[2] else None
+    if m:=VERSION.fullmatch(q) or BY_PRODUCT.fullmatch(q):
         return 'version',m[1],None
 
 

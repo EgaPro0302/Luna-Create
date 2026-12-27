@@ -277,7 +277,7 @@ class Engine:
             raise InterruptedError
         turn_key=(self.folder,scope[0],self.tool_root)
         previous_web=self.web_sources.get(turn_key)
-        if previous_web and (paths or re.match(r'^(?:луна,? )?(?:новая тема|сменим тему|теперь про|а теперь про|найди|поищи|загугли)\b',question.strip(),re.I)):
+        if previous_web and paths:
             previous_web[4].active=False
         self.pending_order=self.order_prompts.pop(turn_key,None)
         self.pending_topic=self.topic_prompts.pop(turn_key,None)
@@ -316,6 +316,12 @@ class Engine:
         with span('preflight'):
             self.command = cmd = command(question,self.request_id)
         prepared = cmd.text
+        if previous_web and prepared and re.match(
+                r'^(?:(?:а )?теперь про |новая тема|сменим тему|'
+                r'(?:расскажи|объясни|поговорим|давай) (?:мне )?(?:о|об|про) |'
+                r'что такое |кто такой |какая у |(?:узнай|проверь|найди|поищи|загугли)\b)',
+                prepared.strip(), re.I):
+            previous_web[4].active=False
         if cmd.kind=='instruction':
             emit('Для приложения нажми Meta, введи его название и нажми Enter. Для файла открой Dolphin и дважды нажми на документ.')
             return 'Справка'
@@ -349,6 +355,11 @@ class Engine:
                 emit('Какой сайт открыть? Укажи название или публичный HTTPS-адрес.')
                 return 'Уточнение'
             if self.pending_order and self.pending_order['order']=='url':
+                if question.casefold().strip(' !?.') in ('отмена','стоп','отмени','не надо','передумал','передумала','cancel','stop','no','never mind'):
+                    self.pending_order=None
+                    self.outcome='cancelled'
+                    emit('Отменила открытие сайта.')
+                    return 'Интернет'
                 from .web import navigation
                 url_request='Открой '+self.pending_order['browser']+' и открой '+question
                 from .releases import intent

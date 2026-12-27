@@ -184,6 +184,11 @@ class Selection:
 
 from .applications import BROWSERS,normalize,flatpak_browser
 
+def request_text(text):
+    # A final punctuation mark may belong to a URL, including its path.
+    return text.strip() if 'https://' in text.casefold() else text.strip(' .!?')
+
+
 def navigation(text):
     """Match the whole request. One URL delivery also starts the requested browser."""
     text=re.sub(r',?\s+пожалуйста[.!?]*$','',text.strip(),flags=re.I)
@@ -191,7 +196,7 @@ def navigation(text):
     m=re.fullmatch(r'(?:луна,? )?(?:пожалуйста,? )?'+verb+
                    r' (?:мне )?(?:([\w -]{2,24}) и (?:там )?(?:открой )?)?(?:сайт |ссылку )?'
                    r'(википедию|википедия|wikipedia|soundcloud|саундклауд|https://\S+)(?: в (?:браузере )?([\w -]{2,24}))?'
-                   r'(?:,? пожалуйста)?',text.strip(' !?.'),re.I)
+                   r'(?:,? пожалуйста)?',request_text(text),re.I)
     if not m or (m[1] and m[3]):
         return
     name = normalize(m[1] or m[3] or '')
@@ -222,7 +227,7 @@ def remember_sources(engine,key,topic,urls,excerpts=()):
 
 
 def answer(engine,key,text,progress,cancelled):
-    q = text.strip(' .!?')
+    q = request_text(text)
     previous=engine.web_sources.get(key)
     if q.casefold()=='вкладки проверены' and isinstance(key,tuple) and len(key)==3:
         from .task_state import Checkpoint,UNKNOWN
@@ -491,7 +496,7 @@ def safe_url(url):
     from urllib.parse import urlsplit
     from urllib.parse import parse_qsl,unquote
     if not isinstance(url,str) or len(url)>4096 or not re.fullmatch(
-            r'https://[a-z0-9.-]{3,180}(?:/[\w./~%+-]*)?(?:\?[\w=&%+.-]+)?(?:#[\w.-]*)?',url):
+            r'https://[a-z0-9.-]{3,180}(?:/[\w./~%+!-]*)?(?:\?[\w=&%+.-]+)?(?:#[\w.-]*)?',url):
         return False
     if re.search(r'%(?![a-fA-F0-9]{2})',url) or re.search(r'[\x00-\x20\\@]',unquote(url.split('?')[0])):
         return False
