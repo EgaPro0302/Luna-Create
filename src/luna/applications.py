@@ -5,10 +5,10 @@ from pathlib import Path
 import os
 import re
 
-FIREFOX = r'(?:fire\s*fox|фа[йи]?[еэ]?р[ -]?фокс)(?:е|а|у|ом)?'
+FIREFOX = r'(?:fire\s*fox|фаре фокс|фа[йи]?[еэ]?р[ -]?фокс)(?:е|а|у|ом)?'
 CATALOG = {
     'firefox': ('firefox','фаерфокс','файрфокс','лису','с лисой'),
-    'code': ('vs code','vscode','ви эс код','визуал студио код'),
+    'code': ('vs code','вс код','vs код','vscode','ви эс код','визуал студио код'),
     'kate': ('kate','кейт'),
     'dolphin': ('dolphin','долфин','дельфин'),
     'kcalc': ('kcalc','калькулятор','кей кальк'),

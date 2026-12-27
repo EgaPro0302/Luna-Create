@@ -47,6 +47,8 @@ ALIASES = {
 def resolve(name):
     key = normalize(name)
     from .catalog import entries
+    if key in ('chrome','хром','googlechrome'):
+        return 'desktop:google-chrome' if 'google-chrome' in entries() else '?'
     alias = next((app for app,aliases in ALIASES.items() if key in map(normalize,aliases)),None)
     if alias in ('code','firefox','kate','dolphin','kcalc'):
         return alias
@@ -137,8 +139,13 @@ def execute(engine,req,plan,cancelled,progress):
     from .catalog import entries,verified
     if plan.both and not all(verified(entries().get(t[8:])) if t.startswith('desktop:') else installed(t)
                              for t in plan.targets):
+        engine.outcome='unavailable'
         return 'Доступны не все приложения. Запуск отменён.', 'Программы'
     state = Checkpoint(engine,req.chat,'astra')
+    if state.data.get('status')!='acknowledged' and any(
+            step['effect'] and step['outcome']==UNKNOWN for step in state.data.get('steps',())):
+        engine.outcome='unknown'
+        return 'Предыдущий эффект не подтверждён. Сначала скажи «Проверь запуск».', 'Проверка запуска'
     state.start(kind,request=req.request_id,targets=plan.targets,root=str(engine.tool_root),research=plan.research)
     results = []
     controller = engine.desktop.controller
@@ -146,8 +153,16 @@ def execute(engine,req,plan,cancelled,progress):
     for target in plan.targets or ('desktop',):
         if cancelled():
             state.save('cancelled')
-            break
+            raise InterruptedError
         progress('',f'{len(results)+1} / {len(plan.targets) or 1} · {target}')
+        if cancelled():
+            state.save('cancelled')
+            raise InterruptedError
+        if not engine.access or engine.access.preset in ('deny','read'):
+            state.save('partial' if results else 'denied',reason='access')
+            engine.outcome='partial' if results else 'unavailable'
+            results.append('Доступ отозван. Остальные приложения не запускала.')
+            break
         state.begin(kind,True,app=target)
         start = monotonic()
         try:
@@ -176,10 +191,12 @@ def execute(engine,req,plan,cancelled,progress):
             raise ValueError(message)
         if outcome!=SUCCESS and (plan.both or 'не разрешено' in message):
             break
-    if state.data['status']!='cancelled':
+    if state.data['status']=='running':
         complete = all(step['outcome']==SUCCESS for step in state.data['steps'])
-        state.save('waiting' if plan.research else 'done' if complete else 'partial')
-        if plan.research:
+        unknown=any(step['outcome']==UNKNOWN for step in state.data['steps'])
+        engine.outcome='unknown' if unknown else 'waiting' if plan.research else 'ok' if complete else 'partial'
+        state.save('done' if engine.outcome=='ok' else engine.outcome)
+        if plan.research and not unknown:
             results.append('Какую тему искать в интернете?')
     return '\n'.join(results),'Luna Core'
 
@@ -231,7 +248,7 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
     if not plan and question.casefold().strip(' !?.') in ('проверь запуск','продолжи запуск'):
         state = Checkpoint(engine,req.chat,'astra')
         if (not state.data or state.data.get('root')!=str(engine.tool_root) or
-                state.data.get('goal')!='launch'):
+                state.data.get('goal') not in ('launch','show')):
             emit('Нет запуска для проверки в этом чате.')
         elif req.policy in ('deny','read') or not engine.access.settings().value('control',False,type=bool):
             emit('Для проверки окон нужен доступ к управлению.')
@@ -243,6 +260,9 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
                 name = target.removeprefix('desktop:').split('.')[-1].casefold()
                 found = name in visible or name=='code' and 'vs code' in visible
                 lines.append(target+(' · окно есть' if found else ' · окно не подтверждено'))
+            if state.data.get('goal')=='show':
+                lines=['Рабочий стол показан.' if engine.desktop.windows.show_desktop() else 'Показ рабочего стола не подтверждён.']
+            state.save('acknowledged',checked=True)
             emit('Повторного запуска не было.\n'+'\n'.join(lines))
         return 'Проверка запуска'
     if plan:

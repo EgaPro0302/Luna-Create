@@ -265,6 +265,13 @@ class Engine:
             self.seen_requests.add(request_id)
         if cancelled():
             raise InterruptedError
+        from .preflight import prepare as prepare_request
+        prepared = prepare_request(question)
+        if prepared is None:
+            self.outcome='waiting'
+            emit('Ничего не запускаю. Нужна инструкция или запуск конкретного приложения?')
+            return 'Уточнение'
+        question=prepared
         from .executive import dispatch
         source = dispatch(self,history,question,paths,scope,emit,cancelled,progress)
         if source is not None:
