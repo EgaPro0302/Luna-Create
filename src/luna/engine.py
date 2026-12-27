@@ -342,16 +342,17 @@ class Engine:
                 pref=self.access.settings().value('prefs/browser','')
                 if pref and browser_key(pref):
                     question='Открой '+pref
-            site=re.fullmatch(r'(?:луна,? )?открой (.+?) и (?:там )?открой сайт[.!?]*',question,re.I)
-            if site and browser_key(site[1]):
-                self.order_prompts[turn_key]=dict(order='url',browser=browser_key(site[1]),generation=getattr(self.access,'generation',None))
+            site=re.fullmatch(r'(?:луна,? )?(?:открой|запусти) (.+?) и (?:там )?открой сайт[.!?]*',question,re.I)
+            if site and (browser_key(site[1]) or site[1].casefold()=='браузер'):
+                self.order_prompts[turn_key]=dict(order='url',browser=browser_key(site[1]) or 'браузер',generation=getattr(self.access,'generation',None))
                 self.outcome='waiting'
                 emit('Какой сайт открыть? Укажи название или публичный HTTPS-адрес.')
                 return 'Уточнение'
             if self.pending_order and self.pending_order['order']=='url':
                 from .web import navigation
                 url_request='Открой '+self.pending_order['browser']+' и открой '+question
-                if navigation(url_request) and self.pending_order['generation']==getattr(self.access,'generation',None):
+                from .releases import intent
+                if (navigation(url_request) or intent(url_request)) and self.pending_order['generation']==getattr(self.access,'generation',None):
                     question=url_request
                 self.pending_order=None
         if not paths and (len(scope)==2 or scope[2]=='Авто'):

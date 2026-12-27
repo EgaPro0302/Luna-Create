@@ -154,7 +154,11 @@ class DesktopController:
     @contextmanager
     def action(self, title, cancelled, *, confirm=False):
         self.stop.clear()
+        generation=self.engine.access.generation
+        controlled=self.engine.access.settings().value('control',False,type=bool)
         def check():
+            if generation!=self.engine.access.generation or (controlled and not self.engine.access.settings().value('control',False,type=bool)):
+                raise InterruptedError
             if cancelled() or self.stop.is_set() or self.engine.access.preset in ('deny','read'):
                 raise InterruptedError
         e = self.engine

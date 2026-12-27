@@ -76,7 +76,7 @@ def consent():
         return
     body=dlg.findChild(QPlainTextEdit).toPlainText()
     for b in dlg.findChildren(QPushButton):
-        if b.text()=='Разрешить' and str(desk/'Проверка Луны 23.txt') in body:
+        if b.text()=='Разрешить' and body.splitlines()[0] in {str(desk/name) for name in ('Проверка Луны 23.txt','Летний лес.txt')}:
             QTest.mouseClick(b,Qt.LeftButton)
             return
     dlg.reject()
@@ -113,7 +113,10 @@ try:
     cold=w.job.trace if w.job else None
     wait()
     print(json.dumps(dict(build=build_id(),startup=cold.startup if cold else None,version=VERSION,platform=app.platformName())),flush=True)
-    for i,query in enumerate(OWNER,1):
+    more=['Узнай последнюю стабильную версию Krita',
+          'Создай на рабочем столе текстовый файл «Летний лес» и напиши туда три факта о деревьях',
+          'Новая тема. Почему листья осенью меняют цвет?']
+    for i,query in enumerate(OWNER+more,1):
         if len(sys.argv)>3 and str(i) not in sys.argv[3:]:
             continue
         if i==3 and any(x['app']=='VS Code' for x in monitor.list()):
@@ -134,7 +137,7 @@ try:
         wait()
         response=w.history[-1][1]
         evidence={}
-        if i in (1,2):
+        if i in (1,2,13):
             evidence=dict(droplets='кап' in response.lower(),water='вод' in response.lower(),
                           cold=any(x in response.lower() for x in ('мороз','холод','остыв','охлаж')),
                           logic='проверка логики' in response.lower(),length=len(response))
@@ -153,16 +156,16 @@ try:
             files=[p for p in desk.iterdir() if p.is_file() and p.suffix!='.desktop']
             evidence=dict(count=len(files),reported=f'({len(files)})' in response,
                 visible=sum(p.name in response for p in files))
-        elif i==8:
+        elif i in (8,11):
             evidence=dict(report=response[:550])
-        elif i==10:
-            f=desk/'Проверка Луны 23.txt'
+        elif i in (10,12):
+            f=desk/('Проверка Луны 23.txt' if i==10 else 'Летний лес.txt')
             rows=f.read_bytes().decode().splitlines() if f.exists() else []
             evidence=dict(lines=len(rows),different=len(set(r.partition('. ')[2] for r in rows)),
                           sizes=[len(r.split()) for r in rows])
         print(json.dumps(dict(id=i,first=trace.ttft,paint=trace.first_paint,final=trace.last_paint,
             calls=trace.calls,queued=trace.queued,intervals=trace.intervals,measured=trace.inference,
-            evidence=evidence,reply=response[:175] if i in (3,4,5,6,7,9,10) else None),ensure_ascii=False),flush=True)
+            evidence=evidence,reply=response[:175] if i in (3,4,5,6,7,9,10,12) else None),ensure_ascii=False),flush=True)
         assert w.engine.model==PROFILE
 finally:
     for child in children:

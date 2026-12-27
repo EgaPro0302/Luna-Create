@@ -1,5 +1,6 @@
 """Public sources only. No browser cookies, model-generated queries or automatic redirects."""
 import ipaddress
+from pathlib import Path
 import os
 import uuid
 from dataclasses import dataclass,field
@@ -223,6 +224,13 @@ def remember_sources(engine,key,topic,urls,excerpts=()):
 def answer(engine,key,text,progress,cancelled):
     q = text.strip(' .!?')
     previous=engine.web_sources.get(key)
+    if q.casefold()=='вкладки проверены' and isinstance(key,tuple) and len(key)==3:
+        from .task_state import Checkpoint,UNKNOWN
+        state=Checkpoint(engine,key[1],'browser_delivery')
+        if any(s['outcome']==UNKNOWN for s in state.data.get('steps',())):
+            state.save('acknowledged')
+            return 'Сверка отмечена. Адрес повторно не передавала.'
+        return 'Нет незавершённых передач.'
     go=re.fullmatch(r'(?:луна,? )?(?:какая (?:сейчас )?|найди )стабильн(?:ая версия|ую версию) go',q,re.I)
     cpp=re.fullmatch(r'(?:луна,? )?найди и открой сайт (?:по|про) [cс]\+\+ для новичка',q,re.I)
     if previous and (go or cpp or re.match(r'^(?:луна,? )?(?:найди|поищи|новая тема|сменим тему|теперь про|а теперь про|загугли)\b',q,re.I)):
@@ -230,6 +238,8 @@ def answer(engine,key,text,progress,cancelled):
     target = navigation(text)
     from .releases import intent,discover
     product=None if go or target else intent(q)
+    if previous and re.search(r'\b(?:верси[яю]|новости)\b',q,re.I):
+        previous[4].active=False
     if product and product[0]!='home' and previous:
         previous[4].active=False
     restore = re.fullmatch(r'вернись к теме (.{2,100})',q,re.I)
@@ -252,6 +262,8 @@ def answer(engine,key,text,progress,cancelled):
     if previous and (match or firefox or follow or direct or pair or target):
         previous[4].active=False
     policy = mode(engine.access)
+    if product and policy not in ('ask','auto') and product[0]=='version':
+        return 'Нет доступа к сети. Актуальность версии не проверена.'
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
         return 'У меня нет доступа к сети для этого запроса.'
     if product and product[0]!='version' and engine.access.preset in ('deny','read'):
@@ -313,9 +325,27 @@ def answer(engine,key,text,progress,cancelled):
                 def authorize():
                     guard()
                     check()
-                result=open_url(url,authorize,browser) if browser else open_url(url,authorize)
+                from .task_state import Checkpoint,UNKNOWN,SUCCESS,FAILURE
+                state=None
+                if isinstance(key,tuple) and len(key)==3 and isinstance(key[1],int) and isinstance(getattr(engine,'folder',None),Path):
+                    state=Checkpoint(engine,key[1],'browser_delivery')
+                    if state.data.get('status')!='acknowledged' and any(s['outcome']==UNKNOWN for s in state.data.get('steps',())):
+                        engine.outcome='unknown'
+                        return 'Прошлая передача не подтверждена. Проверь вкладки и скажи «Вкладки проверены».'
+                    state.start('url')
+                    state.begin('handoff',True)
+                try:
+                    result=open_url(url,authorize,browser) if browser else open_url(url,authorize)
+                except (InterruptedError,TimeoutError,socket.gaierror,ValueError):
+                    # These exceptions come from pre-dispatch validation and DNS.
+                    if state:
+                        state.finish(FAILURE,'not_sent')
+                    raise
+                if state:
+                    state.finish(SUCCESS if isinstance(result,Delivered) else FAILURE,'sent' if isinstance(result,Delivered) else 'failed')
                 engine.outcome='sent' if isinstance(result,Delivered) else 'unavailable'
                 return result
+        engine.outcome='unavailable'
         return 'Нет доступа к управлению браузером.'
     try:
         check()

@@ -136,7 +136,8 @@ class StaleFrame(ValueError):
 
 
 def capture(cancelled, manager, count, guard=None, **options):
-    frames = manager.collect(count, cancelled, **options)
+    with span('frame_delivery'):
+        frames = manager.collect(count, cancelled, **options)
     if guard:
         for frame in frames:
             guard(frame)
@@ -253,7 +254,8 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(),
     length = digit_length(question)
     axes = region(question)
     if count==1 and (any(axes) or wants_text(question) or 'стол' in question.casefold()):
-        frame, = manager.collect(1,cancelled,**options)
+        with span('frame_delivery'):
+            frame, = manager.collect(1,cancelled,**options)
         if guard:
             guard(frame)
         session = manager.stop_event
@@ -277,7 +279,8 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(),
         if wants_text(question):
             progress('', 'Чтение текста на экране')
             try:
-                text = read_text(area,question,stopped)
+                with span('ocr'):
+                    text = read_text(area,question,stopped)
             except InterruptedError:
                 raise
             except OSError:
@@ -338,6 +341,7 @@ class VisionEngine:
         return self.respond([encode(frame)],question,progress,stopped,streaming=streaming,
                             frames=(frame,) if hasattr(frame,'session') else ())
 
+    @span('vision_response')
     def respond(self,image,question,progress,cancelled,*,streaming=True,frames=(),attachment=False):
         from .engine import serving
         engine = self.engine

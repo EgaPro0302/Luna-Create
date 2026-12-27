@@ -107,11 +107,14 @@ def command(raw,task):
             return Command(raw,task,'conflict',None,forbidden=denied)
         q=veto[2]+' '+veto[3]
     prepared=prepare(q if veto or amended or indirect or q!=raw.strip() else raw)
+    if re.match(r'^(?:open|launch|можешь открыть|можешь запустить) ',q,re.I) and re.search(
+            r'\b(?:если|if|unless|except|только при|при условии)\b',q,re.I):
+        return Command(raw,task,'conflict',None)
     if indirect and (not prepared or re.search(r'\b(?:не|если|отмена|стоп|кроме)\b',q,re.I)):
         return Command(raw,task,'conflict',None)
     if indirect and re.fullmatch(r'[\w +#()-]+',indirect[1]):
         from .executive import resolve
-        if not resolve(indirect[1]):
+        if resolve(indirect[1]) in (None,'?'):
             return Command(raw,task,'ambiguous',None,'открой',indirect[1],missing='application')
     # Quoted object names are data. Only the leading imperative authorizes dispatch.
     quoted=re.fullmatch(r'(открой|запусти) (?:приложение )?(?:«([^«»]+)»|"([^"]+)")[.!?]*',q,re.I)

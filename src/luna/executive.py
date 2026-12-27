@@ -171,7 +171,9 @@ def execute(engine,req,plan,cancelled,progress):
             step['effect'] and step['outcome']==UNKNOWN for step in state.data.get('steps',())):
         engine.outcome='unknown'
         return 'Предыдущий эффект не подтверждён. Сначала скажи «Проверь запуск».', 'Проверка запуска'
-    state.start(kind,request=req.request_id,targets=plan.targets,root=str(engine.tool_root),research=plan.research)
+    command=getattr(engine,'command',None)
+    state.start(kind,request=req.request_id,targets=plan.targets,root=str(engine.tool_root),research=plan.research,
+                both=plan.both,forbidden=getattr(command,'forbidden',()),corrected=bool(getattr(command,'correction','')))
     results = []
     controller = engine.desktop.controller
     engine.screen_scope = (engine.folder,req.chat,engine.tool_root)

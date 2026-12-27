@@ -93,3 +93,39 @@ class Daily(TestCase):
         w.list.return_value=[dict(id='own',pid=os.getpid(),active=True)]
         ask(self.e,OWNER[4])
         w._query.assert_not_called()
+
+    def test_delivery_interrupted(self):
+        from luna.web import Delivered
+        self.e.access.settings().setValue('control',True)
+        q='Запусти браузер и там открой сайт https://example.org'
+        with patch('luna.web.open_url',side_effect=[RuntimeError(),Delivered('sent')]) as delivery:
+            with self.assertRaises(RuntimeError):
+                ask(self.e,q)
+            ask(self.e,q)
+            self.assertEqual(delivery.call_count,1)
+            self.assertEqual(self.e.outcome,'unknown')
+            ask(self.e,'Вкладки проверены')
+            self.assertEqual(delivery.call_count,1)
+            ask(self.e,q)
+            self.assertEqual(delivery.call_count,2)
+
+    def test_release_channel(self):
+        from luna.releases import stable
+        root='https://example.org/'
+        rows=['<a href="https://example.org/">Home</a>',
+              '<li><a href="next/">Example 9.0</a> (alpha)</li>',
+              '<li><a href="older/">Example 7.0</a> (LTS)</li>']
+        pages={root:''.join(rows)}
+        self.assertIsNone(stable('Example','example.org',root, pages.__getitem__))
+        pages[root]+='<li><a href="now/">Example 8.0</a> (current stable release)</li>'
+        pages[root+'now/']='<article>Example 8.0<a href="updates/">Patch releases</a></article>'
+        pages[root+'now/updates/']=('<article><h2>Example 8.0.2</h2>Released on April 20'
+            '<li>Improve window focus after tab changes</li><li>Fix rendering issues when resizing</li></article>')
+        result=stable('Example','example.org',root,pages.__getitem__)
+        self.assertIn('8.0.2',result[2])
+        self.assertNotIn('9.0',result[2])
+
+    def test_mixed_negative(self):
+        for text in ('Open Kate only if installed','Launch Dolphin unless busy','«Запусти Kate»'):
+            ask(self.e,text)
+        self.e.desktop.controller.launch.assert_not_called()
