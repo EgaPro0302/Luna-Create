@@ -48,6 +48,12 @@ async function request(m) {
     return {state:"requested"}
   }
   const read=async()=> (await browser.tabs.executeScript(tab.id,{file:"read.js"}))[0]
+  if(["play","pause"].includes(m.op)){
+    await browser.tabs.executeScript(tab.id,{file:"media.js"})
+    if(epoch!==version || (await active()).id!==tab.id) return {state:"changed"}
+    const state=await browser.tabs.sendMessage(tab.id,{media:m.op})
+    return {state:version===epoch && (await active()).id===tab.id ? state : "changed"}
+  }
   if(m.op==="select"){
     if(epoch!==version || (await active()).id!==tab.id) return {state:"changed"}
     const [ok]=await browser.tabs.executeScript(tab.id,{file:"player.js"})

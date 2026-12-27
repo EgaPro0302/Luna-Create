@@ -88,3 +88,15 @@ class Browser22(TestCase):
                 ask(engine,'Открой Википедию')
                 self.assertEqual(engine.outcome,'unavailable')
                 self.assertEqual(run.call_count,1)
+
+    def test_dom_rank_and_outcome(self):
+        with patch('luna.browser.exchange',return_value=dict(state='read',tab=4,text='Header',
+                 paragraphs=['One','Two','Three','Four'])) as exchange:
+            self.assertTrue(browser.answer(self.e,'Прочитай 4-й абзац',lambda:False).endswith('Four'))
+            self.assertEqual(self.e.outcome,'ok')
+            browser.answer(self.e,'Покажи одиннадцатый абзац',lambda:False)
+            self.assertEqual(self.e.outcome,'waiting')
+            exchange.assert_called_once()
+            exchange.return_value={'state':'offline'}
+            browser.answer(self.e,'Что тут написано?',lambda:False)
+            self.assertEqual(self.e.outcome,'unavailable')

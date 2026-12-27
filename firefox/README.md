@@ -7,3 +7,5 @@
 Для удаления выгрузи расширение, затем удали только созданный файл luna.astra.json, предварительно сверив поле path. Тест `PYTHONPATH=src .venv/bin/python benchmarks/firefox21.py` использует собственный HOME, временное разрешение только на локальный стенд и тестовый профиль.
 
 [Native messaging](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Native_messaging) и [activeTab](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/permissions).
+
+В dev22 фраза «Прочитай 4-й абзац» выбирает элемент p из первых десяти непустых видимых абзацев. Заголовки исключаются. Для локального проигрывателя используй «Включи воспроизведение на вкладке» и «Поставь плеер на паузу». Требуется ровно один видимый элемент audio или video. Старт подтверждается по изменению позиции, пауза по свойству paused. Ограничения автозапуска браузера сохраняются.

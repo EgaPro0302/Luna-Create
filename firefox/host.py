@@ -31,7 +31,7 @@ try:
             client.settimeout(2)
             try:
                 request=json.loads(client.makefile('rb').readline(8192))
-                if request['op'] not in ('status','read','back','forward','reload','find','scroll','previous','open','switch','select'):
+                if request['op'] not in ('status','read','back','forward','reload','find','scroll','previous','open','switch','select','play','pause'):
                     continue
                 request['nonce']=uuid.uuid4().hex
                 payload=json.dumps(request).encode()
