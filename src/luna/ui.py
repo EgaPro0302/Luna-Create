@@ -790,6 +790,7 @@ class Window(QWidget):
             if follow:
                 bar.setValue(bar.maximum())
             return
+        finishing=self.stream_key is not None and not self.partial
         self.stream_key = None
         self.older.setVisible(len(self.history)>self.count)
         self.kit.transition("chat",int(bool(self.history)),.74)
@@ -902,7 +903,7 @@ class Window(QWidget):
                 ideal = max(ideal,self.view.fontMetrics().horizontalAdvance(metric)+50)
             messages.append((not user,''.join(output),ideal))
         bar = self.view.verticalScrollBar()
-        follow = bar.maximum()-bar.value()<30 or not self.partial
+        follow = bar.maximum()-bar.value()<30 or (not self.partial and not finishing)
         position = bar.value()
         if self.partial:
             messages.append((True,'<b style="color:#c9bedf">Luna</b><!--stream-->',10000))
@@ -1639,7 +1640,7 @@ class Window(QWidget):
             summary={k:metrics[k] for k in ('request_id','task_id','step_id','operation_id',
                      'total','first_draw','calls','outcome','model','first_paint','last_paint',
                      'queued','ttft','startup','prefill','generation','decode_tokens','rate',
-                     'inference','intervals','first_http','cancel_at','tools','observations','frames') if k in metrics}
+                     'process_change','inference','intervals','first_http','cancel_at','tools','observations','frames') if k in metrics}
             summary['route']=job.trace.route or ('generation' if metrics['calls'] else 'adapter')
             summary['steps']=job.trace.operations
             from .config import VERSION,build_id

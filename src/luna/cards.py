@@ -48,6 +48,8 @@ def _checked(engine,item,preview,expanded=False):
 
 
 def open_document(engine,item):
+    if not engine.access or engine.access.preset in ('deny','read'):
+        raise ValueError('Открытие запрещено настройками доступа.')
     checked(engine,item)
     started,_ = QProcess.startDetached('/usr/bin/xdg-open',[str(item.root/item.path)])
     if not started:
@@ -60,6 +62,8 @@ def opening(engine,key,question,cancelled):
     if not match or re.search(r'\bне\b',question,re.I):
         return
     name = match[1] or 'его'
+    if name.startswith('«') and name.endswith('»') or name.startswith('"') and name.endswith('"'):
+        name=name[1:-1]
     if name.casefold() in ('его','этот файл','документ','тот же файл'):
         item = engine.receipts.get(key)
         if not item or item.path!=engine.last_files.get(key):

@@ -39,6 +39,9 @@ def timed(attribute):
                 with span(attribute):
                     return fn(*args,**kwargs)
             finally:
+                if attribute=='startup':
+                    trace.process_change=('reused' if previous is args[0].process and previous else
+                                          'changed' if previous else 'started' if args[0].process else None)
                 if attribute!='startup' or args[0].process is not previous:
                     setattr(trace,attribute,getattr(trace,attribute)+(perf_counter()-start))
         return measured
@@ -76,8 +79,10 @@ class Trace:
 
     inference: list = field(default_factory=list)
     selected: str = ''
+    process_change: str | None = None
 
     def begin_call(self,model,purpose,used=None):
+        self.calls+=1
         self.inference.append(dict(attempt=len(self.inference)+1,purpose=purpose,
             selected=self.selected or public_name(model),actual=public_name(model),
             template_tokens=used,start=perf_counter()-self.start,state='running'))
@@ -96,7 +101,8 @@ class Trace:
             self.ttft = perf_counter()-self.start
 
     def record(self,model,packet):
-        self.calls += 1
+        if not self.inference or self.inference[-1]['state']!='running':
+            self.calls += 1
         self.model = public_name(model)
         from .config import model_identity
         spec = model_identity(model)
@@ -105,11 +111,15 @@ class Trace:
         timings = packet.get('timings') or {}
         if not isinstance(timings,dict):
             return
-        if self.inference:
+        if self.inference and self.inference[-1]['state']=='running':
             row=self.inference[-1]
             row.update({k:v for k,v in timings.items() if k in
                 ('prompt_n','cache_n','prompt_ms','predicted_n','predicted_ms')
                 and type(v) in (float,int) and isfinite(v)})
+            if row['template_tokens'] is None:
+                usage=packet.get('usage') or {}
+                if isinstance(usage,dict) and type(usage.get('prompt_tokens')) is int:
+                    row['template_tokens']=usage['prompt_tokens']
             row.update(end=perf_counter()-self.start,state='complete')
         prompt=timings.get('prompt_ms')
         if type(prompt) in (float,int) and isfinite(prompt) and prompt>=0:
@@ -127,10 +137,10 @@ class Trace:
         for row in self.inference:
             if row['state']=='running':
                 row.update(state=outcome,end=perf_counter()-self.start)
-        return dict(**ids,inference=[r.copy() for r in self.inference],observations=self.observations.copy(),intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
+        return dict(**ids,process_change=self.process_change,inference=[r.copy() for r in self.inference],observations=self.observations.copy(),intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
                     first_paint=self.first_paint,last_paint=self.last_paint,cancel_at=self.cancel_at,
                     frames=self.frames.copy(),request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
-                    ttft=self.ttft,tools=self.tools,startup=self.startup,calls=self.calls,
+                    ttft=self.ttft,tools=self.tools,startup=self.startup or None,calls=self.calls,
                     generation=self.generation if valid else None,
                     decode_tokens=self.tokens if valid else None,
                     rate=self.tokens/self.generation if valid else None)

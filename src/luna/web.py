@@ -242,7 +242,7 @@ def answer(engine,key,text,progress,cancelled):
     engine.outcome='unavailable'
     previous = engine.web_sources.get(key)
     active = previous and previous[4].active
-    if previous and (match or firefox or follow):
+    if previous and (match or firefox or follow or direct or pair or target):
         previous[4].active=False
     policy = mode(engine.access)
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
@@ -547,8 +547,7 @@ def article(engine,key,url,check):
     url=final[-1] if final else url
     if not body:
         return 'Не нашла доступных абзацев. Содержимое страницы не подтверждено.'
-    if key not in engine.web_sources:
-        remember_sources(engine,key,'',(url,),(body,))
+    remember_sources(engine,key,'',(url,),(body,))
     engine.outcome='ok'
     return 'Фрагменты страницы\n'+body[:2000]+'\n'+url
 

@@ -24,8 +24,8 @@
    "id": "catalog",
    "type": "file",
    "file": "Программы.md",
-   "x": 777,
-   "y": 359,
+   "x": 808,
+   "y": 330,
    "width": 370,
    "height": 210,
    "color": "4"
@@ -34,18 +34,28 @@
    "id": "inventory",
    "type": "file",
    "file": "Файлы.md",
-   "x": 297,
-   "y": 580,
+   "x": 399,
+   "y": 555,
    "width": 370,
    "height": 210,
    "color": "4"
   },
   {
+   "id": "example",
+   "type": "file",
+   "file": "Пример Go.md",
+   "x": -137,
+   "y": 604,
+   "width": 370,
+   "height": 210,
+   "color": "3"
+  },
+  {
    "id": "pdf_search",
    "type": "file",
    "file": "Документы.md",
-   "x": -297,
-   "y": 580,
+   "x": -629,
+   "y": 461,
    "width": 370,
    "height": 210,
    "color": "4"
@@ -54,8 +64,8 @@
    "id": "capture",
    "type": "file",
    "file": "Зрение.md",
-   "x": -777,
-   "y": 359,
+   "x": -921,
+   "y": 172,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -64,8 +74,8 @@
    "id": "web",
    "type": "file",
    "file": "Интернет.md",
-   "x": -960,
-   "y": 0,
+   "x": -921,
+   "y": -172,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -74,8 +84,8 @@
    "id": "browser",
    "type": "file",
    "file": "Firefox.md",
-   "x": -777,
-   "y": -359,
+   "x": -629,
+   "y": -461,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -84,8 +94,8 @@
    "id": "amend",
    "type": "file",
    "file": "Проекты.md",
-   "x": -297,
-   "y": -580,
+   "x": -137,
+   "y": -604,
    "width": 370,
    "height": 210,
    "color": "4"
@@ -94,8 +104,8 @@
    "id": "native_backend",
    "type": "file",
    "file": "Измерения.md",
-   "x": 297,
-   "y": -580,
+   "x": 399,
+   "y": -555,
    "width": 370,
    "height": 210,
    "color": "5"
@@ -104,8 +114,8 @@
    "id": "task_state",
    "type": "file",
    "file": "Приёмка.md",
-   "x": 777,
-   "y": -359,
+   "x": 808,
+   "y": -330,
    "width": 370,
    "height": 210,
    "color": "3"
@@ -130,35 +140,40 @@
   {
    "id": "link3",
    "fromNode": "core",
-   "toNode": "pdf_search"
+   "toNode": "example"
   },
   {
    "id": "link4",
    "fromNode": "core",
-   "toNode": "capture"
+   "toNode": "pdf_search"
   },
   {
    "id": "link5",
    "fromNode": "core",
-   "toNode": "web"
+   "toNode": "capture"
   },
   {
    "id": "link6",
    "fromNode": "core",
-   "toNode": "browser"
+   "toNode": "web"
   },
   {
    "id": "link7",
    "fromNode": "core",
-   "toNode": "amend"
+   "toNode": "browser"
   },
   {
    "id": "link8",
    "fromNode": "core",
-   "toNode": "native_backend"
+   "toNode": "amend"
   },
   {
    "id": "link9",
+   "fromNode": "core",
+   "toNode": "native_backend"
+  },
+  {
+   "id": "link10",
    "fromNode": "core",
    "toNode": "task_state"
   }

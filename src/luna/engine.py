@@ -275,6 +275,9 @@ class Engine:
         if cancelled():
             raise InterruptedError
         turn_key=(self.folder,scope[0],self.tool_root)
+        previous_web=self.web_sources.get(turn_key)
+        if previous_web and (paths or re.match(r'^(?:луна,? )?(?:новая тема|сменим тему|теперь про|а теперь про|найди|поищи|загугли)\b',question.strip(),re.I)):
+            previous_web[4].active=False
         self.pending_order=self.order_prompts.pop(turn_key,None)
         self.pending_topic=self.topic_prompts.pop(turn_key,None)
         if not paths:
@@ -284,13 +287,34 @@ class Engine:
                 emit(reply)
                 return 'Настройки Luna'
         from .preflight import command
+        previous=self.pending_order or {}
+        if not paths and (len(scope)==2 or scope[2]=='Авто'):
+            short=question.casefold().strip(' !?.')
+            if previous.get('order')=='condition' and short in ('только если есть обе','если есть обе','если есть оба'):
+                original=previous['command']
+                if previous['generation']!=getattr(self.access,'generation',None):
+                    self.outcome='waiting'
+                    emit('Доступ изменился. Укажи приложения заново.')
+                    return 'Уточнение'
+                question=re.split(r',? (?:только )?если ',original.original,flags=re.I)[0]+', только если есть обе'
+            if previous.get('order')=='rank':
+                from .selection import position
+                from .task_state import directory_revision
+                self.pending_order=None
+                if re.fullmatch(r'(?:первый|второй|третий|четв[её]ртый|пятый|шестой|седьмой|восьмой|девятый|десятый|\d+(?:-й)?)(?: по имени)?',short):
+                    if previous['generation']!=getattr(self.access,'generation',None) or previous['source_revision']!=directory_revision(self):
+                        self.outcome='waiting'
+                        emit('Каталог или доступ изменился. Повтори команду.')
+                        return 'Уточнение'
+                    number=position(short.split(' по ')[0]).stop
+                    question=f"Открой {number}-й файл на рабочем столе"+(' по имени' if previous.get('named') or 'по имени' in short else '')
         self.command = cmd = command(question,self.request_id)
         prepared = cmd.text
         if cmd.kind=='instruction':
             emit('Для приложения нажми Meta, введи его название и нажми Enter. Для файла открой Dolphin и дважды нажми на документ.')
             return 'Справка'
         if cmd.missing=='condition':
-            self.order_prompts[turn_key]=dict(order='condition',command=cmd)
+            self.order_prompts[turn_key]=dict(order='condition',command=cmd,generation=getattr(self.access,'generation',None))
             self.outcome='waiting'
             emit('Какое условие проверить? Повтори команду с условием, например «только если есть обе».')
             return 'Уточнение'
@@ -303,6 +327,10 @@ class Engine:
         question=prepared
         from .applications import browser_key
         if not paths and (len(scope)==2 or scope[2]=='Авто'):
+            if self.access and re.fullmatch(r'(?:луна,? )?(?:открой|запусти) браузер[.!?]*',question,re.I):
+                pref=self.access.settings().value('prefs/browser','')
+                if pref and browser_key(pref):
+                    question='Открой '+pref
             site=re.fullmatch(r'(?:луна,? )?открой (.+?) и (?:там )?открой сайт[.!?]*',question,re.I)
             if site and browser_key(site[1]):
                 self.order_prompts[turn_key]=dict(order='url',browser=browser_key(site[1]),generation=getattr(self.access,'generation',None))
@@ -435,6 +463,8 @@ class Engine:
         if (mode=='Авто' and not paths and self.command.verb=='открой' and 'рабочем столе' in q
                 and 'файл' in q and not opening_rank and not re.search(r'\.\w+',q)):
             self.outcome='waiting'
+            if re.fullmatch(r'(?:луна,? )?открой файл(?: номер)? на (?:моем )?рабочем столе(?: по имени)?',q):
+                self.order_prompts[key]=dict(file_choice(self,None),order='rank',named='по имени' in q,task=self.command.task)
             emit('Уточни номер файла и порядок, например «Открой седьмой файл на рабочем столе по имени».')
             return 'Уточнение'
         if pending and pending['order']=='full':
@@ -460,6 +490,9 @@ class Engine:
                 return 'Уточнение'
             opening_rank = pending.get('verb')=='открой'
             verb = 'Открой' if opening_rank else 'Назови'
+            from dataclasses import replace
+            self.command=replace(self.command,task=pending.get('task',self.command.task),verb=verb.casefold(),
+                                 rank=pending['rank'],order='name' if by_name else 'grid')
             question = f"{verb} {pending['rank']}-й файл на рабочем столе" + (' по имени' if by_name else ' по расположению значков')
             spec = parse(question)
             q = question.casefold()
@@ -512,6 +545,10 @@ class Engine:
             if spec.conflict:
                 emit('Нужно только число или список имён?')
                 self.outcome = 'waiting'
+                return 'Уточнение'
+            if opening_rank and spec.visual and 'по расположению' not in q:
+                self.outcome='no_coordinates'
+                emit('Расположение значков недоступно. Укажи имя файла.')
                 return 'Уточнение'
             if spec.blocked and (action and action[0] in ('overview','screen_overview','inspect','wallpaper','browser_page') or spec.visual):
                 emit('Без экрана могу проверить список по имени. Подойдёт?')
@@ -662,6 +699,8 @@ class Engine:
                     if opening_rank:
                         from .cards import open_document
                         item = self.receipts.get(key)
+                        if cancelled():
+                            raise InterruptedError
                         if not item or not inventory.trace.get('complete'):
                             self.outcome='unavailable'
                         elif self.access.preset in ('deny','read'):
@@ -712,7 +751,7 @@ class Engine:
         model = route(request,policy,default,warm)
         if trace:=active_trace.get():
             from .config import public_name
-            trace.selected=public_name(default)
+            trace.selected='Авто' if policy=='Авто' else public_name(policy or default)
         if self.model!=model:
             self.stop()
             self.model = model

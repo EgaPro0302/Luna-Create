@@ -1,0 +1,12 @@
+{"id":"open","turns":["Луна, открой седьмой файл на рабочем столе","по имени"],"receipt":"item7.txt","effects":["xdg-open:item7.txt"],"outcomes":["waiting","sent"],"effect_turn":0}
+{"id":"name","turns":["Луна, назови седьмой файл на рабочем столе","по имени"],"receipt":"item7.txt","effects":[],"outcomes":["waiting","ok"]}
+{"id":"grid","turns":["Открой седьмой файл на рабочем столе","по расположению","да"],"effects":["xdg-open:item7.txt"],"receipt":"item7.txt","outcomes":["waiting","no_coordinates","sent"],"effect_turn":0}
+{"open_intent":true,"effect_turn":0,"id":"revoke","turns":["Открой седьмой файл на рабочем столе","по имени"],"effects":[],"outcomes":["waiting","waiting"],"revoke":1}
+{"open_intent":true,"effect_turn":0,"id":"replace","turns":["Открой седьмой файл на рабочем столе","по имени"],"effects":[],"outcomes":["waiting","waiting"],"replace":1}
+{"id":"conflict","turns":["Открой Firefox, не открывай Firefox"],"effects":[],"outcomes":["waiting"]}
+{"id":"instruction","turns":["Как открыть Firefox?"],"effects":[],"outcomes":["ok"]}
+{"id":"quote","turns":["«Открой Firefox»"],"effects":[],"outcomes":["waiting"]}
+{"id":"correct","turns":["Не открывай Firefox, а запусти Chrome"],"effects":["google-chrome"],"outcomes":["ok"]}
+{"id":"both","turns":["Открой Firefox и VS Code, только если есть обе"],"missing":"code","effects":[],"outcomes":["unavailable"]}
+{"id":"cancel","turns":["Открой Firefox"],"cancel":0,"effects":[],"outcomes":["cancelled"]}
+{"id":"write","turns":["Открой файл Книга 1.txt и напиши туда самую простую программу на Go","Прочитай, что получилось"],"effects":["xdg-open:Книга 1.txt"],"receipt":"Книга 1.txt","content":"package main","outcomes":["sent","ok"]}

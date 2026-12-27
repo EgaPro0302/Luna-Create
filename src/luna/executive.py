@@ -55,16 +55,15 @@ def resolve(name):
     if key==normalize('браузер'):
         from .applications import default_browser
         return default_browser() or '?'
-    if key in ('chromium','хромиум','brave','брейв'):
-        return 'chromium' if key in ('chromium','хромиум') else 'brave-browser'
     alias = next((app for app,aliases in ALIASES.items() if key in map(normalize,aliases)),None)
     if alias in ('code','firefox','kate','dolphin','kcalc'):
         return alias
     if key in ('code','код','браузер','браузерслисой'):
         return
-    matches = [ident for ident,item in entries().items()
+    catalog=entries()
+    matches = [ident for ident,item in catalog.items()
                if any(normalize(alias or name)==normalize(n) for n in item.names)]
-    matches = [ident for ident in matches if getattr(entries()[ident],'trusted',False)] or matches
+    matches = [ident for ident in matches if getattr(catalog[ident],'trusted',False)] or matches
     if len(matches)==1:
         return 'desktop:'+matches[0]
     if matches or alias:
@@ -160,6 +159,9 @@ def execute(engine,req,plan,cancelled,progress):
         raise ValueError('Управление запрещено в настройках доступа.')
     from .applications import installed
     from .catalog import entries,verified
+    if plan.both and len(plan.targets)<2:
+        engine.outcome='waiting'
+        return 'Укажи оба приложения. Запуск отменён.', 'Уточнение'
     if plan.both and not all(verified(entries().get(t[8:])) if t.startswith('desktop:') else installed(t)
                              for t in plan.targets):
         engine.outcome='unavailable'
@@ -232,6 +234,11 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
                   engine.access.preset if engine.access else 'deny')
     if len(scope)>2 and scope[2]!='Авто':
         return
+    cmd=getattr(engine,'command',None)
+    if not req.attachments and cmd and cmd.kind=='catalog':
+        result,source=execute(engine,req,Plan('launch',(cmd.correction,)),cancelled,progress)
+        emit(result)
+        return source
     from .parallel import dispatch as parallel
     response=parallel(engine,req,progress,cancelled)
     if response is not None:

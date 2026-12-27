@@ -1,5 +1,7 @@
 """Conservative edits of launch requests before any router runs."""
 import re
+from dataclasses import dataclass
+from .applications import CATALOG
 
 from .executive import ALIASES, normalize
 
@@ -9,6 +11,9 @@ _NEG = r"(?:не (?:открывай|запускай|открыть|запус�
 _EDIT = re.compile(r'(?<![,; ])[,; ]+(?:ой[, ]+)?(?:лучше|нет|точнее|вернее|вместо этого)[, ]+(?:только )?',re.I)
 _ALIASES = {normalize(alias): key for key, names in ALIASES.items() for alias in names}
 _ALIASES.update({'code':'code',normalize('фаре фокс'):'firefox'})
+
+
+_ALIASES.update({normalize(n):k for k,names in CATALOG.items() for n in names})
 
 
 def _app(name):
@@ -53,12 +58,6 @@ def prepare(text: str) -> str | None:
     return q[:prefix.end()]+body
 
 
-from dataclasses import dataclass
-from .applications import CATALOG
-
-_ALIASES.update({normalize(n):k for k,names in CATALOG.items() for n in names})
-
-
 @dataclass(frozen=True)
 class Command:
     original: str
@@ -93,6 +92,21 @@ def command(raw,task):
             return Command(raw,task,'conflict',None,forbidden=denied)
         q=veto[2]+' '+veto[3]
     prepared=prepare(q if veto else raw)
+    # Quoted object names are data. Only the leading imperative authorizes dispatch.
+    quoted=re.fullmatch(r'(открой|запусти) (?:приложение )?(?:«([^«»]+)»|"([^"]+)")[.!?]*',q,re.I)
+    if quoted:
+        name=quoted[2] or quoted[3]
+        from .catalog import entries,verified
+        found=[key for key,item in entries().items() if name in item.names and verified(item)]
+        if len(found)==1 and not _app(name):
+            return Command(raw,task,'catalog',raw,quoted[1].casefold(),name,correction='desktop:'+found[0])
+        if _app(name):
+            prepared=quoted[1]+' '+name
+        elif not re.search(r'\.\w+$',name):
+            return Command(raw,task,'ambiguous',None)
+
+    if re.match(r'^(?:открой|запусти) ',q,re.I) and re.search(r'\b(?:без интернета|не запускай|не открывай)\b',q,re.I) and prepared==raw:
+        prepared=None
     m=re.match(r'^(открой|запусти|назови|покажи|прочитай) (.+)',q,re.I|re.S)
     if not m:
         return Command(raw,task,'other',prepared)

@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as tmp:
         data=json.loads(w.db.execute('SELECT data FROM response_metrics').fetchone()[0])
         print(data,flush=True)
         assert 0<data['ttft']<data['total'] and data['rate']>0
-        assert data['startup']==0
+        assert data['startup'] is None and data['process_change']=='reused'
         assert 'tok/s' in w.view.toPlainText()
         text=w.history[-1][1]
         assert len(re.findall(r'[.!?]',text))==2 and not re.search('[a-zA-Z]',text),text

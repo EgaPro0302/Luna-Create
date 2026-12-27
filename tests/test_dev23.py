@@ -42,7 +42,7 @@ class Actions(TestCase):
     def test_planner(self):
         from luna.tools import needs_planner
         from luna.context import relevant_pairs
-        for q in ('Что такое файл?', 'Откуда берётся роса?'):
+        for q in ('Что такое файл?', 'Откуда берётся роса?', 'Какой газ растения поглощают при фотосинтезе?'):
             self.assertFalse(needs_planner(q))
         self.assertTrue(needs_planner('Что такое файл и создай файл a.txt'))
         rows=[row for i in range(25) for row in [('user',f'Назови число {i}',''),('assistant',str(i),'')]]
@@ -133,3 +133,38 @@ class Actions(TestCase):
         self.assertIn('brave-browser',ask(self.e,'Покажи предпочтения')[0])
         ask(self.e,'Удали предпочтения')
         self.assertNotIn('brave-browser',ask(self.e,'Покажи предпочтения')[0])
+
+    @patch('PySide6.QtCore.QProcess.startDetached',return_value=(True,1))
+    def test_fill(self,run):
+        desk=self.root/'Desktop'
+        desk.mkdir()
+        setup(self.e,desk)
+        self.e.access.grant(desk)
+        for i in range(3):
+            (desk/f'{i}.txt').touch()
+        ask(self.e,'Открой файл на рабочем столе по имени')
+        run.assert_not_called()
+        ask(self.e,'второй')
+        run.assert_called_once_with('/usr/bin/xdg-open',[str(desk/'1.txt')])
+        self.e.desktop.controller.launch=self.launch
+        ask(self.e,'Запусти Kate и Firefox, если можно')
+        self.launch.assert_not_called()
+        with patch('luna.applications.installed',return_value=True):
+            ask(self.e,'только если есть обе')
+        self.assertEqual([c.args[0] for c in self.launch.call_args_list],['kate','firefox'])
+
+    def test_exact_name(self):
+        item=Mock()
+        item.names=('Луна',)
+        with patch('luna.catalog.entries',return_value={'local':item}),patch('luna.catalog.verified',return_value=True):
+            ask(self.e,'Открой «Луна»')
+            self.assertEqual(self.launch.call_args.args[0],'desktop:local')
+
+    def test_browser_sets(self):
+        from luna.applications import default_browser
+        for app in ('firefox','google-chrome','chromium','brave-browser'):
+            with patch('luna.applications.installed',side_effect=lambda name:name==app):
+                self.assertEqual(default_browser(''),app)
+        for available in (set(),{'firefox','chromium'}):
+            with patch('luna.applications.installed',side_effect=available.__contains__):
+                self.assertIsNone(default_browser(''))

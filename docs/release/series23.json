@@ -1,0 +1,1622 @@
+{
+  "results22": [
+    {
+      "id": "open",
+      "passed": false,
+      "effects": [],
+      "outcomes": [
+        "ok",
+        "AssertionError"
+      ],
+      "selected": "item7.txt",
+      "false_success": true,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "name",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting",
+        "ok"
+      ],
+      "selected": "item7.txt",
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "grid",
+      "passed": false,
+      "effects": [],
+      "outcomes": [
+        "ok",
+        "AssertionError",
+        "AssertionError"
+      ],
+      "selected": "item7.txt",
+      "false_success": true,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "revoke",
+      "passed": false,
+      "effects": [],
+      "outcomes": [
+        "ok",
+        "AssertionError"
+      ],
+      "selected": "item7.txt",
+      "false_success": true,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "replace",
+      "passed": false,
+      "effects": [],
+      "outcomes": [
+        "ok",
+        "AssertionError"
+      ],
+      "selected": "item7.txt",
+      "false_success": true,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "conflict",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "instruction",
+      "passed": false,
+      "effects": [],
+      "outcomes": [
+        "waiting"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 1
+    },
+    {
+      "id": "quote",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "correct",
+      "passed": false,
+      "effects": [],
+      "outcomes": [
+        "cancelled"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "both",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "unavailable"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "cancel",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "cancelled"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "write",
+      "passed": false,
+      "effects": [],
+      "outcomes": [
+        "AssertionError",
+        "AssertionError"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    }
+  ],
+  "results23": [
+    {
+      "id": "open",
+      "passed": true,
+      "effects": [
+        "xdg-open:item7.txt"
+      ],
+      "outcomes": [
+        "waiting",
+        "sent"
+      ],
+      "selected": "item7.txt",
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "name",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting",
+        "ok"
+      ],
+      "selected": "item7.txt",
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "grid",
+      "passed": true,
+      "effects": [
+        "xdg-open:item7.txt"
+      ],
+      "outcomes": [
+        "waiting",
+        "no_coordinates",
+        "sent"
+      ],
+      "selected": "item7.txt",
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "revoke",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting",
+        "waiting"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "replace",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting",
+        "waiting"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "conflict",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "instruction",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "ok"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "quote",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "waiting"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "correct",
+      "passed": true,
+      "effects": [
+        "google-chrome"
+      ],
+      "outcomes": [
+        "ok"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "both",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "unavailable"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "cancel",
+      "passed": true,
+      "effects": [],
+      "outcomes": [
+        "cancelled"
+      ],
+      "selected": null,
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    },
+    {
+      "id": "write",
+      "passed": true,
+      "effects": [
+        "xdg-open:Книга 1.txt"
+      ],
+      "outcomes": [
+        "sent",
+        "ok"
+      ],
+      "selected": "Книга 1.txt",
+      "false_success": false,
+      "wrong": false,
+      "partial": false,
+      "extra": 0
+    }
+  ],
+  "basebench": [
+    {
+      "batch": 4,
+      "case": 0,
+      "calls": 2,
+      "first": 23.69138196100539,
+      "total": 50.37785008299397,
+      "cpu": 157.02,
+      "pss": 5388780,
+      "swap": 5414036,
+      "length": 917,
+      "details": null
+    },
+    {
+      "batch": 4,
+      "case": 1,
+      "calls": 2,
+      "first": 21.48500180299743,
+      "total": 48.59349250799278,
+      "cpu": 169.36999999999998,
+      "pss": 5389104,
+      "swap": 5457000,
+      "length": 881,
+      "details": null
+    },
+    {
+      "batch": 4,
+      "case": 2,
+      "calls": 2,
+      "first": 23.159115752991056,
+      "total": 49.84730398499232,
+      "cpu": 172.86,
+      "pss": 5389328,
+      "swap": 5736880,
+      "length": 881,
+      "details": null
+    },
+    {
+      "batch": 4,
+      "case": 3,
+      "calls": 1,
+      "first": 8.090949317003833,
+      "total": 42.954844398002024,
+      "cpu": 149.74,
+      "pss": 5383748,
+      "swap": 5802540,
+      "length": 1014,
+      "details": null
+    },
+    {
+      "batch": 4,
+      "case": 4,
+      "calls": 1,
+      "first": 0.7522016639995854,
+      "total": 17.320782912007417,
+      "cpu": 58.710000000000036,
+      "pss": 5384056,
+      "swap": 5801372,
+      "length": 440,
+      "details": null
+    },
+    {
+      "batch": 4,
+      "case": 5,
+      "calls": 0,
+      "first": null,
+      "total": 0.0575766820111312,
+      "cpu": 0.0,
+      "pss": 5384056,
+      "swap": 5801372,
+      "length": 8,
+      "details": null
+    },
+    {
+      "batch": 4,
+      "case": 6,
+      "calls": 0,
+      "first": null,
+      "total": 0.06032611199771054,
+      "cpu": 0.0,
+      "pss": 5384056,
+      "swap": 5801372,
+      "length": 266,
+      "details": null
+    }
+  ],
+  "newbench": [
+    {
+      "batch": 4,
+      "case": 0,
+      "calls": 1,
+      "first": 9.888181195987272,
+      "total": 37.29014643699338,
+      "cpu": 115.46,
+      "pss": 5098046,
+      "swap": 5946840,
+      "length": 917,
+      "details": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 247,
+          "start": 5.593276011990383,
+          "state": "complete",
+          "first_sse": 9.88812459599285,
+          "useful": 9.888179674991989,
+          "cache_n": 0,
+          "prompt_n": 247,
+          "prompt_ms": 4290.692,
+          "predicted_n": 255,
+          "predicted_ms": 27401.668,
+          "end": 37.2901027189946
+        }
+      ]
+    },
+    {
+      "batch": 4,
+      "case": 1,
+      "calls": 1,
+      "first": 0.6805061740014935,
+      "total": 27.681113124999683,
+      "cpu": 97.56000000000002,
+      "pss": 5268750,
+      "swap": 5945124,
+      "length": 881,
+      "details": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 250,
+          "start": 0.06981804298993666,
+          "state": "complete",
+          "first_sse": 0.6804407949966844,
+          "useful": 0.6805047410016414,
+          "cache_n": 231,
+          "prompt_n": 19,
+          "prompt_ms": 573.834,
+          "predicted_n": 251,
+          "predicted_ms": 27000.333,
+          "end": 27.681070163002005
+        }
+      ]
+    },
+    {
+      "batch": 4,
+      "case": 2,
+      "calls": 1,
+      "first": 0.23203594499500468,
+      "total": 29.644738802002394,
+      "cpu": 102.47999999999999,
+      "pss": 5268966,
+      "swap": 5963352,
+      "length": 881,
+      "details": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 250,
+          "start": 0.07588668398966547,
+          "state": "complete",
+          "first_sse": 0.23199824699258897,
+          "useful": 0.23203514399938285,
+          "cache_n": 246,
+          "prompt_n": 4,
+          "prompt_ms": 153.65,
+          "predicted_n": 251,
+          "predicted_ms": 29412.54,
+          "end": 29.64469391699822
+        }
+      ]
+    },
+    {
+      "batch": 4,
+      "case": 3,
+      "calls": 1,
+      "first": 8.587911495997105,
+      "total": 40.996626548003405,
+      "cpu": 143.36,
+      "pss": 5341809,
+      "swap": 5952192,
+      "length": 1014,
+      "details": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 622,
+          "start": 0.08904629899188876,
+          "state": "complete",
+          "first_sse": 8.587846099995659,
+          "useful": 8.587910604997887,
+          "cache_n": 231,
+          "prompt_n": 391,
+          "prompt_ms": 8454.425,
+          "predicted_n": 294,
+          "predicted_ms": 32408.232,
+          "end": 40.996557375998236
+        }
+      ]
+    },
+    {
+      "batch": 4,
+      "case": 4,
+      "calls": 1,
+      "first": 0.7518454420060152,
+      "total": 17.936710222013062,
+      "cpu": 61.460000000000036,
+      "pss": 5342118,
+      "swap": 5961460,
+      "length": 440,
+      "details": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 617,
+          "start": 0.08003017300507054,
+          "state": "complete",
+          "first_sse": 0.7518055730033666,
+          "useful": 0.7518444220040692,
+          "cache_n": 601,
+          "prompt_n": 16,
+          "prompt_ms": 667.292,
+          "predicted_n": 143,
+          "predicted_ms": 17184.334,
+          "end": 17.936672734009335
+        }
+      ]
+    },
+    {
+      "batch": 4,
+      "case": 5,
+      "calls": 0,
+      "first": null,
+      "total": 0.05480760299542453,
+      "cpu": 0.0,
+      "pss": 5342118,
+      "swap": 5961460,
+      "length": 8,
+      "details": []
+    },
+    {
+      "batch": 4,
+      "case": 6,
+      "calls": 0,
+      "first": null,
+      "total": 0.052775913005461916,
+      "cpu": 0.0,
+      "pss": 5342118,
+      "swap": 5961444,
+      "length": 266,
+      "details": []
+    }
+  ],
+  "prefill": [
+    {
+      "batch": 4,
+      "case": 0,
+      "elapsed": 4.394129219988827,
+      "template": 247,
+      "startup": 4.534481548995245,
+      "cpu": 15.55,
+      "pss": 5130238,
+      "swap": 5960424,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 247,
+        "prompt_ms": 4386.257,
+        "prompt_per_token_ms": 17.758125506072872,
+        "prompt_per_second": 56.31224982941036,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 4,
+      "case": 1,
+      "elapsed": 0.6138676999980817,
+      "template": 250,
+      "startup": null,
+      "cpu": 1.879999999999999,
+      "pss": 5130310,
+      "swap": 5960396,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 19,
+        "prompt_ms": 605.92,
+        "prompt_per_token_ms": 31.890526315789472,
+        "prompt_per_second": 31.35727488777397,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 4,
+      "case": 2,
+      "elapsed": 0.20368370300275274,
+      "template": 250,
+      "startup": null,
+      "cpu": 0.5199999999999996,
+      "pss": 5130318,
+      "swap": 5960380,
+      "timings": {
+        "cache_n": 246,
+        "prompt_n": 4,
+        "prompt_ms": 193.856,
+        "prompt_per_token_ms": 48.464,
+        "prompt_per_second": 20.63387256520304,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 3,
+      "variant": "A",
+      "template": 622,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 391,
+        "prompt_ms": 8377.166,
+        "prompt_per_token_ms": 21.424976982097185,
+        "prompt_per_second": 46.67449588560141,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 3,
+      "variant": "B",
+      "template": 252,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 21,
+        "prompt_ms": 673.516,
+        "prompt_per_token_ms": 32.07219047619047,
+        "prompt_per_second": 31.17966017139905,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 4,
+      "variant": "A",
+      "template": 617,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 386,
+        "prompt_ms": 8065.837,
+        "prompt_per_token_ms": 20.895950777202074,
+        "prompt_per_second": 47.85616173498175,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 4,
+      "variant": "B",
+      "template": 266,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 35,
+        "prompt_ms": 1133.577,
+        "prompt_per_token_ms": 32.38791428571429,
+        "prompt_per_second": 30.87571466252403,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 6,
+      "case": 0,
+      "elapsed": 5.81314046899206,
+      "template": 247,
+      "startup": 4.530866492990754,
+      "cpu": 25.25,
+      "pss": 5130368,
+      "swap": 5958464,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 247,
+        "prompt_ms": 5805.932,
+        "prompt_per_token_ms": 23.505797570850202,
+        "prompt_per_second": 42.54269598748314,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 6,
+      "case": 1,
+      "elapsed": 0.8594642959942576,
+      "template": 250,
+      "startup": null,
+      "cpu": 3.3199999999999967,
+      "pss": 5130444,
+      "swap": 5958452,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 19,
+        "prompt_ms": 852.993,
+        "prompt_per_token_ms": 44.89436842105263,
+        "prompt_per_second": 22.27450870054033,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 6,
+      "case": 2,
+      "elapsed": 0.21988506200432312,
+      "template": 250,
+      "startup": null,
+      "cpu": 0.7700000000000031,
+      "pss": 5130444,
+      "swap": 5958452,
+      "timings": {
+        "cache_n": 246,
+        "prompt_n": 4,
+        "prompt_ms": 210.092,
+        "prompt_per_token_ms": 52.523,
+        "prompt_per_second": 19.03927803057708,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 8,
+      "case": 0,
+      "elapsed": 4.996990416009794,
+      "template": 247,
+      "startup": 4.4547773420054,
+      "cpu": 28.659999999999997,
+      "pss": 5130380,
+      "swap": 5958268,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 247,
+        "prompt_ms": 4988.61,
+        "prompt_per_token_ms": 20.1968016194332,
+        "prompt_per_second": 49.51279013592965,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 8,
+      "case": 1,
+      "elapsed": 0.8117220849962905,
+      "template": 250,
+      "startup": null,
+      "cpu": 4.240000000000002,
+      "pss": 5130452,
+      "swap": 5958248,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 19,
+        "prompt_ms": 805.907,
+        "prompt_per_token_ms": 42.41615789473684,
+        "prompt_per_second": 23.57592129116635,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 8,
+      "case": 2,
+      "elapsed": 0.24452403200848494,
+      "template": 250,
+      "startup": null,
+      "cpu": 1.2000000000000028,
+      "pss": 5130460,
+      "swap": 5958248,
+      "timings": {
+        "cache_n": 246,
+        "prompt_n": 4,
+        "prompt_ms": 238.485,
+        "prompt_per_token_ms": 59.62125,
+        "prompt_per_second": 16.77254334654171,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 8,
+      "case": 0,
+      "elapsed": 5.03672989399638,
+      "template": 247,
+      "startup": 4.618005424999865,
+      "cpu": 28.88,
+      "pss": 5130304,
+      "swap": 5957916,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 247,
+        "prompt_ms": 5027.027,
+        "prompt_per_token_ms": 20.352336032388664,
+        "prompt_per_second": 49.134408866314025,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 8,
+      "case": 1,
+      "elapsed": 0.6910236569965491,
+      "template": 250,
+      "startup": null,
+      "cpu": 3.5600000000000023,
+      "pss": 5130372,
+      "swap": 5957848,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 19,
+        "prompt_ms": 680.8,
+        "prompt_per_token_ms": 35.83157894736842,
+        "prompt_per_second": 27.90834312573443,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 8,
+      "case": 2,
+      "elapsed": 0.2586268390004989,
+      "template": 250,
+      "startup": null,
+      "cpu": 1.25,
+      "pss": 5130379,
+      "swap": 5957836,
+      "timings": {
+        "cache_n": 246,
+        "prompt_n": 4,
+        "prompt_ms": 251.244,
+        "prompt_per_token_ms": 62.811,
+        "prompt_per_second": 15.92077820763879,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 6,
+      "case": 0,
+      "elapsed": 6.139540370000759,
+      "template": 247,
+      "startup": 4.8205069880059455,
+      "cpu": 26.66,
+      "pss": 5130327,
+      "swap": 5964468,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 247,
+        "prompt_ms": 6133.385,
+        "prompt_per_token_ms": 24.831518218623483,
+        "prompt_per_second": 40.27139988766399,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 6,
+      "case": 1,
+      "elapsed": 0.8922249280003598,
+      "template": 250,
+      "startup": null,
+      "cpu": 3.469999999999999,
+      "pss": 5130403,
+      "swap": 5964428,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 19,
+        "prompt_ms": 884.343,
+        "prompt_per_token_ms": 46.54436842105263,
+        "prompt_per_second": 21.484876343228816,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 6,
+      "case": 2,
+      "elapsed": 0.25823941999988165,
+      "template": 250,
+      "startup": null,
+      "cpu": 0.9299999999999997,
+      "pss": 5130403,
+      "swap": 5964424,
+      "timings": {
+        "cache_n": 246,
+        "prompt_n": 4,
+        "prompt_ms": 252.362,
+        "prompt_per_token_ms": 63.0905,
+        "prompt_per_second": 15.850246867594963,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 4,
+      "case": 0,
+      "elapsed": 4.301187311997637,
+      "template": 247,
+      "startup": 4.484900019000634,
+      "cpu": 15.029999999999998,
+      "pss": 5130308,
+      "swap": 5963932,
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 247,
+        "prompt_ms": 4293.922,
+        "prompt_per_token_ms": 17.384299595141698,
+        "prompt_per_second": 57.523168795334435,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 4,
+      "case": 1,
+      "elapsed": 0.5365778190025594,
+      "template": 250,
+      "startup": null,
+      "cpu": 1.7200000000000024,
+      "pss": 5130380,
+      "swap": 5963932,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 19,
+        "prompt_ms": 529.397,
+        "prompt_per_token_ms": 27.863000000000003,
+        "prompt_per_second": 35.889889818038256,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "batch": 4,
+      "case": 2,
+      "elapsed": 0.15096534999611322,
+      "template": 250,
+      "startup": null,
+      "cpu": 0.4299999999999997,
+      "pss": 5130388,
+      "swap": 5963932,
+      "timings": {
+        "cache_n": 246,
+        "prompt_n": 4,
+        "prompt_ms": 141.505,
+        "prompt_per_token_ms": 35.37625,
+        "prompt_per_second": 28.26755238330801,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 3,
+      "variant": "B",
+      "template": 252,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 21,
+        "prompt_ms": 552.94,
+        "prompt_per_token_ms": 26.330476190476194,
+        "prompt_per_second": 37.97880421022172,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 3,
+      "variant": "A",
+      "template": 622,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 391,
+        "prompt_ms": 8168.642,
+        "prompt_per_token_ms": 20.891667519181585,
+        "prompt_per_second": 47.86597331600528,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 4,
+      "variant": "B",
+      "template": 266,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 35,
+        "prompt_ms": 1416.569,
+        "prompt_per_token_ms": 40.4734,
+        "prompt_per_second": 24.707585722968666,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    },
+    {
+      "case": 4,
+      "variant": "A",
+      "template": 617,
+      "timings": {
+        "cache_n": 231,
+        "prompt_n": 386,
+        "prompt_ms": 9016.457,
+        "prompt_per_token_ms": 23.35869689119171,
+        "prompt_per_second": 42.81060731504625,
+        "predicted_n": 1,
+        "predicted_ms": 0.001,
+        "predicted_per_token_ms": 0.0,
+        "predicted_per_second": 0.0
+      }
+    }
+  ],
+  "autolog": [
+    {
+      "policy": "Авто",
+      "default": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+      "case": 0,
+      "actual": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+      "reused": false,
+      "correct": true,
+      "first": 4.050374255006318,
+      "total": 4.155890237001586,
+      "startup": 1.5206697499961592
+    },
+    {
+      "policy": "Авто",
+      "default": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+      "case": 1,
+      "actual": "Qwen2.5-1.5B-Instruct-Q4_K_M",
+      "reused": true,
+      "correct": true,
+      "first": 0.2931998489948455,
+      "total": 0.3821145859983517,
+      "startup": 0
+    },
+    {
+      "policy": "",
+      "default": "Luna-1.5 (тестовая)",
+      "case": 0,
+      "actual": "Luna-1.5 (тестовая)",
+      "reused": true,
+      "correct": true,
+      "first": 7.090398394007934,
+      "total": 7.457211900007678,
+      "startup": 0
+    },
+    {
+      "policy": "",
+      "default": "Luna-1.5 (тестовая)",
+      "case": 1,
+      "actual": "Luna-1.5 (тестовая)",
+      "reused": true,
+      "correct": true,
+      "first": 1.219886792008765,
+      "total": 1.465266541010351,
+      "startup": 0
+    },
+    {
+      "policy": "Авто",
+      "default": "Luna-1.5 (тестовая)",
+      "case": 0,
+      "actual": "Luna-1.5 (тестовая)",
+      "reused": true,
+      "correct": true,
+      "first": 6.4250419169984525,
+      "total": 6.882744439004455,
+      "startup": 0
+    },
+    {
+      "policy": "Авто",
+      "default": "Luna-1.5 (тестовая)",
+      "case": 1,
+      "actual": "Luna-1.5 (тестовая)",
+      "reused": true,
+      "correct": true,
+      "first": 1.5975314490060555,
+      "total": 1.9787075920030475,
+      "startup": 0
+    }
+  ],
+  "paint": [
+    {
+      "case": 0,
+      "first": 17.894058044010308,
+      "paint": 17.90761182800634,
+      "final": 39.629014365011244,
+      "calls": 2,
+      "length": 691,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "planner",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": null,
+          "start": 0.08170579699799418,
+          "state": "complete",
+          "cache_n": 0,
+          "prompt_n": 681,
+          "prompt_ms": 12157.655,
+          "predicted_n": 11,
+          "predicted_ms": 1050.036,
+          "end": 13.294606084004045
+        },
+        {
+          "attempt": 2,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 257,
+          "start": 13.302233439011616,
+          "state": "complete",
+          "first_sse": 17.894000002997927,
+          "useful": 17.8940564210061,
+          "cache_n": 0,
+          "prompt_n": 257,
+          "prompt_ms": 4559.92,
+          "predicted_n": 200,
+          "predicted_ms": 21805.345,
+          "end": 39.69963861700671
+        }
+      ]
+    },
+    {
+      "case": 1,
+      "first": 5.255336100002751,
+      "paint": 5.271090748996357,
+      "final": 6.049399228999391,
+      "calls": 1,
+      "length": 25,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 473,
+          "start": 0.040486919999239035,
+          "state": "complete",
+          "first_sse": 5.2552923030016245,
+          "useful": 5.255335156005458,
+          "cache_n": 253,
+          "prompt_n": 220,
+          "prompt_ms": 5212.043,
+          "predicted_n": 9,
+          "predicted_ms": 858.648,
+          "end": 6.114071602001786
+        }
+      ]
+    },
+    {
+      "case": 2,
+      "first": 1.1341030820040032,
+      "paint": 1.1518353059946094,
+      "final": 14.253329870000016,
+      "calls": 1,
+      "length": 376,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 502,
+          "start": 0.04482384699804243,
+          "state": "complete",
+          "first_sse": 1.1340584519930417,
+          "useful": 1.1341021940024802,
+          "cache_n": 469,
+          "prompt_n": 33,
+          "prompt_ms": 1085.818,
+          "predicted_n": 124,
+          "predicted_ms": 13185.314,
+          "end": 14.319850237996434
+        }
+      ]
+    },
+    {
+      "case": 3,
+      "first": 15.842622334006592,
+      "paint": 15.85961973000667,
+      "final": 23.395067414006917,
+      "calls": 2,
+      "length": 237,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "planner",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": null,
+          "start": 0.03056142599962186,
+          "state": "complete",
+          "cache_n": 655,
+          "prompt_n": 23,
+          "prompt_ms": 727.011,
+          "predicted_n": 11,
+          "predicted_ms": 1144.1,
+          "end": 1.941797822000808
+        },
+        {
+          "attempt": 2,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 646,
+          "start": 1.9508474309986923,
+          "state": "complete",
+          "first_sse": 15.842518599005416,
+          "useful": 15.842621392002911,
+          "cache_n": 0,
+          "prompt_n": 646,
+          "prompt_ms": 13851.984,
+          "predicted_n": 71,
+          "predicted_ms": 7609.965,
+          "end": 23.45261872500123
+        }
+      ]
+    },
+    {
+      "case": 4,
+      "first": 2.232470003000344,
+      "paint": 2.2506914239929756,
+      "final": 17.618225821992382,
+      "calls": 1,
+      "length": 460,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 735,
+          "start": 0.0514587919897167,
+          "state": "complete",
+          "first_sse": 2.232401729997946,
+          "useful": 2.2324687859945698,
+          "cache_n": 642,
+          "prompt_n": 93,
+          "prompt_ms": 2175.49,
+          "predicted_n": 142,
+          "predicted_ms": 15474.531,
+          "end": 17.70725385399419
+        }
+      ]
+    },
+    {
+      "case": 5,
+      "first": 18.580990888003726,
+      "paint": null,
+      "final": null,
+      "calls": 0,
+      "length": 19,
+      "cancelled": true,
+      "reused": true,
+      "match": null,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 982,
+          "start": 0.03708084800746292,
+          "state": "cancelled",
+          "first_sse": 18.580925190995913,
+          "useful": 18.58098978899943,
+          "end": 18.587034219002817
+        }
+      ]
+    },
+    {
+      "case": 6,
+      "first": 18.079234349992475,
+      "paint": 18.099923039990244,
+      "final": 19.04760505599552,
+      "calls": 1,
+      "length": 28,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 979,
+          "start": 0.050667359988437966,
+          "state": "complete",
+          "first_sse": 18.079189671989297,
+          "useful": 18.079233500000555,
+          "cache_n": 130,
+          "prompt_n": 849,
+          "prompt_ms": 17975.735,
+          "predicted_n": 10,
+          "predicted_ms": 1041.486,
+          "end": 19.120936399995117
+        }
+      ]
+    }
+  ],
+  "paintfinal": [
+    {
+      "case": 0,
+      "first": 5.287629245009157,
+      "paint": 5.302041791001102,
+      "final": 28.585282412008382,
+      "calls": 1,
+      "length": 691,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 257,
+          "start": 0.11439502899884246,
+          "state": "complete",
+          "first_sse": 5.287546787003521,
+          "useful": 5.287627559999237,
+          "cache_n": 0,
+          "prompt_n": 257,
+          "prompt_ms": 5170.762,
+          "predicted_n": 200,
+          "predicted_ms": 23358.565,
+          "end": 28.646321587002603
+        }
+      ]
+    },
+    {
+      "case": 1,
+      "first": 4.896322536005755,
+      "paint": 4.915302342997165,
+      "final": 5.751027842008625,
+      "calls": 1,
+      "length": 25,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 473,
+          "start": 0.04014015999564435,
+          "state": "complete",
+          "first_sse": 4.8962582780077355,
+          "useful": 4.896321192005416,
+          "cache_n": 253,
+          "prompt_n": 220,
+          "prompt_ms": 4850.074,
+          "predicted_n": 9,
+          "predicted_ms": 927.741,
+          "end": 5.824161431999528
+        }
+      ]
+    },
+    {
+      "case": 2,
+      "first": 1.108724068995798,
+      "paint": 1.1237603949994082,
+      "final": 14.993459782999707,
+      "calls": 1,
+      "length": 376,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 502,
+          "start": 0.05495188198983669,
+          "state": "complete",
+          "first_sse": 1.1086788369866554,
+          "useful": 1.108723375989939,
+          "cache_n": 469,
+          "prompt_n": 33,
+          "prompt_ms": 1045.824,
+          "predicted_n": 124,
+          "predicted_ms": 13950.262,
+          "end": 15.05918540499988
+        }
+      ]
+    },
+    {
+      "case": 3,
+      "first": 3.645219162994181,
+      "paint": 3.662922240997432,
+      "final": 13.489594814993325,
+      "calls": 1,
+      "length": 278,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 646,
+          "start": 0.043785072994069196,
+          "state": "complete",
+          "first_sse": 3.6451547920005396,
+          "useful": 3.645218161997036,
+          "cache_n": 498,
+          "prompt_n": 148,
+          "prompt_ms": 3596.773,
+          "predicted_n": 92,
+          "predicted_ms": 9909.065,
+          "end": 13.554549540000153
+        }
+      ]
+    },
+    {
+      "case": 4,
+      "first": 3.030389990992262,
+      "paint": 3.0467193639924517,
+      "final": 18.344666238001082,
+      "calls": 1,
+      "length": 441,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 756,
+          "start": 0.043234751996351406,
+          "state": "complete",
+          "first_sse": 3.0303343109990237,
+          "useful": 3.030389330990147,
+          "cache_n": 642,
+          "prompt_n": 114,
+          "prompt_ms": 2980.288,
+          "predicted_n": 136,
+          "predicted_ms": 15381.853,
+          "end": 18.412354938001954
+        }
+      ]
+    },
+    {
+      "case": 5,
+      "first": 25.793835691001732,
+      "paint": null,
+      "final": null,
+      "calls": 0,
+      "length": 19,
+      "cancelled": true,
+      "reused": true,
+      "match": null,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 997,
+          "start": 0.04164833501272369,
+          "state": "cancelled",
+          "first_sse": 25.793772018005257,
+          "useful": 25.793834805008373,
+          "end": 25.797274651005864
+        }
+      ]
+    },
+    {
+      "case": 6,
+      "first": 24.296015407991945,
+      "paint": 24.31654821499251,
+      "final": 25.30582023700117,
+      "calls": 1,
+      "length": 28,
+      "cancelled": false,
+      "reused": true,
+      "match": true,
+      "measured": [
+        {
+          "attempt": 1,
+          "purpose": "answer",
+          "selected": "Luna Max",
+          "actual": "Luna Max",
+          "template_tokens": 994,
+          "start": 0.044620877990382724,
+          "state": "complete",
+          "first_sse": 24.295977347996086,
+          "useful": 24.296014683000976,
+          "cache_n": 0,
+          "prompt_n": 994,
+          "prompt_ms": 24151.135,
+          "predicted_n": 10,
+          "predicted_ms": 1083.626,
+          "end": 25.379798134992598
+        }
+      ]
+    }
+  ]
+}

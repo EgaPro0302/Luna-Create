@@ -54,7 +54,7 @@ def application_command(text):
         choices = [item for item in ('firefox','chromium','google-chrome','brave-browser')
                    if os.access('/usr/bin/'+item,os.X_OK)]
         if len(choices)>1:
-            return Command(text,'clarify',clarification='Какой браузер нужен? Для запуска разрешён Firefox.')
+            return Command(text,'clarify',clarification='Какой браузер нужен? '+', '.join(choices))
         return (Command(text,'launch',choices[0]) if choices else
                 Command(text,'clarify',clarification='Не найден доступный браузер.'))
     if re.fullmatch(FIREFOX,name):
@@ -113,4 +113,4 @@ def browser_key(name):
 def flatpak_browser(key):
     from .catalog import entries,verified
     item=entries().get(FLATPAK.get(key))
-    return item if item and item.installation and verified(item) else None
+    return item if item and getattr(item,'installation',None) and verified(item) else None
