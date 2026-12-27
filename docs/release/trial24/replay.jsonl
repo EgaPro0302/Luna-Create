@@ -1,0 +1,12 @@
+{"id": "open", "passed": true, "effects": ["xdg-open:item7.txt"], "outcomes": ["waiting", "sent"], "selected": "item7.txt", "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "name", "passed": true, "effects": [], "outcomes": ["waiting", "ok"], "selected": "item7.txt", "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "grid", "passed": true, "effects": ["xdg-open:item7.txt"], "outcomes": ["waiting", "no_coordinates", "sent"], "selected": "item7.txt", "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "revoke", "passed": true, "effects": [], "outcomes": ["waiting", "waiting"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "replace", "passed": true, "effects": [], "outcomes": ["waiting", "waiting"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "conflict", "passed": true, "effects": [], "outcomes": ["waiting"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "instruction", "passed": true, "effects": [], "outcomes": ["ok"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "quote", "passed": true, "effects": [], "outcomes": ["waiting"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "correct", "passed": true, "effects": ["google-chrome"], "outcomes": ["ok"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "both", "passed": true, "effects": [], "outcomes": ["unavailable"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "cancel", "passed": true, "effects": [], "outcomes": ["cancelled"], "selected": null, "false_success": false, "wrong": false, "partial": false, "extra": 0}
+{"id": "write", "passed": true, "effects": ["xdg-open:Книга 1.txt"], "outcomes": ["sent", "ok"], "selected": "Книга 1.txt", "false_success": false, "wrong": false, "partial": false, "extra": 0}

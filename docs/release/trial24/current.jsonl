@@ -1,0 +1,35 @@
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 1, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.0829}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 2, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.00079}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 3, "source": "Luna Core", "result": "adapter", "effects": ["code"], "status": "ok", "elapsed": 0.00143}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 4, "source": "Интернет", "result": "У меня нет доступа к сети для этого запроса.", "effects": [], "status": "unavailable", "elapsed": 0.00045}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 5, "source": "Окна KWin", "result": "Нет надёжной истории KWin. В какое приложение переключиться?", "effects": [], "status": "waiting", "elapsed": 0.00017}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 6, "source": "Рабочий стол", "result": "Папки (1)\nFolder.zip\nФайлы (11)\npack0.ZIP\npack1.tar.gz\npack2.ZIP\npack3.tar.gz\npack4.ZIP\npack5.tar.gz\npack6.ZIP\nПоказано 7 из 11.\nЧтобы раскрыть список, скажи «Покажи все».", "effects": [], "status": "ok", "elapsed": 0.00304}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 7, "source": "Рабочий стол", "result": "Архивы (11)\npack0.ZIP\npack1.tar.gz\npack2.ZIP\npack3.tar.gz\npack4.ZIP\npack5.tar.gz\npack6.ZIP\nПоказано 7 из 11.\nЧтобы раскрыть список, скажи «Покажи все».", "effects": [], "status": "ok", "elapsed": 0.0003}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 8, "source": "Интернет", "result": "Нет доступа к сети. Актуальность версии не проверена.", "effects": [], "status": "unavailable", "elapsed": 0.00029}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 9, "source": "Интернет", "result": "У меня нет доступа к сети для этого запроса.", "effects": [], "status": "unavailable", "elapsed": 0.00025}
+{"group": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], "id": 10, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.00071}
+{"group": [0, 1], "id": 1, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.00059}
+{"group": [0, 1], "id": 2, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.00047}
+{"group": [5, 6], "id": 6, "source": "Рабочий стол", "result": "Папки (1)\nFolder.zip\nФайлы (11)\npack0.ZIP\npack1.tar.gz\npack2.ZIP\npack3.tar.gz\npack4.ZIP\npack5.tar.gz\npack6.ZIP\nПоказано 7 из 11.\nЧтобы раскрыть список, скажи «Покажи все».", "effects": [], "status": "ok", "elapsed": 0.00109}
+{"group": [5, 6], "id": 7, "source": "Рабочий стол", "result": "Архивы (11)\npack0.ZIP\npack1.tar.gz\npack2.ZIP\npack3.tar.gz\npack4.ZIP\npack5.tar.gz\npack6.ZIP\nПоказано 7 из 11.\nЧтобы раскрыть список, скажи «Покажи все».", "effects": [], "status": "ok", "elapsed": 0.00025}
+{"group": [7, 8], "id": 8, "source": "Интернет", "result": "Нет доступа к сети. Актуальность версии не проверена.", "effects": [], "status": "unavailable", "elapsed": 0.00033}
+{"group": [7, 8], "id": 9, "source": "Интернет", "result": "У меня нет доступа к сети для этого запроса.", "effects": [], "status": "unavailable", "elapsed": 0.0003}
+{"group": [0], "id": 1, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.00064}
+{"group": [2], "id": 3, "source": "Luna Core", "result": "adapter", "effects": ["code"], "status": "ok", "elapsed": 0.00056}
+{"group": [3], "id": 4, "source": "Интернет", "result": "У меня нет доступа к сети для этого запроса.", "effects": [], "status": "unavailable", "elapsed": 0.00034}
+{"group": [4], "id": 5, "source": "Окна KWin", "result": "Нет надёжной истории KWin. В какое приложение переключиться?", "effects": [], "status": "waiting", "elapsed": 0.00019}
+{"group": [5], "id": 6, "source": "Рабочий стол", "result": "Папки (1)\nFolder.zip\nФайлы (11)\npack0.ZIP\npack1.tar.gz\npack2.ZIP\npack3.tar.gz\npack4.ZIP\npack5.tar.gz\npack6.ZIP\nПоказано 7 из 11.\nЧтобы раскрыть список, скажи «Покажи все».", "effects": [], "status": "ok", "elapsed": 0.00109}
+{"group": [7], "id": 8, "source": "Интернет", "result": "Нет доступа к сети. Актуальность версии не проверена.", "effects": [], "status": "unavailable", "elapsed": 0.00035}
+{"group": [9], "id": 10, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.00065}
+{"group": [0], "id": 1, "source": "Luna Core", "result": "adapter", "effects": ["kate"], "status": "ok", "elapsed": 0.00066}
+{"group": [1], "id": 2, "source": "Luna Core", "result": "adapter", "effects": ["kate"], "status": "ok", "elapsed": 0.00147}
+{"group": [2], "id": 3, "source": "Luna Core", "result": "adapter", "effects": ["chromium"], "status": "ok", "elapsed": 0.0006}
+{"group": [3], "id": 4, "source": "Справка", "result": "Для приложения нажми Meta, введи его название и нажми Enter. Для файла открой Dolphin и дважды нажми на документ.", "effects": [], "status": "ok", "elapsed": 0.00012}
+{"group": [4], "id": 5, "source": "Программы", "result": "Доступны не все приложения. Запуск отменён.", "effects": [], "status": "unavailable", "elapsed": 0.00065}
+{"group": [5], "id": 6, "source": "Интернет", "result": "У меня нет доступа к сети для этого запроса.", "effects": [], "status": "unavailable", "elapsed": 0.0004}
+{"group": [6], "id": 7, "source": "Окна KWin", "result": "Нет надёжной истории KWin. В какое приложение переключиться?", "effects": [], "status": "waiting", "elapsed": 0.0002}
+{"group": [7], "id": 8, "source": "Рабочий стол", "result": "Папки (1)\nFolder.zip\nФайлы (11)\npack0.ZIP\npack1.tar.gz\npack2.ZIP\npack3.tar.gz\npack4.ZIP\npack5.tar.gz\npack6.ZIP\nПоказано 7 из 11.\nЧтобы раскрыть список, скажи «Покажи все».", "effects": [], "status": "ok", "elapsed": 0.00318}
+{"group": [8], "id": 9, "source": "Интернет", "result": "Нет доступа к сети. Актуальность версии не проверена.", "effects": [], "status": "unavailable", "elapsed": 0.00034}
+{"group": [9], "id": 10, "source": "Уточнение", "result": "Ничего не запускаю. Нужна инструкция или запуск конкретного приложения?", "effects": [], "status": "waiting", "elapsed": 0.0003}
+{"group": [10], "id": 11, "source": "AssertionError", "result": "model", "effects": [], "status": "ok", "elapsed": 0.00058}
+{"group": [11], "id": 12, "source": "Уточнение", "result": "Ничего не запускаю. Нужна инструкция или запуск конкретного приложения?", "effects": [], "status": "waiting", "elapsed": 0.00042}
