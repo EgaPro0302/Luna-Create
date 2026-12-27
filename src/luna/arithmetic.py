@@ -73,12 +73,22 @@ def answer(text):
     only = 'только ответ' in q
     explain = 'объясни как в школе' in q
     q = re.sub(r'^(?:только ответ|объясни как в школе)[:, ]+|[, .]+(?:только ответ|объясни как в школе)$','',q)
-    q = re.sub(r'^(?:а )?(?:сколько будет|вычисли|посчитай|реши)\s+','',q)
+    q = re.sub(r'^(?:а )?(?:сколько будет|сколько получится|вычисли|посчитай|реши)\s+','',q)
     q = normalize_numbers(q).replace('−','-').replace('×','*').replace('÷','/')
     q = re.sub(r'(?<=[0-9)])(['+SUPER+']+)',lambda m:'^'+m[1].translate(str.maketrans(SUPER,'0123456789')),q)
     q = re.sub(r'(?<=\d)[-‑–](?:й|ой|ей)(?= степени$)','',q)
     power = re.fullmatch(r'(\d+|[а-я]+) в (?:степени ([-0-9]+)|([0-9а-я ]+) степени)',q)
     try:
+        root = re.fullmatch(r'(?:(?:квадратный )?корень из |√\s*)(\d{1,200}(?:/\d{1,200})?)',q)
+        if root:
+            from math import isqrt
+            value=Fraction(root[1])
+            n,d=isqrt(value.numerator),isqrt(value.denominator)
+            if n*n!=value.numerator or d*d!=value.denominator:
+                return 'Корень не выражается обыкновенной дробью.'
+            result=str(Fraction(n,d))
+            label='√'+(f'({root[1]})' if '/' in root[1] else root[1])
+            return result if only else label+' = '+result
         if power:
             q = parse_number(power[1])+'^'+(power[2] or parse_number(power[3]))
         if not re.fullmatch(r'[0-9+*/()., ^-]+',q) or not re.search(r'[0-9]',q) or not re.search(r'[+*/^-]',q):
@@ -93,6 +103,8 @@ def answer(text):
             n = int(m[2])
             factors = ' × '.join(f'{m[1]}^{1<<i}' for i in reversed(range(n.bit_length())) if n & (1<<i))
             return f'Последовательно возводим основание в квадрат, получая степени 2, 4, 8 и далее. Перемножаем нужные степени.\n{label} = {factors}\nОтвет: {result}'
+        if m:=re.fullmatch(r'(\d+)\^(\d+)',label):
+            label=m[1]+m[2].translate(str.maketrans('0123456789',SUPER))
         return label+' = '+result
     except ZeroDivisionError:
         return 'На ноль делить нельзя.'

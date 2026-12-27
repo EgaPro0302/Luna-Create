@@ -64,7 +64,7 @@ def resolve(name):
         return
     matches = [ident for ident,item in entries().items()
                if any(normalize(alias or name)==normalize(n) for n in item.names)]
-    matches = [ident for ident in matches if entries()[ident].trusted] or matches
+    matches = [ident for ident in matches if getattr(entries()[ident],'trusted',False)] or matches
     if len(matches)==1:
         return 'desktop:'+matches[0]
     if matches or alias:

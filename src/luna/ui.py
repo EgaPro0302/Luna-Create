@@ -831,6 +831,15 @@ class Window(QWidget):
                 doc = QTextDocument()
                 doc.setDefaultFont(self.view.font())
                 doc.setMarkdown(text,QTextDocument.MarkdownNoHTML)
+                from PySide6.QtGui import QTextTable
+                for frame in doc.rootFrame().childFrames():
+                    if isinstance(frame,QTextTable):
+                        fmt=frame.format()
+                        fmt.setCellPadding(6)
+                        fmt.setCellSpacing(0)
+                        fmt.setBorder(0.5)
+                        fmt.setBorderCollapse(True)
+                        frame.setFormat(fmt)
                 output.append(doc.toHtml().split('<body',1)[1].split('>',1)[1].split('</body>')[0])
             if (not user and file_text and text.endswith('Чтобы раскрыть список, скажи «Покажи все».')
                     and self.history[-1][1]==text):
@@ -845,6 +854,10 @@ class Window(QWidget):
                     key = len(self.links)
                     self.links[key] = block
                     output.append(f'<p><a style="color:#bb9ade" href="snippet:{key}">Копировать код</a></p>')
+            if not user and source=='Источник · Точная математика' and ' = ' in text:
+                key=len(self.links)
+                self.links[key]=text
+                output.append(f'<p><a style="color:#bb9ade" href="snippet:{key}">Копировать выражение</a></p>')
             if mid in receipts and not user:
                 from .cards import Receipt,checked
                 root,path,revision = receipts[mid]

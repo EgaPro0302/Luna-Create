@@ -10,7 +10,7 @@ app = QApplication([])
 assert app.platformName()=='offscreen'
 with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
     w = Window(Path(tmp))
-    w.resize(900,620)
+    w.resize(620,560)
     w.show()
     try:
         def wait():
@@ -34,6 +34,14 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'):
             assert app.clipboard().text()==expected,app.clipboard().text()
             w.reload(w.chat)
             app.processEvents()
+        assert len(expected)==132
+        w.input.setPlainText('Сколько получится десять в третьей степени?')
+        w.send()
+        wait()
+        from PySide6.QtCore import QUrl
+        assert '10³ = 1000' in w.view.toPlainText()
+        w.link(QUrl('snippet:'+str(max(w.links))))
+        assert app.clipboard().text()=='10³ = 1000'
         print('Qt arithmetic, copy and reload OK')
     finally:
         w.close()

@@ -85,8 +85,8 @@ class CoreTest(TestCase):
         result,source=ask(self.e,'Лун, запусти мне виэскод и Fire Фокс, потом в браузере найди пять источников по теме и открой второй')
         history=[('assistant',result,source)]
         hits=[dict(title='Порядочность в Доте',url='https://example.'+domain+'/article') for domain in ['org','com','net']]
-        with patch('luna.web.download',return_value=json.dumps(dict(hits=hits))),patch(
-                'luna.web.read_article',return_value='Independent page'),patch('luna.web.open_url',return_value='Передан') as opened:
+        with patch('luna.web.public_results',return_value=hits),patch(
+                'luna.web.read_article',return_value='Как поднять порядочность в Доте'),patch('luna.web.open_url',return_value='Передан') as opened:
             answer,_=ask(self.e,'как поднять порядочность в Доте',history=history)
             self.assertIn('Прочитано 3 из 3',answer)
             self.assertEqual(opened.call_args.args[0],hits[1]['url'])

@@ -683,6 +683,9 @@ def read_results(engine,key,topic,links,progress,check,urls,titles,label,*,chapt
         lines.append(f'{index}. {title} · {urlsplit(url).hostname}\n'+(best[:750] or 'Не прочитано')+'\n'+url)
     if not links and not any(texts):
         return 'Страницы не прочитаны.'+(' Предыдущий список сохранён.' if key in engine.web_sources else '')
+    if not links and not used:
+        engine.outcome='unavailable'
+        return f'{label} · Найдено {found} · Загружено {loaded} · Прочитано {readable} из {len(urls)} · Релевантно 0\n\n'+'\n\n'.join(lines)
     remember_sources(engine,key,topic,urls,texts)
     if not links and len(used)<5:
         engine.outcome='partial'
