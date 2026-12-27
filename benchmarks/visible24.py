@@ -33,7 +33,7 @@ from benchmarks.tasks24 import OWNER
 
 app=QApplication([])
 assert app.platformName()=='wayland'
-app.setApplicationName('Luna-Astra-dev24')
+app.setApplicationName('Luna-Astra-dev24-trial')
 app.setDesktopFileName('Luna-Astra')
 app.setStyle('Fusion')
 app.setStyleSheet((ASSETS/'style.qss').read_text())
@@ -152,6 +152,8 @@ try:
         response=w.history[-1][1]
         evidence={}
         if i in (1,2,13):
+            if os.environ.get('LUNA_REVIEW_SYNTHETIC')=='1':
+                print(json.dumps(dict(id=i,answer=response),ensure_ascii=False),file=sys.stderr,flush=True)
             evidence=dict(droplets='кап' in response.lower(),water='вод' in response.lower(),
                           cold=any(x in response.lower() for x in ('мороз','холод','остыв','охлаж')),
                           logic='проверка логики' in response.lower(),length=len(response))
