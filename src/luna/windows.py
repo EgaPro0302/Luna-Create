@@ -143,12 +143,12 @@ class DesktopController:
             status = 'Выполнено'
         finally:
             self.busy = ''
-            e.access.record('Управление','Закрытие окна' if confirm else title,status)
+            e.access.record('Управление','Подтверждённая команда' if confirm else title,status)
 
     def launch(self,name,cancelled):
         from PySide6.QtCore import QProcess
         from .applications import CATALOG,installed
-        from .catalog import entries,verified
+        from .catalog import entries,verified,launch_args
         item = entries().get(name[8:]) if name.startswith('desktop:') else None
         if item and not verified(item):
             raise ValueError('Этот ярлык не проверен. Открой приложение вручную через меню KDE.')
@@ -177,12 +177,12 @@ class DesktopController:
             return 'Активно · '+name
         if not item and not installed(name):
             raise ValueError('Приложение не установлено в системном каталоге.')
-        with self.action('Запуск · '+name,cancelled) as check:
+        with self.action('Запуск · '+name,cancelled,confirm=bool(item and item.installation=='user')) as check:
             check()
             if item:
-                if not verified(item):
-                    raise ValueError('Ярлык изменился. Повтори выбор.')
-                started,_ = QProcess.startDetached('/usr/bin/gio',['launch',str(item.path)])
+                program,args=launch_args(item)
+                check()
+                started,_ = QProcess.startDetached(program,args)
             else:
                 started,_ = QProcess.startDetached('/usr/bin/'+name,[])
             if not started:

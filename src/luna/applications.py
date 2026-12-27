@@ -9,6 +9,9 @@ FIREFOX = r'(?:fire\s*fox|фаре фокс|фа[йи]?[еэ]?р[ -]?фокс)(?
 CATALOG = {
     'firefox': ('firefox','фаерфокс','файрфокс','лису','с лисой'),
     'code': ('vs code','вс код','vs код','vscode','ви эс код','визуал студио код'),
+    'google-chrome': ('chrome','хром','google chrome'),
+    'chromium': ('chromium','хромиум'),
+    'brave-browser': ('brave','брейв'),
     'kate': ('kate','кейт'),
     'dolphin': ('dolphin','долфин','дельфин'),
     'kcalc': ('kcalc','калькулятор','кей кальк'),
@@ -65,3 +68,22 @@ def application_command(text):
                   and any(SequenceMatcher(None,name,alias).ratio()>=.84 for alias in aliases)]
     if candidates:
         return Command(text,'clarify',clarification='Уточни приложение. Возможно, '+ ' или '.join(candidates)+'?')
+
+
+def default_browser(handler=None):
+    """Use a known HTTPS desktop ID. Never execute a command parsed from it."""
+    import subprocess
+    if handler is None:
+        try:
+            handler=subprocess.check_output(['/usr/bin/xdg-mime','query','default','x-scheme-handler/https'],
+                                            text=True,timeout=1,stderr=subprocess.DEVNULL).strip()
+        except (OSError,subprocess.SubprocessError,UnicodeError):
+            return None
+    ids={'org.mozilla.firefox.desktop':'firefox','firefox.desktop':'firefox',
+         'google-chrome.desktop':'google-chrome','chromium.desktop':'chromium',
+         'brave-browser.desktop':'brave-browser','org.chromium.Chromium.desktop':'chromium'}
+    if handler:
+        app=ids.get(handler)
+        return app if app and installed(app) else None
+    choices=[app for app in sorted(set(ids.values())) if installed(app)]
+    return choices[0] if len(choices)==1 else None

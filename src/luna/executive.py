@@ -49,7 +49,12 @@ def resolve(name):
     key = normalize(name)
     from .catalog import entries
     if key in ('chrome','хром','googlechrome'):
-        return 'desktop:google-chrome' if 'google-chrome' in entries() else '?'
+        return 'desktop:google-chrome' if 'google-chrome' in entries() else 'google-chrome'
+    if key=='браузер':
+        from .applications import default_browser
+        return default_browser() or '?'
+    if key in ('chromium','хромиум','brave','брейв'):
+        return 'chromium' if key in ('chromium','хромиум') else 'brave-browser'
     alias = next((app for app,aliases in ALIASES.items() if key in map(normalize,aliases)),None)
     if alias in ('code','firefox','kate','dolphin','kcalc'):
         return alias
