@@ -274,8 +274,19 @@ class Engine:
         turn_key=(self.folder,scope[0],self.tool_root)
         self.pending_order=self.order_prompts.pop(turn_key,None)
         self.pending_topic=self.topic_prompts.pop(turn_key,None)
-        from .preflight import prepare as prepare_request
-        prepared = prepare_request(question)
+        from .preflight import command
+        self.command = cmd = command(question,self.request_id)
+        prepared = cmd.text
+        if cmd.kind=='instruction':
+            emit('Для приложения нажми Meta, введи его название и нажми Enter. Для файла открой Dolphin и дважды нажми на документ.')
+            return 'Справка'
+        if cmd.missing=='condition':
+            self.order_prompts[turn_key]=dict(order='condition',command=cmd)
+            self.outcome='waiting'
+            emit('Какое условие проверить? Повтори команду с условием, например «только если есть обе».')
+            return 'Уточнение'
+        if self.pending_order and self.pending_order.get('order')=='condition':
+            self.pending_order=None
         if prepared is None:
             self.outcome='waiting'
             emit('Ничего не запускаю. Нужна инструкция или запуск конкретного приложения?')
@@ -296,12 +307,15 @@ class Engine:
                 if self.receipt and self.receipt.request_id==self.request_id:
                     from .cards import open_document
                     try:
+                        self.outcome='cancelled' if cancelled() else 'sent'
                         outcome = ('Открытие отменено.' if cancelled()
                                    else open_document(self,self.receipt))
                     except (ValueError,OSError):
+                        self.outcome='partial'
                         outcome = 'Сохранено и проверено. Открытие не подтверждено. Проверь доступ и приложение.'
                     emit('\n'+outcome)
                 else:
+                    self.outcome='unavailable'
                     emit('\nНет подтверждённой записи для открытия.')
                 return source
         return self._answer(history,question,paths,scope,emit,status,cancelled,progress)
@@ -381,7 +395,7 @@ class Engine:
         from .task_state import file_choice,directory_revision
         pending = self.pending_order
         q = question.casefold().replace('ё','е').strip(' .!?')
-        opening_rank = bool(re.fullmatch(
+        opening_rank = self.command.verb=='открой' and bool(re.fullmatch(
             r'(?:луна,? )?открой (?:первый|второй|третий|четвертый|пятый|шестой|седьмой|восьмой|девятый|десятый|\d+(?:-й)?) файл на (?:моем )?рабочем столе(?: по имени| по расположению(?: значков)?)?',q))
         if pending and pending['order']=='full':
             if (not paths and mode=='Авто' and q in ('да','давай','из полного','из полного списка')
@@ -468,7 +482,7 @@ class Engine:
                 rank=position(q)
                 if (rank and rank.start is not None and rank.start>=0 and rank.stop==rank.start+1
                         and 'файл' in q and not spec.extension):
-                    self.order_prompts[key]=dict(file_choice(self,rank.stop,True),verb='открой' if opening_rank else 'назови')
+                    self.order_prompts[key]=dict(file_choice(self,rank.stop,True),verb='открой' if opening_rank else 'назови',task=self.command.task)
                     offer = 'Открыть' if opening_rank else 'Назвать'
                     emit(f'Не могу подтвердить расположение значков. {offer} {rank.stop}-й файл по имени?')
                 else:
@@ -489,7 +503,7 @@ class Engine:
                              not re.search(r'с конца|измен|из них|по дате|по имени|первых',q))
                 if ambiguous and not spec.extension and key not in self.name_order:
                     self.desktop.inventory.trace = dict(route='clarify',reason='order',seen=0)
-                    self.order_prompts[key] = dict(file_choice(self,rank.stop),verb='открой' if opening_rank else 'назови')
+                    self.order_prompts[key] = dict(file_choice(self,rank.stop),task=self.command.task,verb='открой' if opening_rank else 'назови')
                     self.selections.pop(key,None)
                     self.receipts.pop(key,None)
                     self.last_files.pop(key,None)

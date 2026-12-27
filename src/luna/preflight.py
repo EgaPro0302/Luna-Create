@@ -51,3 +51,60 @@ def prepare(text: str) -> str | None:
     elif normalize(body)==normalize('фаре фокс'):
         body = 'Firefox'
     return q[:prefix.end()]+body
+
+
+from dataclasses import dataclass
+from .applications import CATALOG
+
+_ALIASES.update({normalize(n):k for k,names in CATALOG.items() for n in names})
+
+
+@dataclass(frozen=True)
+class Command:
+    original: str
+    task: str
+    kind: str
+    text: str | None
+    verb: str = ''
+    target: str = ''
+    rank: int | None = None
+    order: str = ''
+    extension: str = ''
+    condition: str = ''
+    forbidden: tuple = ()
+    correction: str = ''
+    missing: str = ''
+
+
+def command(raw,task):
+    from .desk_query import parse
+    from .selection import position
+    from .executive import CONDITION
+    q=re.sub(r'^(?:луна|luna)[,!]?\s+','',raw.strip(),flags=re.I)
+    if re.match(r'^как (?:мне )?(?:открыть|запустить)\b',q,re.I):
+        return Command(raw,task,'instruction',None,target=q.split()[-1].strip('?'))
+    if re.match(r'^[«“"`].*(?:открой|запусти)',q,re.I):
+        return Command(raw,task,'quote',None)
+    veto=re.fullmatch(r'не (?:открывай|запускай) (.+?),? а (открой|запусти) (.+?)[!?.]*',q,re.I)
+    denied=()
+    if veto:
+        denied=(_app(veto[1]),)
+        if not denied[0] or not _app(veto[3]) or _app(veto[3]) in denied:
+            return Command(raw,task,'conflict',None,forbidden=denied)
+        q=veto[2]+' '+veto[3]
+    prepared=prepare(q if veto else raw)
+    m=re.match(r'^(открой|запусти|назови|покажи|прочитай) (.+)',q,re.I|re.S)
+    if not m:
+        return Command(raw,task,'other',prepared)
+    verb,target=m.groups()
+    spec=parse(q)
+    pick=position(q) if spec.desktop and 'файл' in q.casefold() else None
+    condition=re.search(r'\bесли\b.*',q.casefold().rstrip(' !?.'))
+    missing=''
+    if condition and not CONDITION.search((prepared or '').casefold().rstrip(' !?.')):
+        prepared=None
+        missing='condition'
+    return Command(raw,task,'request',prepared,verb.casefold(),target,
+                   pick.stop if pick else None,'grid' if spec.visual else 'name' if 'по имени' in q.lower() else '',
+                   spec.extension,condition[0] if condition else '',denied,
+                   prepared if prepared and prepared!=raw else '',missing)
