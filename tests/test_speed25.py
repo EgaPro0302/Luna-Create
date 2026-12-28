@@ -10,6 +10,7 @@ class Speed(TestCase):
         self.assertEqual(score(samples,'Париж','Париж'),3.4)
         self.assertIsNone(score(samples,'Париж','Лондон'))
 
+    @patch.dict('os.environ', LUNA_VISION_READY='1')
     def test_revoke_before_capture(self):
         host=Mock(vision=None)
         host.screen=ScreenCaptureManager(host.access)

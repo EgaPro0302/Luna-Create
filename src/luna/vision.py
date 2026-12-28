@@ -255,7 +255,7 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(),
     if (not ocr_first and isinstance(manager, ScreenCaptureManager)
             and manager.state == 'Активно' and not manager.stop_event.is_set()
             and access and access.preset != 'deny'
-            and os.getenv('LUNA_NO_VISION_READY') != '1'):
+            and os.getenv('LUNA_VISION_READY') == '1'):
         session = manager.stop_event
         generation = access.generation
         def revoked():
