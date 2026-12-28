@@ -15,13 +15,8 @@ from luna.ui import Window,ASSETS
 from luna import metrics
 metrics.RUN_ID=run_id
 
-CASES=[
- ('Назови столицу Австрии одним словом.','вена'),
- ('Назови столицу Чехии одним словом.','прага'),
- ('Какой газ растения поглощают при фотосинтезе? Ответь одним словом.','углекислый'),
- ('Сколько дней в неделе? Ответь одним словом.','семь'),
- ('Какой океан самый большой? Ответь одним словом.','тихий'),
- ('Как называется спутник Земли? Ответь одним словом.','луна')]
+from benchmarks.cases251 import SHORT as CASES
+
 class Monitor(QObject):
     dirty=False
     def eventFilter(self,obj,ev):

@@ -100,3 +100,26 @@ with TemporaryDirectory() as folder,patch('luna.ui.available_models',return_valu
     assert w.input.toPlainText()=='test' and not w.job
     w.close()
     print('missing Max OK')
+from luna.config import LARGER_MODEL
+with TemporaryDirectory() as folder,patch('luna.engine.Engine.start'),patch('luna.ui.available_models',return_value=[MODEL,LARGER_MODEL,PROFILE]):
+    root=Path(folder)
+    w=Window(root)
+    if w.intro:w.intro.finish(True)
+    pump(lambda:not w.job)
+    try:
+        for model in (PROFILE,MODEL,LARGER_MODEL,PROFILE):
+            index=w.model_picker.findData(model)
+            w.model_picker.setCurrentIndex(index)
+            w.model_picker.activated.emit(index)
+            pump(lambda:not w.job)
+            assert w.model_picker.currentData()==model==w.engine.model
+        first=w.chat
+        w.input.setPlainText('черновик A')
+        w.create()
+        assert w.chat!=first
+        w.input.setPlainText('черновик B')
+        w.reload(first)
+        assert w.input.toPlainText()=='черновик A'
+        assert w.model_picker.currentData()==PROFILE==w.engine.model
+        print('picker and chat A → B → A OK')
+    finally:w.close()
