@@ -130,6 +130,59 @@ def run(root,guard,i,mode,delay,case):
             log(kind='ready',profile=i,ready=ready-boot,pid=w.engine.process.pid if w.engine.process else None,
                 proof=getattr(w.engine,'proof',None),status=w.notice.text())
             if not w.engine.process or w.engine.process.poll() is not None:raise RuntimeError('startup')
+        if mode=='files':
+            # No external desktop action. Only a new, empty, synthetic folder.
+            assert i==0
+            files=root/'fixtures'
+            files.mkdir()
+            path=files/'probe.txt'
+            material='Билет 742'
+            w.engine.access.grant(files)
+            w.engine.tool_root=str(files)
+            first=w.chat
+            queries=[
+                ('write','Создай файл probe.txt и запиши туда «Билет 742»','Файл создан · probe.txt'),
+                ('clarify','Прочитай probe.txt, если выполнено условие','Какое условие проверить?'),
+                ('read','Прочитай probe.txt',material)]
+            for step,q,expected in queries:
+                if step=='clarify':
+                    w.create()
+                    assert w.chat!=first
+                if step=='read':
+                    w.reload(first)
+                    assert w.chat==first
+                assert w.model_picker.currentData()==models[i]==w.engine.model
+                monitor.dirty=False
+                start=enter(q)
+                assert w.job
+                job=w.job
+                trace=job.trace
+                seen=None
+                while w.job or seen is None:
+                    pump()
+                    if clock()-start>8:break
+                    if not monitor.dirty or monitor.owner is not trace:continue
+                    monitor.dirty=False
+                    v=w.view
+                    if not (v.isVisible() and w.windowHandle().isExposed() and v.bubbles and v.bubbles[-1][1]):continue
+                    rect=v.viewport().rect()
+                    frame=v.bubbles[-1][0]
+                    cur=frame.firstCursorPosition()
+                    if not rect.intersects(v.cursorRect(cur)):continue
+                    cur.setPosition(frame.lastPosition(),cur.MoveMode.KeepAnchor)
+                    if rect.intersects(v.cursorRect(cur)) and expected in cur.selectedText() and seen is None:
+                        seen=clock()-start
+                pause(.1)
+                response=w.history[-1][1] if w.history and w.history[-1][0]=='assistant' else ''
+                disk=path.is_file() and path.read_text()==material and list(files.iterdir())==[path]
+                stamp=next((x['at'] for x in trace.observations if x.get('kind')=='file_verified'),None)
+                ok=bool(disk and not w.job and not job.error and not trace.calls and seen and expected in response
+                        and (step!='write' or (stamp is not None and stamp<=trace.ttft<=seen))
+                        and (step!='clarify' or (job.outcome=='waiting' and not trace.tools and material not in response)))
+                log(kind='file_test',step=step,enter=start,seen=seen,verified=stamp,paint=trace.last_paint,
+                    disk=disk,passed=ok,trace=trace.finish(job.outcome),response=response)
+                assert ok,step
+            return
         if mode=='picker':
             # Real UI profile changes without sending any user message.
             # Separate server loads and check the new process after every choice.

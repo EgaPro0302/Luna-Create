@@ -165,11 +165,16 @@ def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=Fals
         trusted = access and access.allows(engine.tool_root,tool) and not review
         if tool not in ('read_file','list_directory','search_files','search_content'):
             engine.effect_requested=True
+        def verified_write(receipt):
+            engine.receipt = receipt
+            if (trace:=current.get()) and trace.request_id == receipt.request_id:
+                from time import perf_counter
+                trace.observations.append(dict(kind='file_verified',at=perf_counter()-trace.start))
         result = execute(engine.tool_root,tool,path,value,
                          (lambda *_:access.allows(engine.tool_root,tool)) if trusted else engine.approve,
                          cancelled,expected,request_id=engine.request_id,
                          recheck=(lambda:access.allows(engine.tool_root,tool)) if trusted else None,
-                         verified=None if 'template' in options else lambda r:setattr(engine,'receipt',r),**options)
+                         verified=None if 'template' in options else verified_write,**options)
         status = 'Выполнено'
         return result
     finally:
