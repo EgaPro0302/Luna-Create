@@ -384,15 +384,15 @@ class VisionEngine:
         def check():
             if (cancelled() or session and (session.is_set() or session is not cache.stop_event)
                     or any(f.session.is_set() or cache and f.session is not session for f in frames)
+                    or cache and any(f.source!=cache.source or getattr(f,'generation',cache.generation)!=cache.generation
+                                     for f in frames)
                     or generation!=getattr(engine.access,'generation',None)
                     or engine.access and engine.access.preset=='deny'):
                 if cache:
                     cache.analysis=None
                 raise InterruptedError
-        if cache and frames:
-            if (any(getattr(f,'generation',cache.generation)!=cache.generation or f.source!=cache.source for f in frames)
-                    or any(a.seq>=b.seq for a,b in zip(frames,frames[1:]))):
-                raise InterruptedError
+        if cache and any(a.seq>=b.seq for a,b in zip(frames,frames[1:])):
+            raise InterruptedError
         check()
         if any(not f.fresh for f in frames):
             raise StaleFrame('Кадр устарел до передачи модели. Повтори запрос.')
