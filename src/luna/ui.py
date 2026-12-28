@@ -180,6 +180,8 @@ class Window(QWidget):
         self.frame = 0
         self.job = self.chat = self.path = None
         self.closing = False
+        self.generation=0
+        self.chat_keys={}
         self.pending_enter = None
         self.partial = ''
         self.stream_key = None
@@ -1568,6 +1570,16 @@ class Window(QWidget):
         if started is not None:
             self.job.trace.start = started
             self.job.trace.intervals.append(("ui",0,perf_counter()-started))
+        import uuid
+        self.generation+=1
+        trace=self.job.trace
+        trace.epoch=self.generation
+        trace.chat_key=self.chat_keys.setdefault((self.folder,self.chat),uuid.uuid4().hex)
+        trace.accepted=perf_counter()-trace.start
+        trace.visual_id=self.engine.vision_model
+        if args:
+            trace.selected_id=args[3][3] or args[3][4]
+            trace.selected='Авто' if trace.selected_id=='Авто' else public_name(trace.selected_id)
         self.job.permission.connect(self.authorize)
         self.previewing = False
         self.job.preview.connect(self.preview_chunk)
@@ -1718,6 +1730,7 @@ class Window(QWidget):
         self.fit_hero()
         if not self.intro:
             self.input.setFocus()
+        job.trace.ready=perf_counter()-job.trace.start
         pending, self.pending_enter = self.pending_enter, None
         job.deleteLater()
         if self.closing:
@@ -1727,6 +1740,8 @@ class Window(QWidget):
             if (owner==job.request_id and not job.error and not self.intro and scope == self.enter_scope()
                     and (job.args is None or stopped) and not published
                     and job.outcome != 'unknown'
+                    and not any(op.get('effect') and op.get('outcome')!='CONFIRMED_FAILURE'
+                                for op in job.trace.operations)
                     and (job.args is None or getattr(self.engine,'outcome',None) != 'unknown')):
                 delay = perf_counter() - entered
                 self.send(queued_at=entered)

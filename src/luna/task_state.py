@@ -93,7 +93,7 @@ class Checkpoint:
         self.save(status)
         if trace:=current.get():
             step=self.data['steps'][-1]
-            trace.operations.append(dict(id=step['operation_id'],effect=step['effect'],outcome=outcome))
+            trace.operations.append(dict(id=step['operation_id'],effect=step['effect'],outcome=outcome,at=__import__('time').perf_counter()-trace.start))
 
 
 def directory_revision(engine):

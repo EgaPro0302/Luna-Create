@@ -835,7 +835,7 @@ class Engine:
             usage_packet = {}
             payload['stream_options'] = {'include_usage':True}
             if trace:
-                trace.begin_call(self.model,'answer',used)
+                trace.begin_call(self.model,'answer',used,c,payload['messages'])
             progress('', 'Генерация ответа')
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()

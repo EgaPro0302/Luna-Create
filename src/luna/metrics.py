@@ -6,7 +6,9 @@ from functools import wraps
 from math import isfinite
 from time import perf_counter
 
-from .config import public_name
+import os,uuid
+from .config import public_name,build_id
+RUN_ID=uuid.uuid4().hex
 
 current = ContextVar('response_metrics',default=None)
 
@@ -79,12 +81,38 @@ class Trace:
 
     inference: list = field(default_factory=list)
     selected: str = ''
+    selected_id: str = ''
+    visual_id: str = ''
+    chat_key: str = ''
+    epoch: int = 0
+    accepted: float | None = None
+    ready: float | None = None
     process_change: str | None = None
 
-    def begin_call(self,model,purpose,used=None):
+    def begin_call(self,model,purpose,used=None,client=None,messages=None):
+        from .config import model_identity
+        visual=model_identity(model)['role']=='зрение'
+        if visual:purpose='vision'
+        chosen=self.visual_id if visual else self.selected_id
+        engine=getattr(client,'luna_engine',None)
+        proof=getattr(engine,'proof',None)
+        if not isinstance(proof,dict):proof=None
+        if chosen and chosen!='Авто' and model!=chosen or proof and proof['alias']!=model:
+            raise ValueError('Сервер не соответствует выбранной модели.')
+        common=None
+        if proof and not visual and messages:
+            with span('final_template'):
+                prompt=client.post('/apply-template',json=dict(messages=messages)).raise_for_status().json()['prompt']
+                ids=client.post('/tokenize',json=dict(content=prompt,parse_special=True,add_special=False)).raise_for_status().json()['tokens']
+                used=len(ids)
+                common=len(os.path.commonprefix([engine.last_ids,ids])) if engine.last_ids else 0
+                engine.last_ids=ids
         self.calls+=1
         self.inference.append(dict(attempt=len(self.inference)+1,purpose=purpose,
-            selected=self.selected or public_name(model),actual=public_name(model),
+            run_id=RUN_ID,request_id=self.request_id,chat=self.chat_key,epoch=self.epoch,
+            selected=public_name(model) if visual else self.selected or public_name(model),actual=public_name(model),
+            policy='auto' if chosen=='Авто' else 'manual',selected_id=chosen,actual_id=model,server=proof,
+            common_tokens=common,confirmed=bool(proof and proof['confirmed']),
             template_tokens=used,start=perf_counter()-self.start,state='running'))
 
     def event(self,key):
@@ -137,7 +165,9 @@ class Trace:
         for row in self.inference:
             if row['state']=='running':
                 row.update(state=outcome,end=perf_counter()-self.start)
-        return dict(**ids,process_change=self.process_change,inference=[r.copy() for r in self.inference],observations=self.observations.copy(),intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
+        return dict(**ids,run_id=RUN_ID,chat=self.chat_key,epoch=self.epoch,build=build_id(),
+                    accepted=self.accepted,ready=self.ready,kind='model' if self.calls else 'adapter',
+                    process_change=self.process_change,inference=[r.copy() for r in self.inference],observations=self.observations.copy(),intervals=self.intervals.copy(),first_http=self.first_http,prefill=self.prefill,
                     first_paint=self.first_paint,last_paint=self.last_paint,cancel_at=self.cancel_at,
                     frames=self.frames.copy(),request_id=self.request_id,queued=self.queued,first_draw=self.first_draw,total=perf_counter()-self.start,model=self.model,models=self.models.copy(),outcome=outcome,
                     ttft=self.ttft,tools=self.tools,startup=self.startup or None,calls=self.calls,
