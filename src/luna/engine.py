@@ -5,6 +5,7 @@ import httpx
 from .config import RUNTIME, MODEL, DEFAULT_CONTEXT, OUTPUT
 from .config import LARGER_MODEL, LARGER_FILE, LARGER_SIZE, LARGER_SHA, ANSWER_LIMITS
 from .documents import documents
+from . import binding
 from .core import analyze, route, context
 from .provenance import revision
 from .context import build
@@ -49,7 +50,8 @@ class Engine:
         self.threads = 4
         self.batch = None
         self.identity = None
-        self.verified = None
+        self.verified = self.proof = None
+        self.last_ids = ()
         self.folder = folder
         self.limit = self.requested = limit
         self.excerpts = ""
@@ -101,6 +103,7 @@ class Engine:
                         with span('health'):
                             healthy=client.get('/health',timeout=3).is_success
                         if healthy:
+                            binding.check(self)
                             return
             except httpx.HTTPError:
                 pass
@@ -122,14 +125,13 @@ class Engine:
         # Avoid reading gigabytes when loading is already impossible. Recheck
         # after a long verification, even if it succeeded.
         check_memory()
-        verifying = self.model in (q.PROFILE,q.VISION,LARGER_MODEL) and self.verified!=current
+        verifying = self.verified!=current
         extra = []
         if self.model in (q.PROFILE,q.VISION):
             if verifying:
                 q.MODEL.verify(cancelled)
                 if self.model==q.VISION:
                     q.PROJECTOR.verify(cancelled)
-                self.verified = current
             extra = ['--jinja','--reasoning','off','--chat-template-kwargs','{"enable_thinking":false}']
             if self.model==q.VISION:
                 extra += ['--mmproj',str(q.PROJECTOR.path),'--image-max-tokens','768']
@@ -138,25 +140,17 @@ class Engine:
             verify(cancelled)
             model = WEIGHTS[0][0]
             extra = ['--mmproj',str(WEIGHTS[1][0]),'--image-max-tokens','768']
-        elif self.model==LARGER_MODEL:
-            import hashlib
-            model = LARGER_FILE
-            if not model.is_file() or model.stat().st_size!=LARGER_SIZE:
-                raise ValueError('Luna Medium недоступна. Выбери Luna Lite в настройках.')
+        else:
+            size = LARGER_SIZE if self.model==LARGER_MODEL else 1117320736
+            if not model.is_file() or model.stat().st_size!=size:
+                raise ValueError('Файл модели отсутствует или повреждён.')
             if verifying:
-                checksum = hashlib.sha256()
-                with model.open('rb') as stream:
-                    while block:=stream.read(2**20):
-                        if cancelled():
-                            raise InterruptedError
-                        checksum.update(block)
-                if checksum.hexdigest()!=LARGER_SHA:
-                    raise ValueError('Не совпадает SHA-256 Luna Medium. Выбери Luna Lite в настройках.')
-                self.verified = current
-        elif not model.exists() or model.stat().st_size != 1117320736:
-            raise ValueError('Файл модели отсутствует или повреждён. Выполните bash setup.sh.')
+                q.Component(model.name,model.resolve(),size,binding.expected(self.model)[0]).verify(cancelled)
         if verifying:
             check_memory()
+        if current!=identity():
+            raise ValueError('Веса изменились при проверке.')
+        self.verified = current
         if cancelled():
             raise InterruptedError
         self.running_threads = self.threads
@@ -164,9 +158,15 @@ class Engine:
             self.running_threads = min(3,self.threads)
         if self.batch in (4,6,8):
             extra.extend(['--threads-batch',str(self.batch)])
-        self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', str(model),
-            '--offline','--cache-ram','256', *extra, '--host', self.sock, '--no-webui', '-t',str(self.running_threads),'-c',str(self.requested),'-np','1','-a',self.model],
-            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+        self.weight_paths = paths[self.model]
+        self.last_ids = ()
+        self.proof = None
+        with binding.pinned(self.weight_paths,current[-1]) as fds:
+            if len(fds)>1:
+                extra[extra.index('--mmproj')+1]=f'/proc/self/fd/{fds[1]}'
+            self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', f'/proc/self/fd/{fds[0]}',
+                '--offline','--cache-ram','256', *extra, '--host', self.sock, '--no-webui', '-t',str(self.running_threads),'-c',str(self.requested),'-np','1','-a',self.model],
+                pass_fds=fds,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
         try:
             limit = self._wait_ready(cancelled)
             if cancelled():
@@ -175,6 +175,7 @@ class Engine:
                 raise ValueError('Модель изменилась во время запуска.')
             if limit != self.requested:
                 raise RuntimeError(f'Запрошено {self.requested} токенов, сервер выделил {limit}.')
+            self.proof = binding.attest(self,current[-1],fds,self.props)
             self.limit = limit
             self.identity = current
         finally:
@@ -197,6 +198,7 @@ class Engine:
                         if not any(row['id']==self.model for row in aliases):
                             raise ValueError('Сервер сообщил другое имя модели.')
                         props = c.get('/props',timeout=3).raise_for_status().json()
+                        self.props=props
                         return props['default_generation_settings']['n_ctx']
                 except httpx.HTTPError:
                     pass
@@ -206,7 +208,8 @@ class Engine:
         raise RuntimeError('Истекло время загрузки модели.')
 
     def stop(self):
-        self.identity = None
+        self.proof = self.identity = None
+        self.last_ids = ()
         if self.process and self.process.poll() is None:
             self.process.terminate()
             try:
