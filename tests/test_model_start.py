@@ -15,6 +15,7 @@ class ModelStart(unittest.TestCase):
         self.addCleanup(self.engine.close)
         self.enterContext(patch('luna.engine.binding.pinned')).return_value.__enter__.return_value=(5,)
         self.enterContext(patch('luna.engine.binding.attest',return_value=None))
+        self.enterContext(patch("luna.local_stream.Slots"))
         self.spawn = self.enterContext(patch('luna.engine.subprocess.Popen'))
         self.memory = self.enterContext(patch('luna.resources.memory', return_value={'MemAvailable': 8*GIB}))
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))

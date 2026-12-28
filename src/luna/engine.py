@@ -12,15 +12,28 @@ from .context import build
 from .metrics import current as active_trace, timed, span
 
 @contextmanager
-def serving(engine):
-    engine.stream_socket = None
-    engine.serving = True
+def serving(engine,cancelled=lambda:False):
+    from .local_stream import Request
+    owner=Request(engine,cancelled)
+    engine.stream_socket=None
+    engine.active=owner
+    engine.serving=True
     try:
+        owner.check()
         with engine.client() as client:
+            client.luna_engine=engine
             yield client
+    except httpx.HTTPError:
+        owner.check()
+        raise
     finally:
-        engine.serving = False
-        engine.stream_socket = None
+        engine.stream_socket=None
+        try:
+            engine.active=None
+            owner.settle()
+        finally:
+            engine.active=None
+            engine.serving=False
 
 
 class Engine:
@@ -45,6 +58,7 @@ class Engine:
         self.screen = self.vision = self.access = None
         self.preview = self.desktop = self.resources = None
         self.serving = False
+        self.active = self.slots = None
         self.stream_socket = None
         self.running_threads = None
         self.threads = 4
@@ -72,7 +86,8 @@ class Engine:
                 setattr(self,attr,None)
 
     def client(self):
-        return httpx.Client(transport=httpx.HTTPTransport(uds=self.sock),
+        from .local_stream import Transport
+        return httpx.Client(transport=Transport(self.active) if self.active else httpx.HTTPTransport(uds=self.sock),
                             base_url='http://localhost',timeout=httpx.Timeout(150,connect=3),trust_env=False)
 
     @timed('startup')
@@ -165,8 +180,10 @@ class Engine:
             if len(fds)>1:
                 extra[extra.index('--mmproj')+1]=f'/proc/self/fd/{fds[1]}'
             self.process = subprocess.Popen([str(RUNTIME/'llama-server'), '-m', f'/proc/self/fd/{fds[0]}',
-                '--offline','--cache-ram','256', *extra, '--host', self.sock, '--no-webui', '-t',str(self.running_threads),'-c',str(self.requested),'-np','1','-a',self.model],
-                pass_fds=fds,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True)
+                '--offline','-lv','4','--cache-ram','256', *extra, '--host', self.sock, '--no-webui', '-t',str(self.running_threads),'-c',str(self.requested),'-np','1','-a',self.model],
+                pass_fds=fds,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,start_new_session=True)
+        from .local_stream import Slots
+        self.slots=Slots(self.process.stderr)
         try:
             limit = self._wait_ready(cancelled)
             if cancelled():
@@ -233,21 +250,9 @@ class Engine:
         self.temp.cleanup()
 
     def cancel_request(self):
-        # Indexing and portal waits cancel cooperatively. Only a blocking model
-        # request needs its own process interrupted.
-        if self.serving:
-            # Close only this request's Unix stream. The next Job owns a new client.
-            stream = self.stream_socket
-            if stream is not None:
-                import socket
-                try:
-                    stream.shutdown(socket.SHUT_RDWR)
-                except OSError:
-                    self._kill()
-            else:
-                self._kill()
-        if (vision:=self.vision) and vision.serving:
-            vision._kill()
+        for engine in (self,self.vision):
+            if engine and (request:=engine.active):
+                request.stop()
 
     def interrupt(self):
         if vision := self.vision:
@@ -794,7 +799,7 @@ class Engine:
         progress('', 'Подготовка модели')
         self.start(cancelled)
         progress('', 'Подбор контекста')
-        with serving(self) as c:
+        with serving(self,cancelled) as c:
             from .structure import shape,generate,sentences
             spec = shape(question) if not paths and not any(ext in question.lower() for ext in ('.txt','.md','файл','экран')) else None
             if not spec and self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
@@ -834,9 +839,6 @@ class Engine:
             progress('', 'Генерация ответа')
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
-                network = response.extensions.get('network_stream')
-                if network is not None:
-                    self.stream_socket = network.get_extra_info('socket')
                 for line in response.iter_lines():
                     if cancelled():
                         break

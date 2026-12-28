@@ -391,7 +391,7 @@ class VisionEngine:
         vision = self.server()
         try:
             vision.start(cancelled)
-            with serving(vision) as client:
+            with serving(vision,cancelled) as client:
                 if not client.get('/props',timeout=5).raise_for_status().json().get('modalities',{}).get('vision'):
                     raise ValueError('Сервер не подтвердил поддержку изображений. Снимок не передан.')
                 check()
@@ -413,6 +413,8 @@ class VisionEngine:
                         if session is cache.stop_event and not session.is_set():
                             cache.analysis = session,vision.process.pid,key,answer
                 return answer
+        except InterruptedError:
+            raise
         except StaleFrame:
             # A healthy server may take longer to load than the frame lifetime.
             raise
