@@ -50,6 +50,7 @@ def run(root,guard,i,mode,delay,case):
     w.show()
     w.view.viewport().installEventFilter(monitor)
     ready=loader=None
+    submitted=False
     synthetic_vlm=[]
     from luna import vision
     describe=vision.describe
@@ -61,7 +62,7 @@ def run(root,guard,i,mode,delay,case):
     if i>=3:vlm_patch.start()
     def pump():
         app.processEvents()
-        if loader and (w.closing or tuple(w.paths())!=loader.paths):loader.cancel()
+        if loader and (w.closing or (not submitted and tuple(w.paths())!=loader.paths)):loader.cancel()
         sleep(.003)
         guard.check()
         if clock()-boot>195:
@@ -216,7 +217,16 @@ def run(root,guard,i,mode,delay,case):
                 previous=e.process
             return
         if i>=3:
-            for n in ((0,) if mode.endswith("single") else (0,1,0)):
+            for sequence,n in enumerate((0,) if mode.endswith("single") else (0,1,0)):
+                if sequence:
+                    last=clock()
+                    pause(15)
+                    while True:
+                        m=w.engine.resources.load
+                        if m.cpu_temp is not None and m.cpu_temp<60 and not m.pressure:break
+                        if clock()-last>90:raise SystemExit(85)
+                        pause(.4)
+                submitted=False
                 w.create()
                 img=QImage(640,150,QImage.Format_RGB32)
                 img.fill(Qt.white)
@@ -232,6 +242,8 @@ def run(root,guard,i,mode,delay,case):
                     from benchmarks.attach251 import AttachmentLoad
                     loader=AttachmentLoad(w)
                 pause(delay)
+                submitted=True
+                log(kind='attachment_enter',sequence=sequence,fixture=n)
                 answer(i,'image'+str(n),'Реши пример на фото',str(38+n))
             return
         pause(delay)
