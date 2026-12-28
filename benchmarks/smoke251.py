@@ -1,0 +1,39 @@
+"""Call the checkout's main entry point. Close only this process's test window."""
+from pathlib import Path
+import tempfile,os
+from PySide6.QtCore import QSettings,QTimer
+from luna import ui
+from luna.config import MODEL,VERSION,build_id
+from benchmarks.guard251 import Guard,log
+
+original=ui.Window
+seen=False
+class Smoke(original):
+    def __init__(self,folder):
+        settings=QSettings(str(folder/'window.ini'),QSettings.IniFormat)
+        for k,v in [('model',MODEL),('effects/launch',False),('effects/uiAudio',False),('effects/launchAudio',False)]:
+            settings.setValue(k,v)
+        settings.sync()
+        super().__init__(folder)
+        self.check=QTimer(self,interval=100)
+        self.check.timeout.connect(self.inspect_ready)
+        self.check.start()
+
+    def inspect_ready(self):
+        global seen
+        if self.job or self.intro:return
+        self.check.stop()
+        seen=bool(self.isVisible() and self.windowHandle().isExposed() and self.engine.process
+                  and self.engine.process.poll() is None and VERSION in self.windowTitle()
+                  and build_id()[:12] in self.windowTitle())
+        log(kind='launch',visible=seen,title=self.windowTitle(),proof=getattr(self.engine,'proof',None))
+        self.close()
+
+ui.Window=Smoke
+with tempfile.TemporaryDirectory() as root:
+    os.environ['XDG_DATA_HOME']=root
+    with Guard():
+        try:ui.main()
+        except SystemExit as exc:
+            if exc.code:raise
+        assert seen
