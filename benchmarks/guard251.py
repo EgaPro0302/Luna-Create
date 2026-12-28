@@ -47,16 +47,16 @@ class Guard:
         while True:
             m=sample(self.probe)
             if m.cpu_temp is None or now()-self.started>90:raise SystemExit('guard unavailable')
-            if max(m.cpu_temp,m.gpu_temp or 0)<75 and not m.pressure:break
+            if max(m.cpu_temp,m.gpu_temp or 0)<min(75,float(os.getenv('LUNA_LAB_START','75'))) and not m.pressure:break
             sleep(1)
         self.thread=threading.Thread(target=self.monitor,daemon=True)
         self.thread.start()
         return self
     def monitor(self):
         try:
-            while not self.end.wait(.5):
+            while not self.end.wait(.3):
                 m=sample(self.probe)
-                if m.pressure or m.cpu_temp is None:break
+                if m.pressure or m.cpu_temp is None or m.cpu_temp>=float(os.getenv('LUNA_LAB_CEILING','85')):break
             else:return
         finally:
             if not self.end.is_set():

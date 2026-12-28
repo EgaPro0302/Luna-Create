@@ -80,6 +80,11 @@ class Job(QThread):
     def __init__(self,engine,args=None):
         super().__init__()
         import uuid
+        from threading import Event
+        self.waiting=Event()
+        self.prefix_mode=''
+        self.server_ready=None
+        self.prefix=None
         self.trace = Trace()
         self.enqueued = perf_counter()
         self.request_id = uuid.uuid4().hex
@@ -104,6 +109,11 @@ class Job(QThread):
         try:
             if self.args is None:
                 self.engine.start(self.isInterruptionRequested)
+                self.server_ready=perf_counter()
+                if self.prefix_mode:
+                    from .prefix_lab import prepare
+                    self.prefix=prepare(self.engine,self.prefix_mode,
+                        lambda:self.waiting.is_set() or self.isInterruptionRequested())
             else:
                 self.engine.preview = self.preview.emit
                 self.engine.approve = self.ask
@@ -1441,6 +1451,10 @@ class Window(QWidget):
         if self.job and self.job.cancelled and q and not self.intro:
             self.defer_enter(started)
             return
+        if self.job and self.job.args is None and q:
+            self.job.waiting.set()
+            if self.job.prefix_mode=='C' and self.job.server_ready:
+                self.engine.cancel_request()
         if self.job and self.job.args is None and q and not self.paths() and not self.intro:
             # Warm-up owns the server. Only pure, synchronous local answers can bypass it.
             from .arithmetic import answer
@@ -1567,6 +1581,9 @@ class Window(QWidget):
         self.view.paint_trace=None
         self.view.after_paint=None
         self.job = Job(self.engine,args)
+        if (not args and not self.history and not self.paths() and not self.pending_enter
+                and self.model_picker.currentData()==self.engine.model and os.getenv('LUNA_SYNTHETIC')=='1'):
+            self.job.prefix_mode=os.getenv('LUNA_PREFIX_LAB','')
         if started is not None:
             self.job.trace.start = started
             self.job.trace.intervals.append(("ui",0,perf_counter()-started))

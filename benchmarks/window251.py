@@ -40,7 +40,11 @@ def run(root,guard,i,mode,delay,case):
         a.sync()
     monitor=Monitor()
     boot=clock()
+    os.environ['LUNA_SYNTHETIC']='1'
+    if mode in ('B','C'):os.environ['LUNA_PREFIX_LAB']=mode
+    if mode=='word':os.environ['LUNA_WORD_LAB']='1'
     w=Window(root)
+    startup=w.job
     w.show()
     w.view.viewport().installEventFilter(monitor)
     ready=None
@@ -94,8 +98,8 @@ def run(root,guard,i,mode,delay,case):
             matches=bool(e and e.model==models[idx]),wayland=app.platformName())
     try:
         if mode!='cold':
-            while w.job or w.intro:pump()
-            ready=clock()
+            while (w.job and not (mode=='C' and startup.server_ready)) or w.intro:pump()
+            ready=getattr(startup,'server_ready',None) or clock()
             log(kind='ready',profile=i,ready=ready-boot,pid=w.engine.process.pid if w.engine.process else None,
                 proof=getattr(w.engine,'proof',None),status=w.notice.text())
             if not w.engine.process or w.engine.process.poll() is not None:raise RuntimeError('startup')
@@ -117,6 +121,10 @@ def run(root,guard,i,mode,delay,case):
             return
         pause(delay)
         answer(i,'cold' if mode=='cold' else 'ready',*CASES[case])
+        log(kind='prefix',detail=getattr(startup,'prefix',None),server_ready=getattr(startup,'server_ready',None))
+        if mode=='short':
+            w.create()
+            answer(i,'second',*CASES[1])
         if mode=='stop':
             for stage in ['input','stream']:
                 w.create()

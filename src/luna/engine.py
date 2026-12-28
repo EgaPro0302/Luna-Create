@@ -821,8 +821,10 @@ class Engine:
             if (not groups and re.search(r'\bодним словом\b',question,re.I)
                     and not re.search(r'\bне (?:отвечай )?одним словом\b',question,re.I)):
                 payload['grammar'] = 'root ::= [а-яА-ЯёЁA-Za-z0-9] [а-яА-ЯёЁA-Za-z0-9-]{0,63}'
-                payload['messages'] = messages[:-1]+[dict(role='user',content=messages[-1]['content']+
-                    '\nДай прямой ответ одним словом без вступления и пунктуации.')]
+                import os
+                if not (os.getenv('LUNA_SYNTHETIC')=='1' and os.getenv('LUNA_WORD_LAB')=='1'):
+                    payload['messages'] = messages[:-1]+[dict(role='user',content=messages[-1]['content']+
+                        '\nДай прямой ответ одним словом без вступления и пунктуации.')]
                 payload['temperature'] = 0
             elif not groups and (grammar:=sentences(question)):
                 payload['grammar'] = grammar
