@@ -218,8 +218,10 @@ class DesktopController:
             if item:
                 program,args=launch_args(item)
                 check()
+                self.engine.effect_requested=True
                 started,_ = QProcess.startDetached(program,args)
             else:
+                self.engine.effect_requested=True
                 started,_ = QProcess.startDetached('/usr/bin/'+name,[])
             if not started:
                 raise ValueError('Не удалось запустить приложение.')
@@ -236,6 +238,7 @@ class DesktopController:
             check()
             if not before or not target.get('pid'):
                 raise ValueError('Не могу подтвердить фокус или процесс. Выбери окно вручную.')
+            self.engine.effect_requested=True
             self.windows._query(dict(focus=target['id'],pid=target['pid'],before=before['id']))
             for _ in range(10):
                 check()
@@ -271,6 +274,7 @@ class DesktopController:
                 return 'Окно закрыто или фокус изменился. Какое приложение выбрать?'
             check()
             self.engine.outcome='unknown'
+            self.engine.effect_requested=True
             self.windows._query(dict(focus=pair[0][0],pid=pair[0][1],before=pair[1][0]))
             for _ in range(8):
                 check()
@@ -310,6 +314,7 @@ class DesktopController:
             if any(current[k]!=target[k] for k in ('pid','id','app','title')):
                 raise ValueError('Окно изменилось. Закрытие отменено.')
             check()
+            self.engine.effect_requested=True
             self.windows._query({'close':target['id'],'pid':target['pid']})
             for _ in range(12):
                 check()
@@ -342,6 +347,7 @@ class DesktopController:
                 target = (min if reverse else max)(choices,key=lambda w:w['stack'])
                 check()
                 sent = True
+                self.engine.effect_requested=True
                 self.windows._query(dict(focus=target['id'],pid=target['pid'],before=before['id']))
                 for _ in range(10):
                     check()
@@ -367,6 +373,7 @@ class DesktopController:
             command = ['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py')),action]
             if target:
                 command.append(target['id'])
+            self.engine.effect_requested=True
             with subprocess.Popen(command,
                                   stdin=subprocess.PIPE,stdout=subprocess.PIPE) as process:
                 try:
@@ -403,6 +410,7 @@ class DesktopController:
                         and w['active'] and w['title'].split(' - ',1)[0].strip('● ')==path.name]
             check()
             unchanged()
+            self.engine.effect_requested=True
             started,_ = QProcess.startDetached('/usr/bin/code',['--reuse-window',str(path)])
             if not started:
                 raise ValueError('Не удалось передать файл VS Code.')
