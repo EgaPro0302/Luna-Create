@@ -813,14 +813,16 @@ class Engine:
         self.start(cancelled)
         progress('', 'Подбор контекста')
         with serving(self,cancelled) as c:
-            from .structure import shape,generate,sentences
+            from .structure import shape,generate,format_options
             spec = shape(question) if not paths and not any(ext in question.lower() for ext in ('.txt','.md','файл','экран')) else None
             if not spec and self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
                 from .tools import perform, needs_planner
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
                     return source
             history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
-            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,1800 if spec else self.output,extracts)
+            suffix,options = ('',{}) if groups or spec else format_options(question)
+            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,
+                                         1800 if spec else self.output,extracts,suffix=suffix)
             if spec:
                 status(used)
                 progress('', 'Проверка структуры')
@@ -831,18 +833,7 @@ class Engine:
                 self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()
             status(used)
             payload = dict(model=self.model,messages=messages,stream=True,seed=42,max_tokens=self.output,temperature=.15 if groups else .25)
-            if (not groups and re.search(r'\bодним словом\b',question,re.I)
-                    and not re.search(r'\bне (?:отвечай )?одним словом\b',question,re.I)):
-                payload['grammar'] = 'root ::= [а-яА-ЯёЁA-Za-z0-9] [а-яА-ЯёЁA-Za-z0-9-]{0,63}'
-                import os
-                if not (os.getenv('LUNA_SYNTHETIC')=='1' and os.getenv('LUNA_WORD_LAB')=='1'):
-                    payload['messages'] = messages[:-1]+[dict(role='user',content=messages[-1]['content']+
-                        '\nДай прямой ответ одним словом без вступления и пунктуации.')]
-                payload['temperature'] = 0
-            elif not groups and (grammar:=sentences(question)):
-                payload['grammar'] = grammar
-                payload['messages'] = messages[:-1]+[dict(role='user',content=messages[-1]['content']+
-                    '\nНачни сразу с сути, пиши по-русски, без заголовка.')]
+            payload.update(options)
             from .output_filter import VisibleText
             visible = VisibleText()
             complete = False

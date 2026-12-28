@@ -110,7 +110,8 @@ class Trace:
                     ids=client.post('/tokenize',json=dict(content=prompt,parse_special=True,add_special=False)).raise_for_status().json()['tokens']
                 used=len(ids)
                 common=len(os.path.commonprefix([engine.last_ids,ids])) if engine.last_ids else 0
-                engine.last_ids=ids
+                if engine.active is not None:
+                    engine.active.pending_ids=ids
         self.calls+=1
         self.inference.append(dict(attempt=len(self.inference)+1,purpose=purpose,
             run_id=RUN_ID,request_id=self.request_id,chat=self.chat_key,epoch=self.epoch,

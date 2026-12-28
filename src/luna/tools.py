@@ -163,6 +163,8 @@ def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=Fals
     status = 'Не завершено'
     try:
         trusted = access and access.allows(engine.tool_root,tool) and not review
+        if tool not in ('read_file','list_directory','search_files','search_content'):
+            engine.effect_requested=True
         result = execute(engine.tool_root,tool,path,value,
                          (lambda *_:access.allows(engine.tool_root,tool)) if trusted else engine.approve,
                          cancelled,expected,request_id=engine.request_id,
@@ -220,6 +222,12 @@ def needs_planner(question):
     q = question.strip().casefold()
     # A topic boundary is context syntax, never a reason to run a tool planner.
     q=re.sub(r'^(?:новая тема|сменим тему|начн[её]м заново|забудь контекст)[.!,: ]+', '', q)
+    # Feed only unambiguous single-topic explanations into the same
+    # classifier as "объясни". Do not rewrite the text sent to the model.
+    if (re.fullmatch(r'(?:подробно|кратко|простыми словами) (?:объясни|расскажи|поясни) [а-яё -]+[.?!]?',q)
+            and not re.search(r'\b(?:и|а|затем|потом|либо|или|после|если|сразу|далее|также|ещё|еще)\b',q)
+            and not re.search(r'файл|окно|папк|документ|экран|запуск|откро|удал|сохран|проект|вкладк|переимен|созда|управл|сайт|клавиш|фото|скрин|интернет|приложен|программ|браузер',q)):
+        q=re.sub(r'^(?:подробно|кратко|простыми словами) ','',q)
     if (re.match(r'^(?:что такое|откуда|почему|зачем|объясни|расскажи|поясни)\b',q)
             and not re.search(r'[,;\n]|\b(?:мой|мои|этот|на экране|у меня|в папке|на рабочем|проект|найди|проверь|запусти|сделай|измени|покажи|прочти|скачай|сравни|открой|прочитай|запиши|сохрани|создай|удали|добавь|перенеси|исправь)\b|\.\w',q)):
         return False

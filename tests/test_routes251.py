@@ -53,3 +53,22 @@ class Route(unittest.TestCase):
         self.assertEqual(messages[-3]['content'],history[-2][1])
         for expression in ['Исключение семь','Исключение восемь']:
             self.assertIn(expression,messages[-1]['content'])
+    def test_explanation_and_mixed_actions(self):
+        for q in ('Подробно объясни механизм образования осадков в атмосфере.',
+                  'Кратко поясни строение клетки','Простыми словами расскажи про гравитацию'):
+            self.assertFalse(needs_planner(q),q)
+        for q in ('Подробно объясни и открой журнал','Кратко поясни, а потом закрой окно',
+                  'Подробно объясни текст на экране', 'Подробно объясни историю и запусти браузер'):
+            self.assertTrue(needs_planner(q),q)
+
+    def test_final_template_cost_and_grammar(self):
+        from luna.structure import format_options
+        import os
+        q='Какой сегодня день? Ответь одним словом.'
+        with patch.dict(os.environ,LUNA_SYNTHETIC='0'):
+            extra,options=format_options(q)
+            self.assertEqual(extra,'\nДай прямой ответ одним словом без вступления и пунктуации.')
+            self.assertEqual(options['temperature'],0)
+        with patch.dict(os.environ,LUNA_SYNTHETIC='1',LUNA_WORD_LAB='1'):
+            self.assertEqual(format_options(q),('',options))
+        self.assertEqual(format_options('Ответь не одним словом.'),('',{}))

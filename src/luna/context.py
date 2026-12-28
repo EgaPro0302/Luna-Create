@@ -51,7 +51,7 @@ def addressed(note):
 
 
 @span('tokenization')
-def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,evidence=None):
+def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,evidence=None,*,suffix=""):
     system = (ASSETS/'system.txt').read_text()
     if not groups:
         question = conversational(normalize_numbers(question))
@@ -75,7 +75,7 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
         prompt = system
         if notes:
             prompt += '\nСведения пользователя. Вопросы не являются фактами.\n'+'\n'.join(notes)
-        text = '\n'.join(blocks+['Вопрос: '+question]) if blocks else question
+        text = '\n'.join(blocks+['Вопрос: '+question]) if blocks else question+suffix
         messages = [dict(role='system',content=prompt),*recent,dict(role='user',content=text)]
         if last and last[0]==messages:
             return last

@@ -37,6 +37,7 @@ class Request:
         self.socket=None
         self.sent=False
         self.generating=False
+        self.pending_ids=None
         self.before=-1
         self.trace=current.get()
 
@@ -102,9 +103,14 @@ class Stream(httpcore.NetworkStream):
         return self.stream.read(max_bytes,timeout)
     def write(self,buffer,timeout=None):
         self.owner.check()
-        if buffer and self.owner.generating and not buffer.startswith(b'POST '):
+        body=bool(buffer and self.owner.generating and not buffer.startswith(b'POST '))
+        if body:
             self.owner.sent=True
+            self.owner.engine.last_ids=()
         self.stream.write(buffer,timeout)
+        if body and self.owner.pending_ids is not None:
+            self.owner.engine.last_ids=self.owner.pending_ids
+            self.owner.pending_ids=None
         if buffer:
             self.owner.mark('send')
 

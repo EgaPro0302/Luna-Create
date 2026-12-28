@@ -87,3 +87,22 @@ def sentences(question):
     n = int(word) if word.isdigit() else ('одном','двух','трех','четырех','пяти').index(word)+1
     return 'root ::= '+(' " " '.join(['sentence']*n))+'\n'+(
         'sentence ::= [А-ЯЁ] [а-яёА-ЯЁ0-9 ,:—–«»()-]{2,160} [.!?]')
+
+
+def format_options(question):
+    """Build the final user turn before measuring the context budget."""
+    import os
+    if (re.search(r'\bодним словом\b',question,re.I)
+            and not re.search(r'\bне (?:отвечай )?одним словом\b',question,re.I)):
+        grammar='root ::= [а-яА-ЯёЁA-Za-z0-9] [а-яА-ЯёЁA-Za-z0-9-]{0,63}'
+        suffix='\nДай прямой ответ одним словом без вступления и пунктуации.'
+        if os.getenv('LUNA_SYNTHETIC')=='1':
+            variant=os.getenv('LUNA_WORD_LAB')
+            if variant=='1':
+                suffix=''
+            if variant=='language':
+                suffix='\nЕсли не указан другой язык, ответь по-русски, без пунктуации.'
+        return suffix,dict(grammar=grammar,temperature=0)
+    if grammar:=sentences(question):
+        return '\nНачни сразу с сути, пиши по-русски, без заголовка.',dict(grammar=grammar)
+    return '',{}
