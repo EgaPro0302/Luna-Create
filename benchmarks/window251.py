@@ -67,6 +67,7 @@ def run(root,guard,i,mode,delay,case):
         samples=[]
         monitor.dirty=False
         start=enter(q)
+        log(kind='submit',profile=idx,state=state,mode=mode,case=case,enter=start)
         trace=done=None
         while done is None or clock()-done<.15:
             if w.job and w.job.args and not w.job.cancelled:trace=w.job.trace
@@ -130,13 +131,21 @@ def run(root,guard,i,mode,delay,case):
         if mode=='short':
             w.create()
             answer(i,'second',*CASES[1])
-        if mode=='stop':
-            for stage in ['input','stream']:
+        if mode in ('stop','stream','sent','prefill'):
+            for stage in (['input','stream'] if mode=='stop' else [mode]):
                 w.create()
-                start=enter('Подробно объясни механизм образования осадков в атмосфере.')
+                prompt='Подробно объясни механизм образования осадков в атмосфере.'
+                start=enter(prompt if mode=='stop' else 'Почему море солёное?')
                 trace=w.job.trace
-                while w.job and (not w.partial if stage=='stream' else not trace.inference):pump()
-                assert w.job
+                def reached():
+                    if stage=='stream':return bool(w.partial)
+                    if stage=='input':return bool(trace.inference)
+                    if stage=='sent':return trace.inference and 'send' in trace.inference[-1]
+                    return (w.engine.slots.prefill or 0)>start
+                while w.job and not reached():pump()
+                if not w.job:
+                    log(kind='missed_stop',stage=stage)
+                    continue
                 pid=w.engine.process.pid
                 stop=clock()
                 QTest.mouseClick(w.go,Qt.LeftButton)
