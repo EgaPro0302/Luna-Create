@@ -36,7 +36,14 @@ def mapped(proc):
     for line in (proc/'maps').read_text().splitlines():
         _,_,_,device,inode,*path=line.split(maxsplit=5)
         major,minor=(int(x,16) for x in device.split(':'))
-        files.add((os.makedev(major,minor),int(inode)))
+        # On btrfs the device in maps can be the superblock's device,
+        # while stat returns the subvolume device. Resolve the mapped name
+        # and require both the maps inode and the full pinned revision.
+        if path and path[0].endswith('.gguf'):
+            try:
+                revision=stamp(Path(path[0]).stat())
+                if revision[1]==int(inode):files.add(revision)
+            except OSError:pass
         if path and 'libggml-cpu-' in path[0]:
             backend.add(Path(path[0]).name)
     return files,sorted(backend)
@@ -60,7 +67,7 @@ def attest(e,revision,fds,props):
     for fd,rev,digest in zip(fds,revision,expected(e.model),strict=True):
         if stamp((proc/'fd'/str(fd)).stat())!=rev:
             raise ValueError('Процесс открыл другие веса.')
-        weights.append(dict(sha256=digest,stamp=rev,mapped=rev[:2] in files))
+        weights.append(dict(sha256=digest,stamp=rev,mapped=rev in files))
     return dict(pid=e.process.pid,start_ticks=int((proc/'stat').read_text().rsplit(')',1)[1].split()[19]),
                 socket_inode=os.stat(e.sock).st_ino,alias=e.model,context=e.requested,
                 backend=backend,engine=props.get('build_info'),weights=weights,

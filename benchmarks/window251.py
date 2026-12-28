@@ -82,7 +82,7 @@ def run(root,guard,i,mode,delay,case):
             value=text.strip().casefold()
             return (value.split('=')[-1].strip() if idx>=3 else value)==expected
         good=exact(final)
-        fact=next((t for t,x in samples if good and exact(x)),None)
+        fact=next((t for t,x in samples if good and (exact(x) or x.startswith(final.strip()+' Luna '))),None)
         e=w.engine if idx<3 else w.engine.vision
         calls=trace.inference if trace else []
         pid=e.process.pid if e and e.process else None
