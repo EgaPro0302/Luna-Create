@@ -1,0 +1,3 @@
+{"model": 0, "build": "952e08b57050577c90e7206d82bfbcee940d835e", "case": "cold", "ack": null, "accepted": false, "elapsed": 1.7316834299999755, "from_boot": 1.8369702890049666, "correct": false, "first": null, "paint": null, "measured": []}
+{"model": 0, "build": "952e08b57050577c90e7206d82bfbcee940d835e", "case": "input", "ack": 0.02623813200625591, "accepted": false, "elapsed": 0.168478783001774, "from_boot": 2.188004910000018, "correct": false, "first": null, "paint": null, "measured": []}
+{"model": 0, "build": "952e08b57050577c90e7206d82bfbcee940d835e", "case": "stream", "ack": 0.0034455570130376145, "accepted": false, "elapsed": 0.09916779599734582, "from_boot": 8.896862243011128, "correct": false, "first": null, "paint": null, "measured": []}

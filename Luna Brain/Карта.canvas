@@ -91,7 +91,7 @@
    "color": "4"
   },
   {
-   "id": "capture",
+   "id": "vision",
    "type": "file",
    "file": "Зрение.md",
    "x": -865,
@@ -131,14 +131,14 @@
    "color": "4"
   },
   {
-   "id": "native_backend",
+   "id": "metrics",
    "type": "file",
    "file": "Измерения.md",
    "x": 599,
    "y": -477,
    "width": 370,
    "height": 210,
-   "color": "5"
+   "color": "3"
   },
   {
    "id": "task_state",
@@ -195,7 +195,7 @@
   {
    "id": "link8",
    "fromNode": "core",
-   "toNode": "capture"
+   "toNode": "vision"
   },
   {
    "id": "link9",
@@ -215,7 +215,7 @@
   {
    "id": "link12",
    "fromNode": "core",
-   "toNode": "native_backend"
+   "toNode": "metrics"
   },
   {
    "id": "link13",

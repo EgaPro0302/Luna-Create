@@ -82,7 +82,8 @@ if __name__=='__main__':
         while w.job or w.intro:pump()
         ready=now()-start
         for j in range(lo,hi):
-            if w.engine.resources.load.pressure:raise SystemExit("resource pressure")
+            from benchmarks.cool25 import cool
+            cool(w,app)
             for k,(q,a) in enumerate(cases(j)):run(j,k,q,a)
     finally:
         w.close()

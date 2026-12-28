@@ -1,0 +1,32 @@
+version: 1.2.0-dev (build 13583, commit 3432cc9af)
+built with GNU 11.4.0 for Linux x86_64
+plasma-workspace-6.7.4-1.fc44.x86_64
+7.1.8-200.fc44.x86_64 x86_64
+CPU CORE    MAXMHZ
+  0    0 4600.0000
+  1    0 4600.0000
+  2    1 4600.0000
+  3    1 4600.0000
+  4    2 4600.0000
+  5    2 4600.0000
+  6    3 4600.0000
+  7    3 4600.0000
+  8    4 3400.0000
+  9    5 3400.0000
+ 10    6 3400.0000
+ 11    7 3400.0000
+model name	: 13th Gen Intel(R) Core(TM) i5-13420H
+flags		: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities
+MemTotal:       16077440 kB
+powersave
+1
+e856b7c68b2eb43aed4f5067bd80013d28301344e38665fe1be9dbc2f4500339  .runtime/llama-server
+b7eb9b0eeb6022a66007f207004c00e48aa0d79edc3f16012d0a8eefa2d087d1  .runtime/libllama-server-impl.so
+9e8a71604dfcb97b175411511a073d300c68b33113b56afe593529abf61c2207  .runtime/libggml-cpu-alderlake.so
+089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae  offline/Qwen3VL-2B-Instruct-Q4_K_M.gguf
+5a5ba634d46f9888599963bfc52194eadf099e1efdbee46d71957d911cf62654  offline/mmproj-4b.gguf
+f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82  offline/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf
+626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d  offline/qwen-3b.gguf
+217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14  offline/qwen-4b.gguf
+6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  offline/qwen.gguf
+65b293503e177605a3b29b6ac253b54a651a006ca61b93c778ead29159eec723  assets/system.txt
