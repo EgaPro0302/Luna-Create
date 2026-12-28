@@ -14,6 +14,23 @@ PROFILE = 'Luna-1.5 (тестовая)'
 VISION = 'Qwen3.5-4B-Vision'
 
 
+def checked_digest(path, expected, cancelled):
+    """Hash only the same file revision that will be pinned for the server."""
+    from .file_tools import stamp
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        # A pathname may have changed and changed back around open().
+        if stamp(os.fstat(stream.fileno())) != expected:
+            raise ValueError('Открыт другой файл весов. Запуск остановлен.')
+        while block := stream.read(1024**2):
+            if cancelled():
+                raise InterruptedError
+            digest.update(block)
+        if stamp(os.fstat(stream.fileno())) != expected or stamp(path.stat()) != expected:
+            raise ValueError('Файл весов изменился при проверке.')
+    return digest.hexdigest()
+
+
 @dataclass(frozen=True)
 class Component:
     name: str
@@ -21,18 +38,18 @@ class Component:
     size: int
     sha: str
 
-    def verify(self,cancelled=lambda:False):
-        if self.path.is_symlink() or not self.path.is_file() or self.path.stat().st_size!=self.size:
+    def verify(self,cancelled=lambda:False,*,expected=None):
+        from .file_tools import stamp
+        if self.path.is_symlink() or not self.path.is_file():
             raise ValueError('Нет корректного файла Luna Max. Выбери прежнюю модель.')
-        digest = hashlib.sha256()
-        with self.path.open('rb') as stream:
-            while block:=stream.read(1024**2):
-                if cancelled():
-                    raise InterruptedError
-                digest.update(block)
-        if digest.hexdigest()!=self.sha:
+        info = self.path.stat()
+        revision = stamp(info)
+        if info.st_size != self.size or expected is not None and revision != expected:
+            raise ValueError('Файл весов не соответствует ожидаемой версии.')
+        digest = checked_digest(self.path, revision, cancelled)
+        if digest!=self.sha:
             raise ValueError('Не совпадает SHA-256 Luna Max. Выбери прежнюю модель.')
-        return digest.hexdigest()
+        return digest
 
 
 MODEL = Component('Qwen3.5-4B-Q4_K_M.gguf',ROOT/'offline/qwen-4b.gguf',3032091584,

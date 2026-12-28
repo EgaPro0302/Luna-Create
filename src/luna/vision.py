@@ -50,7 +50,7 @@ _verified = None
 
 
 @span('verify_vision')
-def verify(cancelled):
+def verify(cancelled,*,expected=None):
     global _verified
     from .file_tools import stamp
 
@@ -65,18 +65,14 @@ def verify(cancelled):
     if cancelled():
         raise InterruptedError
     revision = identity()
+    if expected is not None and tuple(item[2] for item in revision) != expected:
+        raise ValueError('Изменилась версия модели зрения или проектора.')
     if revision == _verified:
         return
-    for path,checksum in WEIGHTS:
-        if not path.is_file() or path.is_symlink():
+    for path,checksum,version in revision:
+        if version is None:
             raise ValueError('Зрение не установлено. Запусти bash install-vision.sh. Снимок не сделан.')
-        digest = hashlib.sha256()
-        with path.open('rb') as file:
-            while block:=file.read(2**20):
-                if cancelled():
-                    raise InterruptedError
-                digest.update(block)
-        if digest.hexdigest()!=checksum:
+        if q35.checked_digest(path,version,cancelled)!=checksum:
             raise ValueError('Неверная контрольная сумма модели зрения. Снимок не сделан.')
     if revision!=identity():
         raise ValueError('Файлы модели изменились при проверке.')

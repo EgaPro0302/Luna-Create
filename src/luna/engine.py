@@ -144,15 +144,15 @@ class Engine:
         extra = []
         if self.model in (q.PROFILE,q.VISION):
             if verifying:
-                with span('verify_model'):q.MODEL.verify(cancelled)
+                with span('verify_model'):q.MODEL.verify(cancelled,expected=current[-1][0])
                 if self.model==q.VISION:
-                    with span('verify_projector'):q.PROJECTOR.verify(cancelled)
+                    with span('verify_projector'):q.PROJECTOR.verify(cancelled,expected=current[-1][1])
             extra = ['--jinja','--reasoning','off','--chat-template-kwargs','{"enable_thinking":false}']
             if self.model==q.VISION:
                 extra += ['--mmproj',str(q.PROJECTOR.path),'--image-max-tokens','768']
         elif self.model==NAME:
             from .vision import verify
-            verify(cancelled)
+            verify(cancelled,expected=current[-1])
             model = WEIGHTS[0][0]
             extra = ['--mmproj',str(WEIGHTS[1][0]),'--image-max-tokens','768']
         else:
@@ -163,7 +163,7 @@ class Engine:
                 from .config import public_name
                 try:
                     with span('verify_model'):
-                        q.Component(model.name,model.resolve(),size,binding.expected(self.model)[0]).verify(cancelled)
+                        q.Component(model.name,model.resolve(),size,binding.expected(self.model)[0]).verify(cancelled,expected=current[-1][0])
                 except ValueError as exc:
                     raise ValueError('Не прошла проверка весов '+public_name(self.model)+'.') from exc
         if verifying:
@@ -719,7 +719,7 @@ class Engine:
                     else:
                         if action[0] in ('clarify','shortcut'):
                             self.outcome='waiting'
-                        if action[0] in ('launch','remote','revoke','wallpaper'):
+                        if action[0] in ('launch','remote','revoke','wallpaper','back','switch','close','previous_tab'):
                             self.effect_requested=True
                         result = self.desktop.run(action,question,progress,cancelled)
                 except InterruptedError:
