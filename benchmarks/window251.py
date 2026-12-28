@@ -1,6 +1,7 @@
 """One real Wayland window, generated fixtures. No screenshots, no portal."""
 import os,sys,tempfile
 from time import perf_counter as clock,sleep
+from unittest.mock import patch
 from pathlib import Path
 from benchmarks.guard251 import Guard,log,run_id
 from PySide6.QtWidgets import QApplication
@@ -19,8 +20,11 @@ from benchmarks.cases251 import SHORT as CASES
 
 class Monitor(QObject):
     dirty=False
+    owner=None
     def eventFilter(self,obj,ev):
-        if ev.type()==QEvent.Paint:self.dirty=True
+        if ev.type()==QEvent.Paint:
+            self.dirty=True
+            self.owner=getattr(self.view,'paint_trace',None)
         return False
 
 def run(root,guard,i,mode,delay,case):
@@ -36,20 +40,33 @@ def run(root,guard,i,mode,delay,case):
     monitor=Monitor()
     boot=clock()
     os.environ['LUNA_SYNTHETIC']='1'
-    if mode in ('B','C'):os.environ['LUNA_PREFIX_LAB']=mode
-    if mode=='roi':os.environ['LUNA_ROI_LAB']='1'
-    if mode=='word':os.environ['LUNA_WORD_LAB']='1'
+    if mode.split('-')[0] in ('B','C'):os.environ['LUNA_PREFIX_LAB']=mode[0]
+    if mode.startswith('roi'):os.environ['LUNA_ROI_LAB']='1'
+    if 'word' in mode:os.environ['LUNA_WORD_LAB']='1'
+    if 'language' in mode:os.environ['LUNA_WORD_LAB']='language'
     w=Window(root)
     startup=w.job
+    monitor.view=w.view
     w.show()
     w.view.viewport().installEventFilter(monitor)
     ready=loader=None
+    synthetic_vlm=[]
+    from luna import vision
+    describe=vision.describe
+    def transcription(*args,**kwargs):
+        result=describe(*args,**kwargs)
+        synthetic_vlm.append(result)
+        return result
+    vlm_patch=patch.object(vision,'describe',transcription)
+    if i>=3:vlm_patch.start()
     def pump():
         app.processEvents()
         if loader and (w.closing or tuple(w.paths())!=loader.paths):loader.cancel()
         sleep(.003)
         guard.check()
-        if clock()-boot>195:raise TimeoutError
+        if clock()-boot>195:
+            log(kind='timeout')
+            raise TimeoutError
     def pause(seconds):
         until=clock()+seconds
         while clock()<until:pump()
@@ -60,12 +77,18 @@ def run(root,guard,i,mode,delay,case):
         return start
     def answer(idx,state,q,expected,stop=None):
         samples=[]
+        prior_samples=[]
+        synthetic_vlm.clear()
+        load='pressure' if w.engine.resources.load.pressure else 'ordinary'
         monitor.dirty=False
         start=enter(q)
-        log(kind='submit',profile=idx,state=state,mode=mode,case=case,enter=start)
+        log(kind='submit',profile=idx,state=state,mode=mode,case=case,enter=start,requested_pause=delay,load=load)
         trace=done=None
         while done is None or clock()-done<.15:
-            if w.job and w.job.args and not w.job.cancelled:trace=w.job.trace
+            if w.job and w.job.args and not w.job.cancelled:
+                trace=w.job.trace
+                active=w.job
+            if w.engine.resources.load.pressure:load='pressure'
             pump()
             if not w.job and done is None:done=clock()
             v=w.view
@@ -78,25 +101,30 @@ def run(root,guard,i,mode,delay,case):
             cur.setPosition(frame.lastPosition(),cur.MoveMode.KeepAnchor)
             if not v.viewport().rect().intersects(v.cursorRect(cur)):continue
             text=cur.selectedText().replace('\u2029',' ').strip().removeprefix('Luna').strip()
-            if text and (not samples or samples[-1][1]!=text):samples.append((clock()-start,text))
+            dest=samples if trace and monitor.owner is trace else prior_samples
+            if text and (not dest or dest[-1][1]!=text):dest.append((clock()-start,text))
         final=w.history[-1][1] if w.history and w.history[-1][0]=='assistant' else ''
         def exact(text):
             value=text.strip().casefold()
             return (value.split('=')[-1].strip() if idx>=3 else value)==expected
         good=exact(final)
-        fact=next((t for t,x in samples if good and (exact(x) or x.startswith(final.strip()+' Luna '))),None)
+        failed=bool(trace and active.error)
+        status=('error' if failed else 'cancelled' if trace and active.cancelled else 'ok' if trace and final else 'unknown')
+        fact=next((t for t,x in samples if good and (exact(x) or x.startswith((final.strip()+' Luna ',final.strip()+' Источник · ')))),None)
         e=w.engine if idx<3 else w.engine.vision
         calls=trace.inference if trace else []
         pid=e.process.pid if e and e.process else None
         log(kind='answer',profile=idx,state=state,mode=mode,case=case,requested_pause=delay,expected=expected,
             boot=boot,ready=ready,enter=start,stop=stop,accepted=bool(trace),samples=samples,
+            observed=bool(samples),prior_samples=prior_samples,load=load,status=status,error=failed,
+            synthetic_transcription=synthetic_vlm,route=trace.route if trace else None,
             response=final,correct=good,meaning=fact,phrase=fact,chars=len(final),end=done-start,
             paint=trace.last_paint if trace else None,pid=pid,attempts=calls,
-            trace=trace.finish('ok' if final else 'error') if trace else None,
+            trace=trace.finish(status) if trace else None,
             matches=bool(e and e.model==models[idx]),wayland=app.platformName())
     try:
         if mode!='cold':
-            while (w.job and not (mode=='C' and startup.server_ready)) or w.intro:pump()
+            while (w.job and not (mode.startswith('C') and startup.server_ready)) or w.intro:pump()
             ready=getattr(startup,'server_ready',None) or clock()
             log(kind='ready',profile=i,ready=ready-boot,pid=w.engine.process.pid if w.engine.process else None,
                 proof=getattr(w.engine,'proof',None),status=w.notice.text())
@@ -123,9 +151,13 @@ def run(root,guard,i,mode,delay,case):
         pause(delay)
         answer(i,'cold' if mode=='cold' else 'ready',*CASES[case])
         log(kind='prefix',detail=getattr(startup,'prefix',None),server_ready=getattr(startup,'server_ready',None))
-        if mode=='short':
+        if mode=='short' or mode.endswith('-short'):
             w.create()
             answer(i,'second',*CASES[1])
+        if mode.endswith('-three'):
+            for j in (3,5):
+                w.create()
+                answer(i,'next-'+str(j),*CASES[j])
         if mode in ('stop','stream','sent','prefill'):
             for stage in (['input','stream'] if mode=='stop' else [mode]):
                 w.create()
@@ -156,6 +188,7 @@ def run(root,guard,i,mode,delay,case):
                 answer(idx,'switch',*CASES[idx+3])
                 log(kind='switch',profile=idx,selected=stamp)
     finally:
+        if i>=3:vlm_patch.stop()
         if loader:
             loader.cancel()
             loader.thread.join()
