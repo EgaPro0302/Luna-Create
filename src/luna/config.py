@@ -3,7 +3,7 @@ from pathlib import Path
 
 import tomllib
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = tomllib.loads((ROOT/'pyproject.toml').read_text())['project']['version']
+VERSION = tomllib.loads((ROOT/'pyproject.toml').read_text())['project']['version'].replace('dev25+1','dev25.1')
 FLASH = f'Luna {VERSION} Flash'
 RUNTIME = ROOT/'.runtime'
 MODEL = 'Qwen2.5-1.5B-Instruct-Q4_K_M'

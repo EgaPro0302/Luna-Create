@@ -160,7 +160,12 @@ class Engine:
             if not model.is_file() or model.stat().st_size!=size:
                 raise ValueError('Файл модели отсутствует или повреждён.')
             if verifying:
-                q.Component(model.name,model.resolve(),size,binding.expected(self.model)[0]).verify(cancelled)
+                from .config import public_name
+                try:
+                    with span('verify_model'):
+                        q.Component(model.name,model.resolve(),size,binding.expected(self.model)[0]).verify(cancelled)
+                except ValueError as exc:
+                    raise ValueError('Не прошла проверка весов '+public_name(self.model)+'.') from exc
         if verifying:
             check_memory()
         if current!=identity():

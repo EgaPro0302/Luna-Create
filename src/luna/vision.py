@@ -261,6 +261,9 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(),
     # Only an explicitly requested visual route with an existing grant.
     # Loading a cold projector can outlast the frame freshness budget.
     from .capture import ScreenCaptureManager
+    if isinstance(manager,ScreenCaptureManager):
+        # Never turn an analysis request into a new portal session.
+        options.setdefault('expected_session',manager.stop_event)
     if (not ocr_first and isinstance(manager, ScreenCaptureManager)
             and manager.state == 'Активно' and not manager.stop_event.is_set()
             and access and access.preset != 'deny'

@@ -144,7 +144,9 @@ class DesktopAgent:
                 session = manager.stop_event
             frame, = manager.collect(1,cancelled,expected_session=session)
         else:
-            frame, = manager.collect(1,cancelled)
+            from .capture import ScreenCaptureManager
+            options={'expected_session':manager.stop_event} if isinstance(manager,ScreenCaptureManager) else {}
+            frame, = manager.collect(1,cancelled,**options)
         if cancelled() or getattr(frame,'session',None) is not manager.stop_event:
             raise InterruptedError
         if not frame.fresh:

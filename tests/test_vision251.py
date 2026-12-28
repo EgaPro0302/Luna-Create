@@ -36,3 +36,8 @@ class Source(TestCase):
     def test_age(self):
         self.f.sampled-=4
         self.reject(StaleFrame,[self.f])
+
+    def test_analysis_never_opens_portal(self):
+        from luna.vision import inspect_screen
+        with patch.object(self.e.screen,'start',side_effect=AssertionError), self.assertRaises(InterruptedError):
+            inspect_screen(self.e,'Прочитай текст на экране',Mock(),lambda:False)
