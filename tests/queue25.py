@@ -11,7 +11,7 @@ from time import monotonic
 
 app=QApplication([])
 assert app.platformName()=='offscreen'
-for mode in ('once','cancel','edit','revoke'):
+for mode in ('once','cancel','edit','revoke','policy'):
     gate=Event()
     with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start',side_effect=lambda *a:gate.wait(8)):
         w=Window(Path(tmp))
@@ -25,6 +25,7 @@ for mode in ('once','cancel','edit','revoke'):
             if mode=='cancel':w.action()
             if mode=='edit':w.input.setPlainText('Открой Firefox')
             if mode=='revoke':w.engine.access.revoke()
+            if mode=='policy':w.engine.access.settings().setValue('control',True)
             gate.set()
             t=monotonic()
             while w.job:

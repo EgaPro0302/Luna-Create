@@ -1039,8 +1039,12 @@ class Window(QWidget):
             scope, entered = pending
             if (not job.error and not self.intro and scope == self.enter_scope()
                     and (job.args is None or stopped) and not published
-                    and job.outcome != 'unknown'):
+                    and job.outcome != 'unknown'
+                    and (job.args is None or getattr(self.engine,'outcome',None) != 'unknown')):
+                delay = perf_counter() - entered
                 self.send(queued_at=entered)
+                if self.job:
+                    self.job.trace.intervals.append(('deferred_enter',0,delay))
             else:
                 self.notice.setText('Проверь черновик и результат предыдущей операции перед отправкой.')
 
@@ -1314,8 +1318,11 @@ class Window(QWidget):
         self.meter.setValue(n)
 
     def enter_scope(self):
+        prefs = self.engine.access.settings()
+        grants = tuple(prefs.value(k) for k in (
+            'control', 'internet', 'ordinary', 'fileGroups', 'prefs/browser', 'searxng'))
         return (self.folder, self.chat, self.engine.model, self.engine.tool_root,
-                self.engine.access.generation, self.engine.access.preset,
+                self.engine.access.generation, self.engine.access.preset, grants,
                 self.model_picker.currentData(), tuple(self.paths()),
                 self.input.document().revision(), self.input.toPlainText())
 
@@ -1718,8 +1725,12 @@ class Window(QWidget):
             scope, entered = pending
             if (not job.error and not self.intro and scope == self.enter_scope()
                     and (job.args is None or stopped) and not published
-                    and job.outcome != 'unknown'):
+                    and job.outcome != 'unknown'
+                    and (job.args is None or getattr(self.engine,'outcome',None) != 'unknown')):
+                delay = perf_counter() - entered
                 self.send(queued_at=entered)
+                if self.job:
+                    self.job.trace.intervals.append(('deferred_enter',0,delay))
             else:
                 self.notice.setText('Проверь черновик и результат предыдущей операции перед отправкой.')
 
