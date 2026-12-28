@@ -3,6 +3,7 @@ from .metrics import span
 import base64
 import os
 import hashlib
+from threading import current_thread
 from time import monotonic
 import re
 from pathlib import Path
@@ -28,7 +29,7 @@ def selected(engine):
 
 def prepare(engine,cancelled):
     loader=vars(engine).get('attachment_load')
-    if loader and loader.thread is not __import__('threading').current_thread():
+    if loader and loader.thread is not current_thread():
         loader.join(cancelled)
         engine.attachment_load=None
     model = selected(engine)

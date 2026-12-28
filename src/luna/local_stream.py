@@ -34,6 +34,7 @@ class Request:
         self.engine=engine
         self.cancelled=cancelled
         self.stopped=threading.Event()
+        self.socket=None
         self.sent=False
         self.generating=False
         self.before=-1
@@ -44,7 +45,9 @@ class Request:
 
     def stop(self):
         self.stopped.set()
-        stream=self.engine.stream_socket
+        stream=self.socket
+        if stream is None and self.engine.active is self:
+            stream=self.engine.stream_socket
         if stream is not None:
             try:stream.shutdown(socket.SHUT_RDWR)
             except OSError:pass
@@ -99,12 +102,15 @@ class Stream(httpcore.NetworkStream):
         return self.stream.read(max_bytes,timeout)
     def write(self,buffer,timeout=None):
         self.owner.check()
+        if buffer and self.owner.generating and not buffer.startswith(b'POST '):
+            self.owner.sent=True
         self.stream.write(buffer,timeout)
         if buffer:
             self.owner.mark('send')
-            if self.owner.generating:self.owner.sent=True
+
     def close(self):
         self.stream.close()
+        self.owner.socket=None
     def get_extra_info(self,info):
         return self.stream.get_extra_info(info)
 
@@ -118,7 +124,7 @@ class Backend(httpcore.SyncBackend):
             sock=stream.get_extra_info('socket')
             e=self.owner.engine
             if e.process is not None:binding.peer(sock,e.process.pid)
-            e.stream_socket=sock
+            self.owner.socket=e.stream_socket=sock
             self.owner.check()
             self.owner.mark('connected')
             return Stream(stream,self.owner)

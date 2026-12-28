@@ -102,8 +102,12 @@ class Trace:
         common=None
         if proof and not visual and messages:
             with span('final_template'):
-                prompt=client.post('/apply-template',json=dict(messages=messages)).raise_for_status().json()['prompt']
-                ids=client.post('/tokenize',json=dict(content=prompt,parse_special=True,add_special=False)).raise_for_status().json()['tokens']
+                cached=getattr(client,'luna_template',None)
+                if cached and cached[0]==messages:
+                    ids=cached[1]
+                else:
+                    prompt=client.post('/apply-template',json=dict(messages=messages)).raise_for_status().json()['prompt']
+                    ids=client.post('/tokenize',json=dict(content=prompt,parse_special=True,add_special=False)).raise_for_status().json()['tokens']
                 used=len(ids)
                 common=len(os.path.commonprefix([engine.last_ids,ids])) if engine.last_ids else 0
                 engine.last_ids=ids

@@ -1729,7 +1729,7 @@ class Window(QWidget):
             metrics=job.trace.finish(metrics['outcome'])
             self.diagnostic_once=False
             summary={k:metrics[k] for k in ('request_id','task_id','step_id','operation_id',
-                     'total','first_draw','calls','outcome','model','first_paint','last_paint',
+                     'run_id','epoch','chat','kind','accepted','total','first_draw','calls','outcome','model','first_paint','last_paint',
                      'queued','ttft','startup','prefill','generation','decode_tokens','rate',
                      'process_change','inference','intervals','first_http','cancel_at','tools','observations','frames') if k in metrics}
             summary['route']=job.trace.route or ('generation' if metrics['calls'] else 'adapter')
@@ -1771,7 +1771,7 @@ class Window(QWidget):
 
     def painted(self,summary,folder,trace):
         if self.folder==folder and self.engine.request_id==summary['request_id']:
-            summary.update(first_paint=trace.first_paint,last_paint=trace.last_paint,
+            summary.update(first_paint=trace.first_paint,last_paint=trace.last_paint,ready=trace.ready,
                            total=max(summary['total'],trace.last_paint))
             self.save_diagnostic(summary,True)
 

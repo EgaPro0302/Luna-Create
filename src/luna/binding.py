@@ -35,7 +35,6 @@ def mapped(proc):
     backend=set()
     for line in (proc/'maps').read_text().splitlines():
         _,_,_,device,inode,*path=line.split(maxsplit=5)
-        major,minor=(int(x,16) for x in device.split(':'))
         # On btrfs the device in maps can be the superblock's device,
         # while stat returns the subvolume device. Resolve the mapped name
         # and require both the maps inode and the full pinned revision.
@@ -67,12 +66,12 @@ def attest(e,revision,fds,props):
     for fd,rev,digest in zip(fds,revision,expected(e.model),strict=True):
         if stamp((proc/'fd'/str(fd)).stat())!=rev:
             raise ValueError('Процесс открыл другие веса.')
-        weights.append(dict(sha256=digest,stamp=rev,mapped=rev in files))
+        weights.append(dict(sha256=digest,stamp=rev,mapped=rev in files,read_by_pid=rev in e.loaded))
     return dict(pid=e.process.pid,start_ticks=int((proc/'stat').read_text().rsplit(')',1)[1].split()[19]),
                 socket_inode=os.stat(e.sock).st_ino,alias=e.model,context=e.requested,
                 backend=backend,engine=props.get('build_info'),weights=weights,
-                threads=e.running_threads,batch=e.batch,thinking_off='--reasoning' in args and args[args.index('--reasoning')+1]=='off',
-                confirmed=bool(backend and all(w['mapped'] for w in weights)))
+                threads=e.running_threads,batch=int(args[args.index('--threads-batch')+1]) if '--threads-batch' in args else None,thinking_off='--reasoning' in args and args[args.index('--reasoning')+1]=='off',
+                confirmed=bool(backend and all(w['mapped'] or w['read_by_pid'] for w in weights)))
 
 def check(e):
     if not e.proof:return
@@ -82,3 +81,31 @@ def check(e):
             or int((proc/'stat').read_text().rsplit(')',1)[1].split()[19])!=e.proof['start_ticks']
             or tuple(stamp(p.stat()) for p in e.weight_paths)!=e.identity[-1]):
         raise ValueError('Сменились процесс, сокет или веса. Отправка остановлена.')
+
+@contextmanager
+def observe_projector(e,fds,revision):
+    """Some projector backends read and close the GGUF before readiness."""
+    from threading import Event,Thread
+    e.loaded=set()
+    if len(fds)==1:
+        yield
+        return
+    proc=Path(f'/proc/{e.process.pid}')
+    end=Event()
+    def observe():
+        while not end.wait(.03):
+            try:
+                for fd in (proc/'fd').iterdir():
+                    if int(fd.name) in fds:continue
+                    if stamp(fd.stat())==revision[-1]:
+                        info=(proc/'fdinfo'/fd.name).read_text().splitlines()
+                        if any(row.startswith('pos:') and int(row.split()[1])>0 for row in info):
+                            e.loaded.add(revision[-1])
+                            return
+            except (OSError,ValueError):continue
+    worker=Thread(target=observe,daemon=True)
+    worker.start()
+    try:yield
+    finally:
+        end.set()
+        worker.join()

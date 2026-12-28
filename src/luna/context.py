@@ -82,6 +82,8 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
         formatted = client.post('/apply-template',json={'messages':messages}).raise_for_status().json()['prompt']
         tokens = client.post('/tokenize',json={'content':formatted,'parse_special':True,
                                                'add_special':False}).raise_for_status().json()['tokens']
+        if hasattr(client,'luna_engine'):
+            client.luna_template=(messages,tokens)
         last = messages,len(tokens)
         return last
 

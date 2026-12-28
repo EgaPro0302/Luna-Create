@@ -172,7 +172,8 @@ class Engine:
         if self.resources and self.resources.load.pressure:
             self.running_threads = min(3,self.threads)
         if self.batch in (4,6,8):
-            extra.extend(['--threads-batch',str(self.batch)])
+            batch=min(self.batch,3) if self.resources and self.resources.load.pressure else self.batch
+            extra.extend(['--threads-batch',str(batch)])
         self.weight_paths = paths[self.model]
         self.last_ids = ()
         self.proof = None
@@ -185,7 +186,8 @@ class Engine:
         from .local_stream import Slots
         self.slots=Slots(self.process.stderr)
         try:
-            with span('server_load'):limit = self._wait_ready(cancelled)
+            with binding.observe_projector(self,fds,current[-1]),span('server_load'):
+                limit = self._wait_ready(cancelled)
             if cancelled():
                 raise InterruptedError
             if current!=identity():

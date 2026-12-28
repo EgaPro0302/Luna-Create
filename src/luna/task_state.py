@@ -4,7 +4,7 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
-from time import time
+from time import time,perf_counter
 from uuid import uuid4
 
 from .metrics import current
@@ -86,6 +86,8 @@ class Checkpoint:
             trace.task_id=self.data['task_id']
             trace.step_id=op['step_id']
             trace.operation_id=op['operation_id']
+            trace.operations.append(dict(id=op['operation_id'],effect=effect,outcome=UNKNOWN,
+                                         begin=perf_counter()-trace.start))
         return op
 
     def finish(self,outcome,status,**evidence):
@@ -93,7 +95,10 @@ class Checkpoint:
         self.save(status)
         if trace:=current.get():
             step=self.data['steps'][-1]
-            trace.operations.append(dict(id=step['operation_id'],effect=step['effect'],outcome=outcome,at=__import__('time').perf_counter()-trace.start))
+            for row in reversed(trace.operations):
+                if row['id']==step['operation_id']:
+                    row.update(outcome=outcome,at=perf_counter()-trace.start)
+                    break
 
 
 def directory_revision(engine):
