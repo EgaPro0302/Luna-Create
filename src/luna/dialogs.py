@@ -241,14 +241,20 @@ class Settings(Panel):
         self.model = QComboBox()
         for key in available_models():
             self.model.addItem(public_name(key),key)
-        self.model.setCurrentIndex(max(0,self.model.findData(s.value('model',MODEL))))
+        saved = s.value('model',MODEL)
+        if self.model.findData(saved)<0:
+            self.model.addItem(public_name(saved)+' · недоступна',saved)
+        self.model.setCurrentIndex(self.model.findData(saved))
         form.addRow('Локальная модель',self.model)
         self.route = QComboBox()
         self.route.addItem('По умолчанию','')
         self.route.addItem('Авто · по задаче и памяти','Авто')
         for model in available_models():
             self.route.addItem(public_name(model),model)
-        self.route.setCurrentIndex(max(0,self.route.findData(s.value('route/'+parent.folder.name,''))))
+        saved = s.value('route/'+parent.folder.name,'')
+        if self.route.findData(saved)<0:
+            self.route.addItem(public_name(saved)+' · недоступна',saved)
+        self.route.setCurrentIndex(self.route.findData(saved))
         form.addRow('В этом проекте',self.route)
         self.output = QComboBox()
         self.output.addItems([str(n) for n in ANSWER_LIMITS])

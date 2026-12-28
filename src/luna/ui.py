@@ -163,14 +163,15 @@ class Window(QWidget):
         if not self.settings.contains('model'):
             self.settings.setValue('model',default)
             self.settings.setValue('route/'+folder.name,'Авто')
-        if model not in available_models():
+        route = self.settings.value('route/'+folder.name,'')
+        if route and route!='Авто':
+            model = route
+        elif route=='Авто' and model not in available_models():
             model = default
-            self.settings.setValue('model',model)
         if self.comparing:
             self.setWindowTitle(f'Luna {VERSION} · Сравнение моделей')
-            self.settings.setValue('model',model if model in available_models() else MODEL)
         self.engine = Engine(folder,limit if limit in CONTEXTS else DEFAULT_CONTEXT,
-                             model if model in available_models() else MODEL,
+                             model,
                              self.settings.value('output',OUTPUT,type=int))
         self.draw_timer = QTimer(self,interval=40,singleShot=True)
         self.draw_timer.timeout.connect(self.draw)
@@ -194,7 +195,7 @@ class Window(QWidget):
             self.vision_choices[VISION]=public_name(VISION)
         self.engine.vision_model = prefs.value('visionModel',list(self.vision_choices)[-1])
         if self.engine.vision_model not in self.vision_choices:
-            self.engine.vision_model = NAME
+            self.vision_choices[self.engine.vision_model] = public_name(self.engine.vision_model)+" · недоступна"
         self.engine.tool_root = prefs.value('folder',self.desktop) or None
         self.engine.threads = (4 if prefs.value('autoThreads',True,type=bool)
                                else max(1,min(16,prefs.value('threads',6,type=int))))
@@ -1027,26 +1028,15 @@ class Window(QWidget):
         self.export_job.start()
 
     def export_done(self):
+        if not self.export_job or self.sender() is not self.export_job:
+            return
         job,self.export_job = self.export_job,None
         self.export_btn.setEnabled(not self.job)
         self.notice.setStyleSheet('color:#f5a6b6' if job.error else 'color:#9bc9b7')
         self.notice.setText(job.error or 'Диалог сохранён · '+Path(job.args[0]).name)
-        pending, self.pending_enter = self.pending_enter, None
         job.deleteLater()
         if self.closing:
             self.close()
-        elif pending:
-            scope, entered = pending
-            if (not job.error and not self.intro and scope == self.enter_scope()
-                    and (job.args is None or stopped) and not published
-                    and job.outcome != 'unknown'
-                    and (job.args is None or getattr(self.engine,'outcome',None) != 'unknown')):
-                delay = perf_counter() - entered
-                self.send(queued_at=entered)
-                if self.job:
-                    self.job.trace.intervals.append(('deferred_enter',0,delay))
-            else:
-                self.notice.setText('Проверь черновик и результат предыдущей операции перед отправкой.')
 
     def copy_last(self):
         for role,text,source in reversed(self.history):
@@ -1235,8 +1225,9 @@ class Window(QWidget):
         route = self.settings.value('route/'+self.folder.name,'')
         index = self.model_picker.findData(route or self.settings.value('model',self.engine.model))
         if index<0:
-            self.settings.setValue('route/'+self.folder.name,'Авто')
-            index = 0
+            missing = route or self.settings.value('model',self.engine.model)
+            self.model_picker.addItem(public_name(missing)+' · недоступна',missing)
+            index = self.model_picker.count()-1
         self.model_picker.setCurrentIndex(index)
 
     def switch_model(self,index):
@@ -1309,6 +1300,8 @@ class Window(QWidget):
         self.fit_hero()
 
     def set_usage(self,n):
+        if isinstance(self.sender(),Job) and self.sender()!=self.job:
+            return
         if self.job and self.job.args:
             self.usage.setToolTip(self.engine.intent+' · '+public_name(self.engine.model))
         self.used = n
@@ -1323,14 +1316,14 @@ class Window(QWidget):
             'control', 'internet', 'ordinary', 'fileGroups', 'prefs/browser', 'searxng'))
         return (self.folder, self.chat, self.engine.model, self.engine.tool_root,
                 self.engine.access.generation, self.engine.access.preset, grants,
-                self.model_picker.currentData(), tuple(self.paths()),
+                self.model_picker.currentData(), self.engine.vision_model, tuple(self.paths()),
                 self.input.document().revision(), self.input.toPlainText())
 
     def defer_enter(self, started):
         if os.getenv('LUNA_NO_QUEUE') == '1' or self.paths():
             self.notice.setText('Черновик сохранён. Отправь после загрузки.')
             return
-        self.pending_enter = (self.enter_scope(), started)
+        self.pending_enter = (self.job.request_id, self.enter_scope(), started)
         self.kit.send_icon(True)
         self.go.setEnabled(True)
         self.notice.setText('Запрос в очереди. Нажми Стоп для отмены.')
@@ -1524,6 +1517,12 @@ class Window(QWidget):
         scope += ('Авто', self.settings.value('route/'+self.folder.name,''),
                   self.settings.value('model',MODEL),self.settings.value('memory',True,type=bool),
                   self.settings.value('notes',True,type=bool))
+        chosen = scope[3] or scope[4]
+        if chosen!='Авто' and chosen not in available_models():
+            self.sync_picker()
+            self.save_draft()
+            self.notice.setText(public_name(chosen)+' недоступна. Выбор и черновик сохранены.')
+            return
         for name in self.paths():
             self.unsent.pop(name,None)
         history_start=perf_counter()
@@ -1610,6 +1609,8 @@ class Window(QWidget):
             self.draw_timer.start(0 if first else (40 if os.getenv('LUNA_OLD_DRAW') == '1' else 16))
 
     def done(self):
+        if not self.job or self.sender() is not self.job:
+            return
         job = self.job
         metrics = job.trace.finish('cancelled' if job.cancelled else 'error' if job.error else job.outcome)
         self.view.paint_trace=None
@@ -1722,8 +1723,8 @@ class Window(QWidget):
         if self.closing:
             self.close()
         elif pending:
-            scope, entered = pending
-            if (not job.error and not self.intro and scope == self.enter_scope()
+            owner, scope, entered = pending
+            if (owner==job.request_id and not job.error and not self.intro and scope == self.enter_scope()
                     and (job.args is None or stopped) and not published
                     and job.outcome != 'unknown'
                     and (job.args is None or getattr(self.engine,'outcome',None) != 'unknown')):
@@ -1732,7 +1733,7 @@ class Window(QWidget):
                 if self.job:
                     self.job.trace.intervals.append(('deferred_enter',0,delay))
             else:
-                self.notice.setText('Проверь черновик и результат предыдущей операции перед отправкой.')
+                self.notice.setText(job.error or 'Проверь черновик и результат предыдущей операции перед отправкой.')
 
     def painted(self,summary,folder,trace):
         if self.folder==folder and self.engine.request_id==summary['request_id']:
@@ -1793,7 +1794,7 @@ class Window(QWidget):
 def main():
     os.umask(0o077)
     app = QApplication(sys.argv)
-    app.setApplicationName('Luna-Compare-dev25' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra-dev25-trial')
+    app.setApplicationName('Luna-Compare-dev25.1' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra-dev25.1-trial')
     app.setDesktopFileName("Luna-Astra")
     app.setStyle('Fusion')
     app.setStyleSheet((ASSETS/'style.qss').read_text())
