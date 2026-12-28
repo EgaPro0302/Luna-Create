@@ -144,9 +144,9 @@ class Engine:
         extra = []
         if self.model in (q.PROFILE,q.VISION):
             if verifying:
-                q.MODEL.verify(cancelled)
+                with span('verify_model'):q.MODEL.verify(cancelled)
                 if self.model==q.VISION:
-                    q.PROJECTOR.verify(cancelled)
+                    with span('verify_projector'):q.PROJECTOR.verify(cancelled)
             extra = ['--jinja','--reasoning','off','--chat-template-kwargs','{"enable_thinking":false}']
             if self.model==q.VISION:
                 extra += ['--mmproj',str(q.PROJECTOR.path),'--image-max-tokens','768']
@@ -185,7 +185,7 @@ class Engine:
         from .local_stream import Slots
         self.slots=Slots(self.process.stderr)
         try:
-            limit = self._wait_ready(cancelled)
+            with span('server_load'):limit = self._wait_ready(cancelled)
             if cancelled():
                 raise InterruptedError
             if current!=identity():

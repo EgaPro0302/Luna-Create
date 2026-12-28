@@ -42,14 +42,16 @@ def run(root,guard,i,mode,delay,case):
     boot=clock()
     os.environ['LUNA_SYNTHETIC']='1'
     if mode in ('B','C'):os.environ['LUNA_PREFIX_LAB']=mode
+    if mode=='roi':os.environ['LUNA_ROI_LAB']='1'
     if mode=='word':os.environ['LUNA_WORD_LAB']='1'
     w=Window(root)
     startup=w.job
     w.show()
     w.view.viewport().installEventFilter(monitor)
-    ready=None
+    ready=loader=None
     def pump():
         app.processEvents()
+        if loader and (w.closing or tuple(w.paths())!=loader.paths):loader.cancel()
         sleep(.003)
         guard.check()
         if clock()-boot>195:raise TimeoutError
@@ -104,7 +106,7 @@ def run(root,guard,i,mode,delay,case):
                 proof=getattr(w.engine,'proof',None),status=w.notice.text())
             if not w.engine.process or w.engine.process.poll() is not None:raise RuntimeError('startup')
         if i>=3:
-            for n in (0,1,0):
+            for n in ((0,) if mode.endswith("single") else (0,1,0)):
                 w.create()
                 img=QImage(640,150,QImage.Format_RGB32)
                 img.fill(Qt.white)
@@ -116,6 +118,9 @@ def run(root,guard,i,mode,delay,case):
                 data.setImageData(img)
                 w.input.insertFromMimeData(data)
                 assert w.paths()
+                if mode.startswith('attach') and not w.engine.vision:
+                    from benchmarks.attach251 import AttachmentLoad
+                    loader=AttachmentLoad(w)
                 pause(delay)
                 answer(i,'image'+str(n),'Реши пример на фото',str(38+n))
             return
@@ -147,6 +152,9 @@ def run(root,guard,i,mode,delay,case):
                 answer(idx,'switch',*CASES[idx+3])
                 log(kind='switch',profile=idx,selected=stamp)
     finally:
+        if loader:
+            loader.cancel()
+            loader.thread.join()
         w.close()
         while w.job:
             app.processEvents()

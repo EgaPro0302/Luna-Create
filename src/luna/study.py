@@ -1,5 +1,6 @@
 """Read one exercise on an explicit attachment. No portal or persistent index."""
 from pathlib import Path
+import os
 import re
 import tempfile
 import csv
@@ -69,7 +70,12 @@ def solve(engine,paths,question,cancelled,progress):
             if expression and re.fullmatch(r'[0-9+*/×÷−()., ^-]+',expression) and answer(expression):
                 top = max(0,min(int(r['top']) for r in line)-40)
                 bottom = min(page.height(),max(int(r['top'])+int(r['height']) for r in line)+40)
-                page = page.copy(0,top,page.width(),bottom-top)
+                left,right=0,page.width()
+                if (os.getenv('LUNA_SYNTHETIC')=='1' and os.getenv('LUNA_ROI_LAB')=='1'
+                        and all(float(r['conf'])>=85 for r in line)):
+                    left=max(0,min(int(r['left']) for r in line)-48)
+                    right=min(page.width(),max(int(r['left'])+int(r['width']) for r in line)+48)
+                page = page.copy(left,top,right-left,bottom-top)
                 break
         else:
             return 'Не могу уверенно прочитать номер, числа и знак. Пришли крупный фрагмент одного задания.'

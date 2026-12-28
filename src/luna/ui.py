@@ -392,7 +392,9 @@ class Window(QWidget):
         vision_choice.addItem(public_name(NAME),NAME)
         if all(c.path.is_file() and c.path.stat().st_size==c.size for c in (four,PROJECTOR)):
             vision_choice.addItem(public_name(VISION),VISION)
-        vision_choice.setCurrentIndex(max(0,vision_choice.findData(self.engine.vision_model)))
+        if vision_choice.findData(self.engine.vision_model)<0:
+            vision_choice.addItem('Недоступна',self.engine.vision_model)
+        vision_choice.setCurrentIndex(vision_choice.findData(self.engine.vision_model))
         view.addWidget(vision_choice)
         def save_screen():
             prefs.setValue('visionModel',vision_choice.currentData())

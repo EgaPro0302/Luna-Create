@@ -27,6 +27,10 @@ def selected(engine):
 
 
 def prepare(engine,cancelled):
+    loader=vars(engine).get('attachment_load')
+    if loader and loader.thread is not __import__('threading').current_thread():
+        loader.join(cancelled)
+        engine.attachment_load=None
     model = selected(engine)
     vision = engine.vision
     if vision and getattr(vision,'model',None) in (q35.VISION,NAME) and vision.model!=model:
@@ -44,6 +48,7 @@ def prepare(engine,cancelled):
 _verified = None
 
 
+@span('verify_vision')
 def verify(cancelled):
     global _verified
     from .file_tools import stamp
@@ -198,7 +203,9 @@ def screen_answer(engine, question, emit, progress, cancelled):
     try:
         frames = []
         def guarded():
-            return cancelled() or any(f.session.is_set() or f.session is not engine.screen.stop_event for f in frames)
+            return cancelled() or any(f.session.is_set() or f.session is not engine.screen.stop_event
+                    or getattr(f,'generation',engine.screen.generation)!=engine.screen.generation
+                    or f.source!=engine.screen.source for f in frames)
         def track(frame):
             if hasattr(frame,'session'):
                 frames.append(frame)
@@ -218,6 +225,7 @@ def screen_answer(engine, question, emit, progress, cancelled):
                 raise
             session=frames[-1].session
             frames[-1].stage='Устарел при подготовке'
+            frames.clear()
             progress('', 'Получение свежего кадра после запуска модели')
             answer=inspect_screen(engine,question,progress,guarded,track,frames,expected_session=session)
         if guarded() or generation!=getattr(engine.access,'generation',None):
@@ -277,6 +285,8 @@ def inspect_screen(engine, question, progress, cancelled, guard=None, frames=(),
             frame, = manager.collect(1,cancelled,**options)
         if guard:
             guard(frame)
+        if hasattr(frame,'fresh') and not frame.fresh:
+            raise StaleFrame('Кадр устарел до обработки.')
         session = manager.stop_event
         def stopped():
             return cancelled() or session.is_set() or session is not manager.stop_event
@@ -379,8 +389,12 @@ class VisionEngine:
                 if cache:
                     cache.analysis=None
                 raise InterruptedError
+        if cache and frames:
+            if (any(getattr(f,'generation',cache.generation)!=cache.generation or f.source!=cache.source for f in frames)
+                    or any(a.seq>=b.seq for a,b in zip(frames,frames[1:]))):
+                raise InterruptedError
         check()
-        if frames and not frames[-1].fresh:
+        if any(not f.fresh for f in frames):
             raise StaleFrame('Кадр устарел до передачи модели. Повтори запрос.')
         if len(image)==1 and cache and cache.analysis and vision and vision.process and vision.process.poll() is None:
             saved = cache.analysis
@@ -399,7 +413,7 @@ class VisionEngine:
                 def stream(piece):
                     check()
                     preview(piece)
-                if frames and not frames[-1].fresh:
+                if any(not f.fresh for f in frames):
                     raise StaleFrame('Кадр устарел до передачи модели. Повтори запрос.')
                 for frame in frames:
                     frame.stage = 'Передача модели'
