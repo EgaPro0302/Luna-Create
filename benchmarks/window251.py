@@ -76,13 +76,14 @@ def run(root,guard,i,mode,delay,case):
         QTest.keyClick(w.input,Qt.Key_Return)
         return start
     def answer(idx,state,q,expected,stop=None):
+        qid=CASES.index((q,expected)) if idx<3 else state
         samples=[]
         prior_samples=[]
         synthetic_vlm.clear()
         load='pressure' if w.engine.resources.load.pressure else 'ordinary'
         monitor.dirty=False
         start=enter(q)
-        log(kind='submit',profile=idx,state=state,mode=mode,case=case,enter=start,requested_pause=delay,load=load)
+        log(kind='submit',profile=idx,state=state,mode=mode,case=qid,enter=start,requested_pause=delay,load=load)
         trace=done=None
         while done is None or clock()-done<.15:
             if w.job and w.job.args and not w.job.cancelled:
@@ -114,7 +115,7 @@ def run(root,guard,i,mode,delay,case):
         e=w.engine if idx<3 else w.engine.vision
         calls=trace.inference if trace else []
         pid=e.process.pid if e and e.process else None
-        log(kind='answer',profile=idx,state=state,mode=mode,case=case,requested_pause=delay,expected=expected,
+        log(kind='answer',profile=idx,state=state,mode=mode,case=qid,requested_pause=delay,expected=expected,
             boot=boot,ready=ready,enter=start,stop=stop,accepted=bool(trace),samples=samples,
             observed=bool(samples),prior_samples=prior_samples,load=load,status=status,error=failed,
             synthetic_transcription=synthetic_vlm,route=trace.route if trace else None,
@@ -129,6 +130,38 @@ def run(root,guard,i,mode,delay,case):
             log(kind='ready',profile=i,ready=ready-boot,pid=w.engine.process.pid if w.engine.process else None,
                 proof=getattr(w.engine,'proof',None),status=w.notice.text())
             if not w.engine.process or w.engine.process.poll() is not None:raise RuntimeError('startup')
+        if mode=='picker':
+            # Real UI profile changes without sending any user message.
+            # Separate server loads and check the new process after every choice.
+            assert i==2
+            previous=None
+            for n,idx in enumerate((2,0,1,2)):
+                if not n:
+                    stamp,job=boot,startup
+                else:
+                    pause(15)
+                    while True:
+                        m=w.engine.resources.load
+                        if m.cpu_temp is not None and m.cpu_temp<60 and not m.pressure:break
+                        if clock()-last>90:raise SystemExit(85)
+                        pause(.4)
+                    w.create()
+                    item=w.model_picker.findData(models[idx])
+                    assert item>0
+                    w.model_picker.setCurrentIndex(item)
+                    stamp=clock()
+                    w.model_picker.activated.emit(item)
+                    job=w.job
+                    while w.job:pump()
+                last=clock()
+                e=w.engine
+                assert w.model_picker.currentData()==e.model==e.proof['alias']==models[idx]
+                assert e.process.poll() is None and (not previous or previous.poll() is not None)
+                assert e.proof['confirmed'] and job.server_ready and not job.error
+                log(kind='picker',profile=idx,sequence=n,seconds=last-stamp,
+                    ready=job.server_ready-stamp,intervals=job.trace.intervals,proof=e.proof)
+                previous=e.process
+            return
         if i>=3:
             for n in ((0,) if mode.endswith("single") else (0,1,0)):
                 w.create()
