@@ -122,3 +122,30 @@ class ModelStart(unittest.TestCase):
         process.kill.assert_called_once()
         self.assertEqual(process.wait.call_count, 2)
         process.poll.return_value = 0
+
+    def test_return_to_profile_rechecks_process_but_not_unchanged_files(self):
+        from luna.config import MODEL
+        light = self.root / 'qwen.gguf'
+        with light.open('wb') as f:
+            f.truncate(1117320736)
+        fake = self.root / 'max.gguf'
+        fake.write_bytes(b'v1')
+        self.mock_server({'default_generation_settings': {'n_ctx': self.engine.requested}})
+        with patch.object(qwen35,'MODEL',qwen35.Component(fake.name,fake,2,'a'*64)), \
+                patch.object(qwen35.Component, 'verify') as verify, \
+                patch('luna.engine.binding.attest',return_value={'confirmed':True}) as attest:
+            for profile in (qwen35.PROFILE,MODEL,qwen35.PROFILE):
+                self.engine.model=profile
+                self.spawn.return_value=Mock()
+                self.spawn.return_value.poll.return_value=None
+                self.engine.start()
+                self.engine.stop()
+            self.assertEqual(verify.call_count,2)
+            self.assertEqual(attest.call_count,3)
+            fake.rename(fake.with_suffix('.old'))
+            fake.write_bytes(b'v2')
+            verify.side_effect=ValueError('digest')
+            with self.assertRaisesRegex(ValueError,'digest'):
+                self.engine.start()
+            self.assertEqual(verify.call_count,3)
+            self.assertEqual(self.spawn.call_count,3)

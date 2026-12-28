@@ -65,6 +65,7 @@ class Engine:
         self.batch = None
         self.identity = None
         self.verified = self.proof = None
+        self._verified_files = {}
         self.last_ids = ()
         self.folder = folder
         self.limit = self.requested = limit
@@ -109,6 +110,7 @@ class Engine:
         def identity():
             from .file_tools import stamp
             return (self.model,self.requested,self.threads,self.batch,
+                    tuple(paths[self.model]),tuple(binding.expected(self.model)),
                     tuple(stamp(path.stat()) if path.is_file() else None for path in paths[self.model]))
         current = identity()
         if self.process and self.process.poll() is None:
@@ -140,7 +142,10 @@ class Engine:
         # Avoid reading gigabytes when loading is already impossible. Recheck
         # after a long verification, even if it succeeded.
         check_memory()
-        verifying = self.verified!=current
+        # Remember only verified file metadata per profile for this Engine.
+        # A restarted process still gets fresh fstat, props, peer and maps checks.
+        files = current[-3:]
+        verifying = self._verified_files.get(self.model)!=files
         extra = []
         if self.model in (q.PROFILE,q.VISION):
             if verifying:
@@ -201,6 +206,8 @@ class Engine:
                 raise RuntimeError(f'Запрошено {self.requested} токенов, сервер выделил {limit}.')
             self.proof = binding.attest(self,current[-1],fds,self.props)
             self.limit = limit
+            if self.proof and self.proof.get('confirmed') and None not in current[-1]:
+                self._verified_files[self.model] = files
             self.identity = current
         finally:
             if self.identity is None:
