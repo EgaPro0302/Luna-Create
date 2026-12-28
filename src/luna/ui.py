@@ -172,7 +172,6 @@ class Window(QWidget):
         model = self.settings.value('model',default)
         if not self.settings.contains('model'):
             self.settings.setValue('model',default)
-            self.settings.setValue('route/'+folder.name,'Авто')
         route = self.settings.value('route/'+folder.name,'')
         if route and route!='Авто':
             model = route
@@ -1457,6 +1456,9 @@ class Window(QWidget):
             self.job.waiting.set()
             if self.job.prefix_mode=='C' and self.job.server_ready:
                 self.engine.cancel_request()
+        if self.job and self.job.args is None and q and self.paths() and not self.intro:
+            self.notice.setText('Вложения и черновик сохранены. Отправь после загрузки.')
+            return
         if self.job and self.job.args is None and q and not self.paths() and not self.intro:
             # Warm-up owns the server. Only pure, synchronous local answers can bypass it.
             from .arithmetic import answer
@@ -1758,10 +1760,12 @@ class Window(QWidget):
             owner, scope, entered = pending
             if (owner==job.request_id and not job.error and not self.intro and scope == self.enter_scope()
                     and (job.args is None or stopped) and not published
-                    and job.outcome != 'unknown'
+                    and job.outcome not in ('unknown','sent','partial')
                     and not any(op.get('effect') and op.get('outcome')!='CONFIRMED_FAILURE'
                                 for op in job.trace.operations)
-                    and (job.args is None or getattr(self.engine,'outcome',None) != 'unknown')):
+                    and (job.args is None or (
+                        getattr(self.engine,'outcome',None) not in ('unknown','sent','partial')
+                        and not getattr(self.engine,'effect_requested',False)))):
                 delay = perf_counter() - entered
                 self.send(queued_at=entered)
                 if self.job:

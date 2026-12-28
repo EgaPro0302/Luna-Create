@@ -274,6 +274,7 @@ class Engine:
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None, *, request_id=None):
         self.outcome = "ok"
+        self.effect_requested = False
         self.tasks=None
         self.excerpts = ""
         self.evidence = None
@@ -718,6 +719,8 @@ class Engine:
                     else:
                         if action[0] in ('clarify','shortcut'):
                             self.outcome='waiting'
+                        if action[0] in ('launch','remote','revoke','wallpaper'):
+                            self.effect_requested=True
                         result = self.desktop.run(action,question,progress,cancelled)
                 except InterruptedError:
                     raise
@@ -752,6 +755,7 @@ class Engine:
                             self.outcome='forbidden'
                             result='Открытие запрещено настройками доступа.'
                         else:
+                            self.effect_requested=True
                             result=open_document(self,item)
                             self.outcome='sent'
                 emit(result)

@@ -22,7 +22,7 @@ def press(w,text):
     w.input.setPlainText(text)
     QTest.keyClick(w.input,Qt.Key_Return)
 
-for mode in ('before','after','failed','close','cancel','unknown','changed','receipt'):
+for mode in ('before','after','failed','close','cancel','unknown','sent','partial','effect','changed','receipt'):
     with TemporaryDirectory() as folder,patch('luna.engine.Engine.start'):
         root=Path(folder)
         w=Window(root)
@@ -44,7 +44,8 @@ for mode in ('before','after','failed','close','cancel','unknown','changed','rec
             if q=='one':
                 entered.set()
                 inference.wait(5)
-                if mode=='unknown':w.engine.outcome='unknown'
+                if mode in ('unknown','sent','partial'):w.engine.outcome=mode
+                if mode=='effect':w.engine.effect_requested=True
                 if mode=='receipt':w.job.trace.operations.append(dict(effect=True,outcome='CONFIRMED_SUCCESS'))
                 emit('late')
                 raise InterruptedError
