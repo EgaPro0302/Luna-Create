@@ -6,8 +6,9 @@ import tempfile
 import csv
 import io
 
-from .arithmetic import answer
+from .arithmetic import answer,calculate
 from .documents import IMAGES
+from .metrics import current,span
 
 REQUEST = re.compile(r'реши(?: только)?(?: пример| задание| задачу)?(?: (?:номер |№ ?)?(\d{1,4}|шестую|шестое))?(?: (?:на|по|с) (?:фото|снимку|картинке))?',re.I)
 ROW = re.compile(r'^\s*(?:(?:№\s*)?(\d{1,4})[.)]\s+)?(.+?)\s*$')
@@ -20,6 +21,35 @@ def choose(lines,number):
         if match and (not number or number==match[1]):
             rows.append(match[2].removesuffix('=').strip())
     return rows[0] if len(rows)==1 else ''
+
+
+def agrees(expression,candidate):
+    """Compare transcriptions. Any supplied result must also pass exact local arithmetic."""
+    if len(candidate)>1024 or candidate.count('=')>1:
+        return False
+
+    def canonical(value):
+        value=value.strip().replace('×','*').replace('÷','/').replace('−','-')
+        if not re.fullmatch(r'[0-9+*/().,^\- \t\u00a0\u202f]+',value):
+            return None
+        # Layout spaces cannot turn two numbers into one or two symbols into a power.
+        if re.search(r'[0-9.,]\s+[0-9.,]|\*\s+\*',value):
+            return None
+        return re.sub(r'\s+','',value)
+
+    lhs,_,rhs=candidate.partition('=')
+    source=canonical(expression)
+    if not source or canonical(lhs)!=source:
+        return False
+    rhs=rhs.strip()
+    if rhs in ('','?'):
+        return True
+    if not re.fullmatch(r'-?(?:0|[1-9][0-9]{0,199})',rhs):
+        return False
+    try:
+        return calculate(source)==rhs
+    except (ValueError,SyntaxError,ZeroDivisionError,OverflowError,RecursionError):
+        return False
 
 
 def solve(engine,paths,question,cancelled,progress):
@@ -90,10 +120,12 @@ def solve(engine,paths,question,cancelled,progress):
         return 'Не получилось сверить знаки по изображению. Напиши выражение текстом.'
     if cancelled():
         raise InterruptedError
-    def normalize(value):
-        return value.replace(' ','').replace('×','*').replace('÷','/').replace('−','-').removesuffix('=?').removesuffix('=')
     if number:
         candidate = re.sub(r'^'+re.escape(number)+r'[.)]\s+', '',candidate.strip())
-    if normalize(candidate)!=normalize(expression):
+    if not agrees(expression,candidate):
         return 'Проверь числа и знаки. На фото удалось прочитать «'+expression+'». Это верно?'
-    return ('Задание №'+number+'\n' if number else '')+answer(expression)
+    if trace:=current.get():
+        trace.route='attachment_ocr_vlm_arithmetic'
+    progress('','Считаю локально по сверенному выражению')
+    with span('local_arithmetic'):
+        return ('Задание №'+number+'\n' if number else '')+answer(expression)

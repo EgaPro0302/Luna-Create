@@ -563,6 +563,8 @@ class Engine:
             result = solve(self,paths,question,cancelled,progress)
             if result is not None:
                 emit(result)
+                if (trace:=active_trace.get()) and trace.route=='attachment_ocr_vlm_arithmetic':
+                    return 'Фото · OCR и зрение · локальное вычисление'
                 return 'Фото · локальная проверка'
         if review:
             if not self.tool_root or not self.access:
