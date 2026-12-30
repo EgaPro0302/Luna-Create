@@ -1,0 +1,25 @@
+{
+  "build": "1e7f861faffece7afce97acba087884663d6287f",
+  "iterations": 50,
+  "calls": 0,
+  "ms": {
+    "python": {
+      "first": 67.6583,
+      "median": 0.2251,
+      "p95": 0.2714,
+      "max": 67.6583
+    },
+    "minutes": {
+      "first": 0.4663,
+      "median": 0.171,
+      "p95": 0.2191,
+      "max": 0.4663
+    },
+    "generated": {
+      "first": 2.254,
+      "median": 0.2448,
+      "p95": 0.3002,
+      "max": 2.254
+    }
+  }
+}

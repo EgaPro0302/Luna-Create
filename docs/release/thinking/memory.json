@@ -1,0 +1,74 @@
+[
+  {
+    "run_id": "d85feef7f9314ea1b3c3b5c3f45b6f97",
+    "build": "05cf9fcda6c68a7c66bc754ddcf7f1b8948d560d",
+    "flags": [],
+    "weights": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "engine": "b13583-3432cc9af",
+    "load_s": 5.3568,
+    "first_s": 2.4034,
+    "full_s": 8.5301,
+    "cpu_s": 29.43,
+    "peak_pss_mib": 5017.9,
+    "peak_c": 69.0,
+    "pauses": 0,
+    "predicted": 64,
+    "decode_ms": 6126.204,
+    "answer_sha256": "fe8b04a4ba35272e3fde88deb07f630ec4984628673d4fbd85e8f2326fbee799"
+  },
+  {
+    "run_id": "40868d2d66f64a7bab9cc1e18f5d5513",
+    "build": "05cf9fcda6c68a7c66bc754ddcf7f1b8948d560d",
+    "flags": [],
+    "weights": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "engine": "b13583-3432cc9af",
+    "load_s": 4.2914,
+    "first_s": 2.1462,
+    "full_s": 8.375,
+    "cpu_s": 29.29,
+    "peak_pss_mib": 5036.8,
+    "peak_c": 73.0,
+    "pauses": 0,
+    "predicted": 64,
+    "decode_ms": 6228.403,
+    "answer_sha256": "fe8b04a4ba35272e3fde88deb07f630ec4984628673d4fbd85e8f2326fbee799"
+  },
+  {
+    "run_id": "316efe4d081b4b2992d0d4f847e38853",
+    "build": "05cf9fcda6c68a7c66bc754ddcf7f1b8948d560d",
+    "flags": [
+      "--no-repack"
+    ],
+    "weights": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "engine": "b13583-3432cc9af",
+    "load_s": 3.2407,
+    "first_s": 3.053,
+    "full_s": 8.5851,
+    "cpu_s": 30.31,
+    "peak_pss_mib": 3482.9,
+    "peak_c": 70.0,
+    "pauses": 0,
+    "predicted": 64,
+    "decode_ms": 5531.69,
+    "answer_sha256": "fe8b04a4ba35272e3fde88deb07f630ec4984628673d4fbd85e8f2326fbee799"
+  },
+  {
+    "run_id": "bd7f45e9dc5d42c2b23271329450276f",
+    "build": "05cf9fcda6c68a7c66bc754ddcf7f1b8948d560d",
+    "flags": [
+      "--no-repack"
+    ],
+    "weights": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
+    "engine": "b13583-3432cc9af",
+    "load_s": 3.2861,
+    "first_s": 2.7512,
+    "full_s": 8.2534,
+    "cpu_s": 29.66,
+    "peak_pss_mib": 3482.9,
+    "peak_c": 75.0,
+    "pauses": 0,
+    "predicted": 64,
+    "decode_ms": 5502.14,
+    "answer_sha256": "fe8b04a4ba35272e3fde88deb07f630ec4984628673d4fbd85e8f2326fbee799"
+  }
+]
