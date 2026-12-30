@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Luna Astra dev23
-Comment=Локальный ассистент
+Name=Luna Astra dev25.1
+Comment=Локальный ассистент Luna с тремя режимами мышления
 Exec="@ROOT@/run.sh"
 Icon=@ROOT@/assets/luna.svg
 Terminal=false
