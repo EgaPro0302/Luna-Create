@@ -205,6 +205,9 @@ def table(headers, rows):
 
 def report(folder):
     groups = defaultdict(list)
+    files = []
+    observed = {}
+    measured_seconds = 0.0
     runs, rows, cpu, stops, picker, paths = [], [], [], [], [], []
     for f in sorted(folder.glob('*.jsonl')):
         with f.open(encoding='utf-8') as source:
@@ -220,10 +223,16 @@ def report(folder):
             mem = max((r['pss_kb'] for r in load if elapsed(r.get('pss_kb'))), default=None)
             outcome = ('защита' if any(r['kind'] == 'abort' for r in data) else
                        'завершено' if data[-1]['kind'] == 'end' else 'неизвестно')
+            measured_seconds += data[-1].get('duration',0)
             runs.append([f.stem, run, data[0]['build'][:10], num(data[-1].get('duration')), peak,
                          f'{mem/1048576:.2f}' if mem else '—', outcome])
         ready = next((r for r in data if r['kind'] == 'ready'), {})
         for r in data:
+            if r['kind'] == 'file_test':
+                trace = r['trace']
+                files.append([run,r['step'],trace['chat'][:8],trace['kind'],trace['calls'],
+                              num(r.get('verified')),num(trace.get('ttft')),num(r.get('seen')),
+                              num(r.get('paint')),r.get('response','—'),'да' if r['passed'] else 'нет'])
             if r['kind'] == 'picker':
                 proof = r['proof']
                 durations = {k:end-start for k,start,end in r['intervals']}
@@ -247,6 +256,8 @@ def report(folder):
                               'да' if follow and admissible(follow) else 'нет'])
         for r in attempts(data):
             groups[key(r)].append(r)
+            if load:
+                observed[(run,r['state'])] = (r,mem)
             changes, _ = stream(r)
             speed, pause = visible_rates(changes)
             paint = r.get('paint')
@@ -266,6 +277,27 @@ def report(folder):
 
     print('# Измерения dev25.1\n')
     print('Время в секундах. Идентификаторы запусков сокращены до восьми символов. В исходных JSONL есть полные SHA и run_id. Пик PSS относится ко всему дереву процессов пробы.\n')
+    print(f'В {len(runs)} блоках суммарно {measured_seconds:.3f} с, включая ожидание внутри блоков. Срабатываний защиты — {sum(x[-1]=="защита" for x in runs)}.\n')
+    # Keep the headline comparison reproducible. IDs are fixed for this release.
+    headline = []
+    for idx,(old,trial) in enumerate([('880e25fc','e19d1187'),(None,'9ea98983'),
+                                     ('18e80ad8','520f2421'),(None,'3d8ba4fe'),(None,'8bedda36')]):
+        state = 'image0' if idx >= 3 else 'ready'
+        if (trial,state) not in observed:
+            continue
+        r,mem = observed[trial,state]
+        control = observed.get((old,state),({},None))[0]
+        assert r['profile'] == idx
+        ok = admissible(r)
+        first = num(r['meaning']) if ok else '—'
+        full = max(r['meaning'],r['paint']) if ok else r.get('paint')
+        headline.append([NAMES[idx],trial,num(control.get('meaning'))+' → '+first,
+                         num(control.get('paint'))+' → '+num(full),num(rate(r['attempts'])),
+                         f"{int(ok and r['meaning'] <= (3 if idx >= 3 else 1))}/1",
+                         f'{mem/1048576:.2f}' if mem else '—'])
+    if headline:
+        print('Первая проба после ready для текста, фото по требованию для базового зрения, опыт с областью изображения для Max Vision. В сводном финале учтён более поздний из двух моментов — обнаружение ответа в окне и последний Paint. У Medium показано время неверного ответа. На dev25 отсутствует новая проверка ОС.\n')
+        table(['Профиль','ID','Мысль','Полный ответ','ток/с','В срок','ГиБ'],headline)
     table(['Проба', 'ID', 'Вершина', 'Длит.', 'Пик °C', 'PSS ГиБ', 'Исход'], runs)
     print('## Ответы в окне\n')
     print('Мысль — время из журнала до первого полного слова или проверенного числа. Отдельно показан последний Paint. Столбец «Проверка» объясняет отказы в зачёте. Время неверного финала также приведено. Отсчёт от окна начинается при создании Window и включает все предыдущие действия и паузы.\n')
@@ -275,6 +307,10 @@ def report(folder):
     print('## Ответы, этапы и счётчики\n')
     print('Время до готовности текстового сервера отсчитывается от создания окна. Интервал до Enter после готовности включает паузы, подготовку и все более ранние действия в том же окне. Для фото ответ содержит вычисление, счётчики относятся только к распознаванию VLM. Служебные токены могут входить в predicted_n.\n')
     table(['ID', 'Этап', 'Эталон', 'Ответ', 'Окно → ready', 'Ready → Enter', 'Вход', 'cache_n', 'prompt_n', 'predicted_n'], paths)
+    if files:
+        print('## Тестовая папка и возврат в чат\n')
+        print('Проверка записи следует за fsync и чтением с диска. Вывод — первый фрагмент в рабочем потоке, окно — подтверждённое наблюдение текста. Это отдельные проверки инструментов.\n')
+        table(['ID','Шаг','Чат','Маршрут','LLM','Проверка записи','Вывод','Окно','Paint','Ответ','Успех'],files)
     if picker:
         print('## Смена профиля без генерации\n')
         print('Шаг 0 от создания окна. Последующие шаги от выбора модели. При возврате сервер заново проверяется по ОС. Прочерк в SHA-256 означает отсутствие отдельного интервала чтения всего файла.\n')
@@ -304,6 +340,7 @@ def report(folder):
     if stops:
         print('## Намеренные отмены\n')
         print('Release и idle отсчитываются от регистрации отмены в Job, новый Enter — от клика Stop. Время мысли отсчитывается от нового Enter. Следующий ответ входит в основную таблицу.\n')
+        print(f'Отмен зарегистрировано {len(stops)}. Следующие ответы прошли проверку содержания и привязки в {sum(x[-1]=="да" for x in stops)} случаях. Допуск показывается отдельно от попадания в срок.\n')
         table(['ID', 'Фаза', 'Release', 'Idle', 'PID тот же', 'Новый Enter', 'Мысль', 'Допуск'], stops)
     if cpu:
         print('## Изолированные пробы HTTP с заданной длиной\n')
@@ -311,4 +348,9 @@ def report(folder):
 
 
 if __name__ == '__main__':
-    report(Path(sys.argv[1]))
+    from io import StringIO
+    from contextlib import redirect_stdout
+    buffer = StringIO()
+    with redirect_stdout(buffer):
+        report(Path(sys.argv[1]))
+    print(buffer.getvalue().rstrip())
