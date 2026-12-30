@@ -1454,7 +1454,7 @@ class Window(QWidget):
             return
         if self.job and self.job.args is None and q:
             self.job.waiting.set()
-            if self.job.prefix_mode=='C' and self.job.server_ready:
+            if self.job.prefix_mode in ('C','idle') and self.job.server_ready:
                 self.engine.cancel_request()
         if self.job and self.job.args is None and q and self.paths() and not self.intro:
             self.notice.setText('Вложения и черновик сохранены. Отправь после загрузки.')
@@ -1585,9 +1585,14 @@ class Window(QWidget):
         self.view.paint_trace=None
         self.view.after_paint=None
         self.job = Job(self.engine,args)
-        if (not args and not self.history and not self.paths() and not self.pending_enter
-                and self.model_picker.currentData()==self.engine.model and os.getenv('LUNA_SYNTHETIC')=='1'):
-            self.job.prefix_mode=os.getenv('LUNA_PREFIX_LAB','')
+        if (not args and not self.paths() and not self.pending_enter
+                and self.model_picker.currentData() in (self.engine.model,'Авто')):
+            from .qwen35 import PROFILE
+            if os.getenv('LUNA_SYNTHETIC')=='1':
+                if not self.history:
+                    self.job.prefix_mode=os.getenv('LUNA_PREFIX_LAB','')
+            elif self.engine.model==PROFILE and not self.input.toPlainText().strip():
+                self.job.prefix_mode='idle'
         if started is not None:
             self.job.trace.start = started
             self.job.trace.intervals.append(("ui",0,perf_counter()-started))
