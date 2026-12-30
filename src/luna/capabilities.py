@@ -49,9 +49,10 @@ def describe(engine,kind):
     if kind!='diagnostic':
         return details
     from .web import mode
+    from .thinking import LABELS,normalize
     installed=', '.join(p.title for p in profiles().values() if p.installed)
     return '\n'.join((f'Luna {VERSION} · {build_id() or "локальные исходники"}',
-        details,'Файлы моделей по размеру · '+(installed or 'не найдены'),
+        details,'Режим мышления · '+LABELS[normalize(engine.thinking)],'Файлы моделей по размеру · '+(installed or 'не найдены'),
         capture,'Режим доступа · '+(access.preset if access else 'нет'),
         'Интернет · '+mode(access)+' (соединение не проверялось)',
         'Состояние на момент запроса. Пробные действия не выполнялись.'))
@@ -76,6 +77,11 @@ def sections(engine):
 def preference(engine,text):
     from .applications import browser_key
     q=re.sub(r'^(?:луна|luna),? ','',text.strip(' !?.'),flags=re.I).casefold().replace('ё','е')
+    if re.fullmatch(r'(?:какой (?:у тебя |сейчас )?режим мышления(?: включен)?|режим мышления|какой режим мышления сейчас)',q):
+        from .thinking import LABELS,normalize
+        return ('Выбран режим «'+LABELS[normalize(engine.thinking)]+'». Изменить его можно рядом с выбором модели. '
+                'В Luna Max доступно встроенное рассуждение, в Lite и Medium — подсказки и проверка формата. '
+                'Обычные команды выполняются сразу.')
     if not engine.access:
         return
     settings=engine.access.settings()
@@ -96,3 +102,35 @@ def preference(engine,text):
     if m:=re.fullmatch(r'(?:запомни[:,]? порядок файлов[ —:]+|всегда считай файлы )(по имени|по расположению(?: значков)?)',q):
         settings.setValue('prefs/order',m[1])
         return 'Порядок файлов · '+m[1]
+
+
+def local_clock(text,now=None):
+    """Use the local civil clock only for unambiguous questions about this device."""
+    if len(text)>150:
+        return
+    q=' '.join(text.casefold().replace('ё','е').split()).strip(' !?.')
+    q=re.sub(r'^(?:луна|luna),? |^(?:скажи|подскажи),? ','',q)
+    short=re.search(r'[.?!, ]+(?:ответь )?(одним словом|только дату|только время|только число)$',q)
+    if short:
+        q=q[:short.start()]
+    time=bool(re.fullmatch(r'(?:который (?:сейчас )?час|сколько (?:сейчас )?времени|'
+                           r'какое сейчас время|текущее время|который час сейчас)',q))
+    day=re.fullmatch(r'(?:какой (сегодня|вчера|завтра|послезавтра|позавчера) (?:(?:был|будет) )?день(?: недели)?|'
+                     r'какой день(?: недели)? (?:был |будет )?(сегодня|вчера|завтра|послезавтра|позавчера))',q)
+    date=re.fullmatch(r'(?:какое (?:сегодня |сейчас )число|какая (?:сегодня |сейчас )дата|'
+                      r'какая дата сегодня|какое число сегодня|сегодняшняя дата)',q)
+    if not (time or day or date):
+        return
+    from datetime import datetime,timedelta
+    current=now or datetime.now().astimezone()
+    if time:
+        return current.strftime('%H:%M') if not short or short[1]=='только время' else None
+    if day:
+        if short and short[1]!='одним словом':
+            return
+        offset={'позавчера':-2,'вчера':-1,'сегодня':0,'завтра':1,'послезавтра':2}[day[1] or day[2]]
+        weekday=(current.date()+timedelta(days=offset)).weekday()
+        return ('Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье')[weekday]
+    if short and short[1]=='только число':
+        return str(current.day)
+    return current.strftime('%d.%m.%Y') if not short or short[1]=='только дату' else None

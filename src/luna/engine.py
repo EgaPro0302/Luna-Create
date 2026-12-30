@@ -309,7 +309,10 @@ class Engine:
         self.pending_order=self.order_prompts.pop(turn_key,None)
         self.pending_topic=self.topic_prompts.pop(turn_key,None)
         if not paths:
-            from .capabilities import preference
+            from .capabilities import local_clock,preference
+            if clock:=local_clock(question):
+                emit(clock)
+                return 'Часы компьютера'
             reply=preference(self,question)
             if reply:
                 emit(reply)
