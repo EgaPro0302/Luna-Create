@@ -27,7 +27,7 @@ def main(arm):
     if arm not in ('A','B') or memory()['MemAvailable']<8*GIB:raise SystemExit('memory or arm')
     with Guard() as g,HEAD.path.open('rb') as head:
         rev=stamp(os.fstat(head.fileno()))
-        HEAD.verify(g.stop.is_set)
+        HEAD.verify(g.stop.is_set,expected=rev)
         if stamp(HEAD.path.stat())!=rev:raise ValueError('head changed')
         original=subprocess.Popen
         def launch(argv,**kw):

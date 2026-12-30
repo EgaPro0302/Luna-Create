@@ -24,7 +24,10 @@ WEIGHTS = [(ROOT/name,checksum) for checksum,name in
 
 
 def selected(engine):
-    return q35.VISION if getattr(engine,'vision_model',None)==q35.VISION else NAME
+    model = getattr(engine,'vision_model',None)
+    if isinstance(model,str) and model not in (NAME,q35.VISION):
+        raise ValueError('Выбранный профиль зрения недоступен. Уточни выбор в настройках.')
+    return q35.VISION if model==q35.VISION else NAME
 
 
 def prepare(engine,cancelled):

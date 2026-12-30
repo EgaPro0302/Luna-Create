@@ -41,3 +41,11 @@ class Source(TestCase):
         from luna.vision import inspect_screen
         with patch.object(self.e.screen,'start',side_effect=AssertionError), self.assertRaises(InterruptedError):
             inspect_screen(self.e,'Прочитай текст на экране',Mock(),lambda:False)
+
+    def test_unknown_visual_profile_never_falls_back(self):
+        from luna.vision import prepare
+        self.e.vision_model='removed-vision-profile'
+        with patch('luna.vision.verify') as verify,self.assertRaisesRegex(ValueError,'профиль зрения'):
+            prepare(self.e,lambda:False)
+        verify.assert_not_called()
+        self.assertEqual(self.e.vision_model,'removed-vision-profile')
