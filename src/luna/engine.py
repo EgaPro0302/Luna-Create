@@ -834,8 +834,14 @@ class Engine:
                 from .tools import perform, needs_planner
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
                     return source
-            history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             from .qwen35 import PROFILE
+            if self.model==PROFILE and not (spec or groups or paths or review):
+                from .quantitative import solve as solve_quantity
+                number=solve_quantity(c,self,question,cancelled,status,progress)
+                if number is not None:
+                    emit(number)
+                    return 'Max · Расчёт по выражению'
+            history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             suffix,options = ('',{}) if groups or spec else format_options(question,compact=self.model==PROFILE)
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,
                                          1800 if spec else self.output,extracts,suffix=suffix)
