@@ -12,10 +12,15 @@ def revision(paths):
     return result
 
 
+# Upper bound on candidates, not a token estimate. The packer keeps whole
+# pairs only and checks the actual rendered template against the context.
+HISTORY_MESSAGES = 100
+
+
 def history_for(db,chat):
     return [(role,body,source,json.loads(meta) if meta else None) for role,body,source,meta in
             db.execute("""SELECT role,body,source,meta FROM messages LEFT JOIN evidence
-                ON messages.id=evidence.message WHERE chat=? ORDER BY id DESC LIMIT 40""",(chat,))][::-1]
+                ON messages.id=evidence.message WHERE chat=? ORDER BY id DESC LIMIT ?""",(chat,HISTORY_MESSAGES))][::-1]
 
 
 def scoped(history,current):

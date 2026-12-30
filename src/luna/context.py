@@ -50,9 +50,16 @@ def addressed(note):
     return f'{category}: {pronoun} {body}'
 
 
+def system_prompt(client,*,documents=False):
+    from .qwen35 import PROFILE
+    model = getattr(getattr(client,'luna_engine',None),'model',None)
+    asset = 'system-max.txt' if model==PROFILE and not documents else 'system.txt'
+    return (ASSETS/asset).read_text()
+
+
 @span('tokenization')
 def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,evidence=None,*,suffix=""):
-    system = (ASSETS/'system.txt').read_text()
+    system = system_prompt(client,documents=bool(groups))
     if not groups:
         question = conversational(normalize_numbers(question))
         if history and re.match(r'^(?:объясни|расскажи|поясни|скажи) ',question,re.I) and re.search(
@@ -111,7 +118,8 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
         if render()[1]>min(budget-min(512,(budget-base)//3),base+limit//4):
             notes.pop()
     turns = []
-    for i in range(len(history)-1,max(-1,len(history)-41),-1):
+    from .provenance import HISTORY_MESSAGES
+    for i in range(len(history)-1,max(-1,len(history)-HISTORY_MESSAGES-1),-1):
         role,text,_ = history[i]
         if role!='assistant' or not i or history[i-1][0]!='user':
             continue

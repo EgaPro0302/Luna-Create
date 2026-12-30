@@ -2,11 +2,11 @@
 import hashlib,json,os
 from time import perf_counter
 from .config import build_id
-from .router import ASSETS
+from .context import system_prompt
 from .engine import serving
 
 def public_ids(client):
-    system=(ASSETS/'system.txt').read_text()
+    system=system_prompt(client)
     variants=[]
     for text in ('A','Б','9','!','\n'):
         messages=[dict(role='system',content=system),dict(role='user',content=text)]

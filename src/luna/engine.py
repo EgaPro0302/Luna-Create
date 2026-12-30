@@ -827,7 +827,8 @@ class Engine:
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
                     return source
             history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
-            suffix,options = ('',{}) if groups or spec else format_options(question)
+            from .qwen35 import PROFILE
+            suffix,options = ('',{}) if groups or spec else format_options(question,compact=self.model==PROFILE)
             messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,
                                          1800 if spec else self.output,extracts,suffix=suffix)
             if spec:

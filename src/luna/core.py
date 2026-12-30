@@ -48,8 +48,11 @@ def analyze(question, paths, history, mode='Авто'):
 
 
 def route(request, policy, default, warm=None):
-    if policy!='Авто':
-        selected = policy or default
+    from .qwen35 import PROFILE
+    # A Max workspace must never drop to a cheaper model behind the user's
+    # back (including Auto comparisons). Engine.start owns the RAM checks.
+    if policy!='Авто' or default==PROFILE:
+        selected = default if policy=='Авто' else policy or default
         if selected not in available_models():
             raise ValueError('Модель недоступна. Выбери установленную модель в настройках проекта.')
         return selected

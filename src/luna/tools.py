@@ -222,11 +222,44 @@ def correct(engine,client,path,progress,cancelled,revision=None):
     return path
 
 
+# Tool selection performs a separate inference and evicts the conversational
+# prefix. Route clear dialogue directly, including follow-ups, code and logic.
+# Anything resembling a real action, a file or a live observation stays on
+# the original permission-checked path.
+_LOCAL_REQUEST = re.compile(
+    r'[/\\]|\w\.[a-zа-я]{1,10}\b|https?\b|'
+    r'\b(?:откр|закр|запуст|запуск|включ|выключ|управл|нажм|нажат|переключ|покажи|'
+    r'запис|запиш|запомн|сохран|созд|удал|стер|сотр|добав|допис|допиш|'
+    r'перезапи|замен|исправ|перемес|перене|переимен|скопир|копир|встав|отправ|'
+    r'загрузи|скач|зайди|перейди|найди|поищи|ищи|посмотри|провер|'
+    r'прочитай|прочти|прочес|отредакт|редактир|измени|сделай|установ|распаку|'
+    r'рабоч|стол[еау]|диск|экран|снимок|скрин|монитор|компьютер|окн|браузер|'
+    r'приложени|файл|документ|папк|проект|директор|каталог|корзин|вкладк|интернет|'
+    r'курсор|памят|процесс|настройк|загрузк|разрешен|сайт|ссылк|обо[ий]|ярлык|'
+    r'источник|письм|заметк|фот[оа]|картинк|изображени|видишь|видно|сейчас делаю|'
+    r'file|folder|desktop|screen|open|close|start|run|save|write|read|delete|create|'
+    r'copy|rename|move|install|download|click|launch|search|browser|window)\w*'
+)
+_CONVERSATION = re.compile(
+    r'^(?:а |и |тогда |теперь |ну |давай |а если |'
+    r'пожалуйста[, ]+|можешь |помоги |посоветуй |рассуди|разбери |выбери |сформулируй |'
+    r'как\b|почему\b|что\b|кто\b|когда\b|зачем\b|где\b|откуда\b|куда\b|како|каки|кака|каку|'
+    r'чем |в ч[её]м |сколько |реши |сравни |переведи |перефразируй |упрости |поясни |'
+    r'объясни |кратко |подробно |ответь |скажи |расскажи |придумай |напиши |помнишь |'
+    r'составь |сочини |обоснуй |докажи |предложи |приведи |рассчитай |посчитай |'
+    r'мне |мой |моя |меня |у меня |если |пусть |вчера |у |ты |я |'
+    r'допустим|верно ли |задача|дано|нужн|здравствуй|доброе утро|добрый |привет|спасибо|'
+    r'hi\b|hello\b|what |how |why |which |explain |translate |answer )'
+)
+
+
 def needs_planner(question):
     """Keep ambiguous requests on the existing path. Never infer an action here."""
     q = question.strip().casefold()
     # A topic boundary is context syntax, never a reason to run a tool planner.
     q=re.sub(r'^(?:новая тема|сменим тему|начн[её]м заново|забудь контекст)[.!,: ]+', '', q)
+    if _CONVERSATION.match(q) and not _LOCAL_REQUEST.search(q):
+        return False
     # Feed only unambiguous single-topic explanations into the same
     # classifier as "объясни". Do not rewrite the text sent to the model.
     if (re.fullmatch(r'(?:подробно|кратко|простыми словами) (?:объясни|расскажи|поясни) [а-яё -]+[.?!]?',q)
