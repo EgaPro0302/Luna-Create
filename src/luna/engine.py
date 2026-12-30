@@ -439,6 +439,12 @@ class Engine:
             if value is not None:
                 emit(value)
                 return 'Точная математика'
+            if self.thinking!='deep' and 'python' in question.casefold():
+                from .expressions import answer as expression
+                value=expression(question)
+                if value is not None:
+                    emit(value)
+                    return 'Вычисление выражения Python'
         self.screen_scope = (self.folder,chat,self.tool_root)
         mode,policy,default,memory,notes = settings or ('Авто','',self.model,True,True)
         from .vision import screen_intent, screen_answer
