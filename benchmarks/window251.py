@@ -247,7 +247,8 @@ def run(root,guard,i,mode,delay,case):
                 answer(i,'image'+str(n),'Реши пример на фото',str(38+n))
             return
         pause(delay)
-        answer(i,'cold' if mode=='cold' else 'ready',*CASES[case])
+        if mode!='only-stream':
+            answer(i,'cold' if mode=='cold' else 'ready',*CASES[case])
         log(kind='prefix',detail=getattr(startup,'prefix',None),server_ready=getattr(startup,'server_ready',None))
         if mode=='short' or mode.endswith('-short'):
             w.create()
@@ -256,8 +257,8 @@ def run(root,guard,i,mode,delay,case):
             for j in (3,5):
                 w.create()
                 answer(i,'next-'+str(j),*CASES[j])
-        if mode in ('stop','stream','sent','prefill'):
-            for stage in (['input','stream'] if mode=='stop' else [mode]):
+        if mode in ('stop','stream','sent','prefill','only-stream'):
+            for stage in (['input','stream'] if mode=='stop' else [mode.removeprefix('only-')]):
                 w.create()
                 prompt='Подробно объясни механизм образования осадков в атмосфере.'
                 start=enter(prompt if mode=='stop' else 'Почему море солёное?')
@@ -274,7 +275,7 @@ def run(root,guard,i,mode,delay,case):
                 pid=w.engine.process.pid
                 stop=clock()
                 QTest.mouseClick(w.go,Qt.LeftButton)
-                answer(i,stage,*CASES[1],stop=stop)
+                answer(i,stage,*CASES[case if mode=='only-stream' else 1],stop=stop)
                 log(kind='cancel',stage=stage,pid=pid,stop=stop,enter=start,trace=trace.finish('cancelled'))
         if mode=='switch':
             for idx in (0,1,2):
