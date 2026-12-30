@@ -840,6 +840,10 @@ class Engine:
         with serving(self,cancelled) as c:
             from .structure import shape,generate,format_options
             spec = shape(question) if not paths and not any(ext in question.lower() for ext in ('.txt','.md','файл','экран')) else None
+            if spec and spec[0]=='verse' and re.search(
+                    r'\b(?:код|python|функци\w*|скрипт\w*|программ\w*|алгоритм\w*|javascript|sql)\b',question,re.I):
+                # A request for five lines of code is not a verse constraint.
+                spec=None
             if not spec and self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
                 from .tools import perform, needs_planner
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
@@ -856,6 +860,9 @@ class Engine:
                     return 'Max · Расчёт по выражению'
             history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             suffix,options = ('',{}) if groups or spec else format_options(question,compact=self.model==PROFILE)
+            if plan.guide and options.get('grammar'):
+                # A strict format needs no additional generic wording on Qwen2.5.
+                plan=Plan(plan.mode,plan.task)
             from .context import ContextOverflow
             while True:
                 control=plan.controls(self.model) if not spec else {}

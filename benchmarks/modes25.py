@@ -38,7 +38,7 @@ def strict(text,key):
 
 def run(profile,arm,offset,n):
     limits()
-    if arm not in (('0','96','192','256') if profile=='max' else ('plain','guide')):
+    if arm not in (('0','96','192','256') if profile=='max' else ('plain','guide','format')):
         raise ValueError('Unsupported comparison arm')
     if offset<0 or offset+n>len(QUESTIONS) or not 1<=n<=6:
         raise ValueError('Choose 1–6 consecutive questions')
@@ -60,8 +60,13 @@ def run(profile,arm,offset,n):
                 budget=int(arm) if native else 0
                 control=dict(chat_template_kwargs={'enable_thinking':bool(budget)},reasoning_format='deepseek',reasoning_budget_tokens=budget) if native else {}
                 extra='' if native or arm=='plain' else '\nПроверь все условия и порядок действий. Выведи только запрошенный ответ без объяснений.'
+                options={}
+                if arm=='format':
+                    from luna.structure import format_options
+                    extra,options=format_options(question)
                 msgs,*_=build(c,e.limit,[],question,[],[],g.stop.is_set,suffix=extra,template_options=control)
                 payload=dict(model=e.model,messages=msgs,max_tokens=budget+96,seed=42,temperature=.25,stream=True,stream_options={'include_usage':True},**control)
+                payload.update(options)
                 first=None;num=0;out=[];status=None;timing={};usage={};visible=VisibleText()
                 with c.stream('POST','/v1/chat/completions',json=payload) as r:
                     r.raise_for_status()
@@ -89,7 +94,7 @@ def run(profile,arm,offset,n):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('profile',choices=IDS)
-    parser.add_argument('arm',help='Max: 0/96/192/256, Lite or Medium: plain/guide')
+    parser.add_argument('arm',help='Max: 0/96/192/256, Lite or Medium: plain/guide/format')
     parser.add_argument('offset',type=int)
     parser.add_argument('n',type=int)
     run(**vars(parser.parse_args()))
