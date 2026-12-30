@@ -259,7 +259,8 @@ class Settings(Panel):
         self.output = QComboBox()
         self.output.addItems([str(n) for n in ANSWER_LIMITS])
         self.output.setCurrentText(str(s.value('output',OUTPUT)))
-        form.addRow('Лимит ответа, токенов',self.output)
+        self.output.setToolTip('Бюджет основного ответа. Для рассуждения Max отдельно резервируются токены в том же окне контекста.')
+        form.addRow('Бюджет ответа, токенов',self.output)
         self.context = QComboBox()
         self.context.addItems([str(n) for n in CONTEXTS])
         self.context.setCurrentText(str(s.value('context',DEFAULT_CONTEXT)))
@@ -292,7 +293,7 @@ class Settings(Panel):
             check.setChecked(s.value(key,True,type=bool))
             setattr(self,key,check)
             self.box.addWidget(check)
-        self.hint('Модель выбирается при запросе, лимиты меняются после перезапуска. Чем больше лимит ответа, тем меньше места для истории и документов.')
+        self.hint('Бюджет применяется со следующего ответа. Изменение окна контекста перезагружает модель. Чем больше бюджет, тем меньше места для истории и документов.')
         self.hint('Отключение поиска не затрагивает сохранённые факты. Документы и история остаются на компьютере.')
         self.box.addStretch()
         self.box=container

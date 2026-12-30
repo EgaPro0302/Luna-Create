@@ -117,3 +117,25 @@ def decide(mode,model,question,*,documents=False,review=False,constrained=False,
               else 'Проверь все условия и порядок действий. Соблюдай формат ответа.')
         return Plan(mode,task,guide=guide)
     return Plan(mode,task)
+
+
+def details(stats):
+    """Summarize what happened, independent of the picker state in a later turn."""
+    rows=stats.get('inference') or ()
+    if not rows:
+        return 'Локальная команда без генерации.' if stats.get('kind')=='adapter' else ''
+    row=rows[-1]
+    mode=LABELS.get(row.get('thinking_mode'))
+    if not mode:
+        return ''
+    if row.get('thinking_observed'):
+        text=f'Встроенное рассуждение · лимит {row["thinking_budget"]} токенов'
+    elif row.get('thinking_requested'):
+        text='Серверу передан запрос на рассуждение, отдельный поток не получен.'
+    elif row.get('assisted'):
+        text='Подсказка для самопроверки в одном запросе.'
+    else:
+        text='Прямой ответ без отдельного рассуждения.'
+    if row.get('thinking_limited'):
+        text+='\nБюджет уменьшен с учётом нагрузки или свободного контекста.'
+    return f'Режим мышления · {mode}\n{text}'

@@ -389,6 +389,9 @@ class Shell(QObject):
             from .metrics import caption
             stats = json.loads(data[0])
             body += '\n'+caption(stats)
+            from .thinking import details
+            if info:=details(stats):
+                body += '\n'+info
             for model in stats.get('models',()):
                 body += '\n'+model['role']+' · '+model.get('profile','Luna')
         QMessageBox.information(w,'Сведения об ответе',body)

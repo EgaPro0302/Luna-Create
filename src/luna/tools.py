@@ -254,6 +254,16 @@ def needs_planner(question):
     # Unknown sentence openings are not evidence of a computer task.
     if not _LOCAL_REQUEST.search(q):
         return False
+    # A pasted fragment is data. Only look for local actions in the surrounding
+    # request, never treat a call in a code sample as a request to open a file.
+    prose=re.sub(r'```[\s\S]*?(?:```|$)|`[^`\n]*`',' ',q)
+    if (re.match(r'^(?:что (?:выведет|верн[её]т|напечатает|делает)|какое (?:число|значение) (?:выведет|верн[её]т)|'
+                 r'разбери|объясни|проверь|исправь|отладь|оптимизируй|напиши|реализуй|write|debug|explain|fix)\b',q)
+            and re.search(r'\b(?:код\w*|программ\w*|функци\w*|скрипт\w*|python|javascript|typescript|sql|code|function)\b',q)
+            and not re.search(r'\b(?:запиши|сохрани|открой|запусти|прочитай|удали|создай|измени|замени|выполни|'
+                              r'с рабочего стола|на рабочем столе|в файле|из файла|в проекте|в папке|save|run|open|delete)\b(?!\s*\()'
+                              r'|[\w-]+\.(?:py|js|ts|go|rs|sql|cpp|md|txt)\b',prose)):
+        return False
     # Feed only unambiguous single-topic explanations into the same
     # classifier as "объясни". Do not rewrite the text sent to the model.
     if (re.fullmatch(r'(?:подробно|кратко|простыми словами) (?:объясни|расскажи|поясни) [а-яё -]+[.?!]?',q)

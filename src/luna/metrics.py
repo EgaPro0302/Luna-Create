@@ -191,7 +191,7 @@ def caption(data):
     if last.get('thinking_observed'):
         label='Глубокий' if last.get('thinking_mode')=='deep' else 'Авто · С рассуждением'
     elif last.get('assisted'):
-        label='С проверкой условий'
+        label='С подсказкой'
     if last.get('thinking_limited'):
         label=(label+' · ' if label else '')+'Сокращённый режим'
     parts = [data['model'],label,duration]

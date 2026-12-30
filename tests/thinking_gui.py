@@ -6,7 +6,7 @@ from time import monotonic,sleep
 from unittest.mock import patch
 import os
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt,QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from luna.ui import Window,ASSETS
@@ -94,6 +94,20 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start') as start:
         wait(window)
         assert window.engine.thinking==window.thinking_picker.currentData()==DEEP
         assert window.engine.model==model
+        from luna.control import Control
+        local=Control(window)
+        assert 'Глубокий' in local.details.toPlainText()
+        assert 'thinking выключен' not in local.details.toPlainText()
+        local.close()
+        start.reset_mock()
+        def set_limit():
+            dialog=app.activeModalWidget()
+            dialog.output.setCurrentText('1024')
+            dialog.accept()
+        QTimer.singleShot(50,set_limit)
+        window.options()
+        assert window.engine.output==1024
+        start.assert_not_called()
         select(window,AUTO)
     finally:
         window.close()

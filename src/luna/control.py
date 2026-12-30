@@ -93,16 +93,19 @@ class Control(QDialog):
         state = ('нет весов или неверный размер' if not spec.installed else
                  'сервер готов' if running and e.identity and e.identity[0]==model else
                  'недостаточно RAM' if ram and ram<need else 'проверка при запуске')
+        from .thinking import LABELS,normalize
+        mode=LABELS[normalize(e.thinking)]
         self.details.setPlainText(f'{FLASH}   /   CPU · потоков {e.running_threads if running else e.threads} · Q4_K_M\n\n'
             f'{spec.title} · {state}\nРазмер на диске · {size:.2f} ГБ\n'
             f'Для окна 8192 ориентир {need} ГиБ RAM, доступно {ram:.1f} ГиБ.\n'
             f'На диске свободно {shutil.disk_usage(ROOT).free/2**30:.1f} ГиБ.\n\n'
-            f'Активная конфигурация · {public_name(e.model)}\n{status}\n'
+            f'Активная конфигурация · {public_name(e.model)} · режим «{mode}»\n{status}\n'
             f'Контекст {e.limit} · ответ {e.output} · температура 0,25 / 0,15 с файлами · seed 42\n\n'
             f'Данные · {self.host.folder}')
         if model==q.PROFILE:
             self.details.appendPlainText(f'Luna Max · Apache-2.0\n'
-                f'Ревизия {q.REVISION} · Q4_K_M · thinking выключен\n'
+                f'Ревизия {q.REVISION} · Q4_K_M\n'
+                'Встроенное рассуждение включается отдельно для каждого ответа.\n'
                 f'Ожидаемый SHA-256 {q.MODEL.sha}\n'
                 f'Backend · {RUNTIME/"llama-server"}')
         self.buttons[-1].setEnabled(not q.MODEL.path.exists())

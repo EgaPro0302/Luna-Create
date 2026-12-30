@@ -59,6 +59,16 @@ class Modes(TestCase):
                 self.assertEqual(p.budget,n)
                 self.assertTrue(p.limited)
 
+    def test_inline_code_is_not_an_action(self):
+        from luna.tools import needs_planner
+        for question in ('Какое число выведет программа Python?\nprint(1+5)',
+                         'Что делает этот код?\nopen("file")', 'Напиши программу на Python для чтения файла.',
+                         'Write a Python function to calculate a sum.'):
+            self.assertFalse(needs_planner(question),question)
+        for question in ('Исправь код в файле index.py','Напиши функцию и сохрани в файл',
+                         'Объясни код из файла demo.py и запиши в note.txt'):
+            self.assertTrue(needs_planner(question),question)
+
     def test_process_is_nonthinking_by_default(self):
         for vision in (False,True):
             flags=t.server_args(vision=vision)
@@ -137,6 +147,9 @@ class Stream(TestCase):
             for s in ('never-save-this','private','hidden','<think>'):
                 self.assertNotIn(s,str(result)+str(self.progress)+str(self.visible))
             self.assertEqual('Глубокий' in caption(result),active)
+            self.assertIn(t.LABELS[mode],t.details(result))
+            self.assertEqual('лимит' in t.details(result),active)
+            self.assertNotIn('never-save-this',t.details(result))
 
     def test_document_prompt_and_visible_allowance(self):
         f=self.root/'условия.txt'

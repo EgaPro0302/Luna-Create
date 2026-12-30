@@ -1313,9 +1313,13 @@ class Window(QWidget):
             self.settings.sync()
             self.sync_picker()
             chosen = self.model_picker.currentData()
-            if chosen!='Авто' and chosen!=self.engine.model:
+            self.engine.output=int(dialog.output.currentText())
+            context=int(dialog.context.currentText())
+            if context!=self.engine.requested or (chosen!='Авто' and chosen!=self.engine.model):
                 self.engine.interrupt()
-                self.engine.model=chosen
+                self.engine.requested=context
+                if chosen!='Авто':
+                    self.engine.model=chosen
                 self.start(None)
             self.view.setStyleSheet(f'font:{size}pt Inter;background:transparent;border:0;padding:0')
             self.draw()
