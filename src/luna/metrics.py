@@ -89,7 +89,7 @@ class Trace:
     ready: float | None = None
     process_change: str | None = None
 
-    def begin_call(self,model,purpose,used=None,client=None,messages=None):
+    def begin_call(self,model,purpose,used=None,client=None,messages=None,*,template_options=None):
         from .config import model_identity
         visual=model_identity(model)['role']=='зрение'
         if visual:purpose='vision'
@@ -103,10 +103,10 @@ class Trace:
         if proof and not visual and messages:
             with span('final_template'):
                 cached=getattr(client,'luna_template',None)
-                if cached and cached[0]==messages:
+                if cached and cached[0]==messages and (cached[2] if len(cached)>2 else {})==(template_options or {}):
                     ids=cached[1]
                 else:
-                    prompt=client.post('/apply-template',json=dict(messages=messages)).raise_for_status().json()['prompt']
+                    prompt=client.post('/apply-template',json=dict(messages=messages,**(template_options or {}))).raise_for_status().json()['prompt']
                     ids=client.post('/tokenize',json=dict(content=prompt,parse_special=True,add_special=False)).raise_for_status().json()['tokens']
                 used=len(ids)
                 common=len(os.path.commonprefix([engine.last_ids,ids])) if engine.last_ids else 0
@@ -185,7 +185,16 @@ def caption(data):
     seconds = data['total']
     m,s = divmod(int(seconds),60)
     duration = f'{m}m {s:02}s' if m else f'{seconds:.1f}s' if seconds>=.05 else '<0.1s'
-    parts = [data['model'],duration]
+    rows=data.get('inference') or []
+    last=rows[-1] if rows else {}
+    label=''
+    if last.get('thinking_observed'):
+        label='Глубокий' if last.get('thinking_mode')=='deep' else 'Авто · С рассуждением'
+    elif last.get('assisted'):
+        label='С проверкой условий'
+    if last.get('thinking_limited'):
+        label=(label+' · ' if label else '')+'Сокращённый режим'
+    parts = [data['model'],label,duration]
     if data['rate']:
         parts.append(f"{data['rate']:.1f} tok/s")
     return ' · '.join(filter(None,parts))

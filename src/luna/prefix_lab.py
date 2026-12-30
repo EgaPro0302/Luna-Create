@@ -27,7 +27,7 @@ def prepare(engine,mode,waiting):
             or engine.resources and engine.resources.load.pressure):
         return dict(state='skipped')
     if mode=='idle':
-        if engine.model!=PROFILE or proof['alias']!=PROFILE or not proof.get('thinking_off'):
+        if engine.model!=PROFILE or proof['alias']!=PROFILE or not proof.get('thinking_default_off',proof.get('thinking_off')):
             return dict(state='skipped')
         if engine.resources:
             load=engine.resources.load

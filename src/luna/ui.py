@@ -182,6 +182,8 @@ class Window(QWidget):
         self.engine = Engine(folder,limit if limit in CONTEXTS else DEFAULT_CONTEXT,
                              model,
                              self.settings.value('output',OUTPUT,type=int))
+        from .thinking import normalize
+        self.engine.thinking = normalize(self.settings.value('thinking','auto'))
         self.draw_timer = QTimer(self,interval=40,singleShot=True)
         self.draw_timer.timeout.connect(self.draw)
         self.pulse = QTimer(self,interval=320)
@@ -1247,6 +1249,17 @@ class Window(QWidget):
             index = self.model_picker.count()-1
         self.model_picker.setCurrentIndex(index)
 
+    def switch_thinking(self,index):
+        picker=self.thinking_picker
+        if self.job or index<0:
+            picker.setCurrentIndex(picker.findData(self.engine.thinking))
+            return
+        from .thinking import normalize
+        self.engine.thinking=normalize(picker.itemData(index))
+        self.settings.setValue('thinking',self.engine.thinking)
+        self.settings.sync()
+        self.input.setFocus()
+
     def switch_model(self,index):
         if self.job or index<0:
             return
@@ -1333,7 +1346,7 @@ class Window(QWidget):
             'control', 'internet', 'ordinary', 'fileGroups', 'prefs/browser', 'searxng'))
         return (self.folder, self.chat, self.engine.model, self.engine.tool_root,
                 self.engine.access.generation, self.engine.access.preset, grants,
-                self.model_picker.currentData(), self.engine.vision_model, tuple(self.paths()),
+                self.model_picker.currentData(), self.engine.thinking, self.engine.vision_model, tuple(self.paths()),
                 self.input.document().revision(), self.input.toPlainText())
 
     def defer_enter(self, started):
@@ -1574,6 +1587,7 @@ class Window(QWidget):
 
     def start(self,args,started=None):
         self.model_picker.setEnabled(False)
+        self.thinking_picker.setEnabled(False)
         self.notice.clear()
         self.project.setEnabled(False)
         self.vision_picker.setEnabled(False)
@@ -1661,6 +1675,7 @@ class Window(QWidget):
         job.trace.intervals.append(('release',release_start-job.trace.start,perf_counter()-job.trace.start))
         self.sync_picker()
         self.model_picker.setEnabled(True)
+        self.thinking_picker.setEnabled(True)
         job,self.job = self.job,None
         self.access.setEnabled(True)
         self.export_btn.setEnabled(not self.export_job)
@@ -1726,6 +1741,7 @@ class Window(QWidget):
             if job.error and not self.input.toPlainText():
                 self.input.setPlainText(job.args[1])
             self.chip.setVisible(bool(self.paths() and self.engine.excerpts and not job.error))
+            self.kit.adjust()
             if stopped or job.error:
                 for path in self.paths():
                     if not self.states.get(path,'').startswith('Готово'):

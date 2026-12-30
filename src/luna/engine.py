@@ -40,6 +40,7 @@ class Engine:
     def __init__(self, folder=None, limit=DEFAULT_CONTEXT, model=MODEL, output=OUTPUT):
         self.model = model
         self.output = output if output in ANSWER_LIMITS else OUTPUT
+        self.thinking = 'auto'
         self.tool_root = self.approve = None
         self.last_files = {}
         self.created_files = {}
@@ -152,7 +153,8 @@ class Engine:
                 with span('verify_model'):q.MODEL.verify(cancelled,expected=current[-1][0])
                 if self.model==q.VISION:
                     with span('verify_projector'):q.PROJECTOR.verify(cancelled,expected=current[-1][1])
-            extra = ['--jinja','--reasoning','off','--chat-template-kwargs','{"enable_thinking":false}']
+            from .thinking import server_args
+            extra = server_args(vision=self.model==q.VISION)
             if self.model==q.VISION:
                 extra += ['--mmproj',str(q.PROJECTOR.path),'--image-max-tokens','768']
         elif self.model==NAME:
@@ -835,7 +837,10 @@ class Engine:
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):
                     return source
             from .qwen35 import PROFILE
-            if self.model==PROFILE and not (spec or groups or paths or review):
+            from .thinking import decide,DEEP,Plan
+            plan=decide(self.thinking,self.model,question,documents=bool(groups),review=bool(review),
+                        constrained=bool(spec),load=self.resources.load if self.resources else None)
+            if self.model==PROFILE and plan.mode!=DEEP and not (spec or groups or paths or review):
                 from .quantitative import solve as solve_quantity
                 number=solve_quantity(c,self,question,cancelled,status,progress)
                 if number is not None:
@@ -843,8 +848,20 @@ class Engine:
                     return 'Max · Расчёт по выражению'
             history,memories = context(self.folder,request,history,files,question,chat,previous,memory,notes)
             suffix,options = ('',{}) if groups or spec else format_options(question,compact=self.model==PROFILE)
-            messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,
-                                         1800 if spec else self.output,extracts,suffix=suffix)
+            from .context import ContextOverflow
+            while True:
+                control=plan.controls(self.model) if not spec else {}
+                try:
+                    messages,used,source = build(c,self.limit,history,question,memories,groups,cancelled,
+                                                 1800 if spec else self.output+plan.extra,extracts,
+                                                 suffix=suffix,template_options=control,guide=plan.guide)
+                    break
+                except ContextOverflow:
+                    # Keep every required source and the user's reply allowance.
+                    if not (plan.budget or plan.guide):
+                        raise
+                    extracts.clear()
+                    plan=Plan(plan.mode,plan.task,64 if plan.budget>64 else 0,limited=True)
             if spec:
                 status(used)
                 progress('', 'Проверка структуры')
@@ -854,7 +871,13 @@ class Engine:
                 self.evidence = dict(files=files,paths=list(map(str,paths)),extracts=extracts)
                 self.excerpts = messages[-1]['content'].removesuffix('Вопрос: '+question).strip()
             status(used)
-            payload = dict(model=self.model,messages=messages,stream=True,seed=42,max_tokens=self.output,temperature=.15 if groups else .25)
+            # llama.cpp applies GBNF to the hidden channel too. Forcing a word
+            # or number there can terminate a turn before any visible content.
+            if plan.budget:
+                options.pop('grammar',None)
+                options.pop('temperature',None)
+            payload = dict(model=self.model,messages=messages,stream=True,seed=42,
+                           max_tokens=self.output+plan.extra,temperature=.15 if groups else .25,**control)
             payload.update(options)
             from .output_filter import VisibleText
             visible = VisibleText()
@@ -863,8 +886,10 @@ class Engine:
             usage_packet = {}
             payload['stream_options'] = {'include_usage':True}
             if trace:
-                trace.begin_call(self.model,'answer',used,c,payload['messages'])
-            progress('', 'Генерация ответа')
+                trace.begin_call(self.model,'answer',used,c,payload['messages'],template_options=control)
+                plan.annotate(trace.inference[-1])
+            progress('', 'Обдумываю ответ' if plan.budget else 'Генерация ответа')
+            started=False
             with c.stream('POST','/v1/chat/completions',json=payload) as response:
                 response.raise_for_status()
                 for line in response.iter_lines():
@@ -889,7 +914,17 @@ class Engine:
                     delta = choice.get('delta')
                     if not isinstance(delta,dict) or delta.get('tool_calls') or delta.get('function_call'):
                         raise ValueError('Модель предложила неподдерживаемое действие.')
-                    if piece:=visible.feed(choice['delta'].get('content') or ''):
+                    if trace and (delta.get('reasoning_content') or delta.get('reasoning')):
+                        trace.inference[-1]['reasoning_chunks']+=1
+                        trace.inference[-1]['thinking_observed']=True
+                    if piece:=visible.feed(delta.get('content') or ''):
+                        if not started:
+                            if not piece.strip():
+                                continue
+                            started=True
+                            if plan.budget:
+                                progress('', 'Генерация ответа')
+                                piece=piece.lstrip('\r\n')
                         if trace:
                             if piece.strip():
                                 trace.event('useful')
@@ -899,7 +934,7 @@ class Engine:
                         if choice['finish_reason'] not in ('stop','length'):
                             raise ValueError('Модель не завершила ответ.')
                         complete = True
-                    if choice.get('finish_reason')=='length':
+                    if choice.get('finish_reason')=='length' and started:
                         emit('\n\n[Достигнут лимит ответа]')
             if trace:
                 trace.record(self.model,usage_packet)
@@ -907,6 +942,8 @@ class Engine:
                     trace.inference[-1]['state']='cancelled'
             if not cancelled():
                 visible.finish()
+            if complete and not started and not cancelled():
+                raise ValueError('Модель не вернула текст ответа. Попробуй быстрый режим или сократи вопрос.')
             if not complete and not cancelled():
                 raise RuntimeError('Модель прервала ответ. Повторите запрос.')
         return source

@@ -310,6 +310,29 @@ class Shell(QObject):
         self.chevron = QLabel(panel)
         self.chevron.setPixmap(pix('down',15))
         self.chevron.setAttribute(Qt.WA_TransparentForMouseEvents)
+        from .thinking import LABELS,FAST,AUTO,DEEP
+        w.thinking_picker = QComboBox(panel,objectName='thinkingKit')
+        w.thinking_picker.setAccessibleName('Режим мышления')
+        tips={
+            FAST:'Обычный ответ без дополнительного рассуждения.',
+            AUTO:'Для сложных вопросов Luna сама включает дополнительную проверку.',
+            DEEP:'Больше времени на код, математику, логику и анализ документов.',
+        }
+        for key,label in LABELS.items():
+            w.thinking_picker.addItem(label,key)
+            w.thinking_picker.setItemData(w.thinking_picker.count()-1,tips[key],Qt.ToolTipRole)
+        w.thinking_picker.setCurrentIndex(w.thinking_picker.findData(w.engine.thinking))
+        w.thinking_picker.setToolTip('Режим мышления\n'+'\n'.join(
+            LABELS[k]+' — '+v[0].lower()+v[1:] for k,v in tips.items())+
+            '\nВ Max доступно встроенное рассуждение. В Lite и Medium используются подсказки для проверки. '
+            'Команды и точные вычисления выполняются сразу.')
+        w.thinking_picker.activated.connect(w.switch_thinking)
+        w.thinking_picker.currentIndexChanged.connect(self.adjust)
+        self.thinking_chevron = QLabel(panel)
+        self.thinking_chevron.setPixmap(pix('down',15))
+        self.thinking_chevron.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.mode_divider = QFrame(panel)
+        self.mode_divider.setStyleSheet('background:#444550;border:0')
         w.vision_picker = QComboBox(w)
         w.vision_picker.hide()
         for code,name in w.vision_choices.items():
@@ -556,16 +579,27 @@ class Shell(QObject):
         x = (area-width)/2
         lines = min(6,max(1,w.input.document().documentLayout().documentSize().height()))
         extra = 25*(lines-1)+(0 if w.tray.isHidden() else w.tray.height()+6)
+        mw = min(220,width-205,w.model_picker.fontMetrics().horizontalAdvance(w.model_picker.currentText())+30)
+        tw = w.thinking_picker.fontMetrics().horizontalAdvance(w.thinking_picker.currentText())+30
+        # Opening a document preview can leave only 346 pixels for the bar.
+        # Keep the two full mode names, attachment excerpts and send key usable.
+        stacked = 92+mw+tw+(129 if not w.chip.isHidden() else 0)>width-128
+        if stacked:
+            extra+=40
         h = 142+extra
         y = H-205-(1-self.chat)*(123 if not short else 98)-extra
         pos(self.panel,x,y,width,h)
         pos(w.tray,20,10,width-40,w.tray.height())
         pos(w.input,25,25+(0 if w.tray.isHidden() else w.tray.height()+6),width-50,44+25*(lines-1))
         pos(w.add,20,h-57,35,35)
-        mw = min(220,w.model_picker.fontMetrics().horizontalAdvance(w.model_picker.currentText())+30)
         pos(w.model_picker,72,h-60,mw,40)
         pos(self.chevron,72+mw-23,h-48,16,16)
-        pos(w.chip,79+mw,h-57,120,34)
+        tx,ty = (24,h-102) if stacked else (92+mw,h-60)
+        self.mode_divider.setVisible(not stacked)
+        pos(self.mode_divider,79+mw,h-48,1,16)
+        pos(w.thinking_picker,tx,ty,tw,40)
+        pos(self.thinking_chevron,tx+tw-23,ty+12,16,16)
+        pos(w.chip,tx+tw+8,ty+3,120,34)
         pos(self.mic,width-123,h-60,38,40)
         inset = round(2*self.pressed)
         pos(w.go,width-63+inset,h-62+inset,44-2*inset,44-2*inset)

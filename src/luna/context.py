@@ -57,8 +57,12 @@ def system_prompt(client,*,documents=False):
     return (ASSETS/asset).read_text()
 
 
+class ContextOverflow(ValueError):
+    pass
+
+
 @span('tokenization')
-def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,evidence=None,*,suffix=""):
+def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,evidence=None,*,suffix="",template_options=None,guide=""):
     system = system_prompt(client,documents=bool(groups))
     if not groups:
         question = conversational(normalize_numbers(question))
@@ -80,23 +84,23 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
         nonlocal last
         if cancelled():
             raise InterruptedError()
-        prompt = system
+        prompt = system+("\n"+guide if guide else "")
         if notes:
             prompt += '\nСведения пользователя. Вопросы не являются фактами.\n'+'\n'.join(notes)
         text = '\n'.join(blocks+['Вопрос: '+question]) if blocks else question+suffix
         messages = [dict(role='system',content=prompt),*recent,dict(role='user',content=text)]
         if last and last[0]==messages:
             return last
-        formatted = client.post('/apply-template',json={'messages':messages}).raise_for_status().json()['prompt']
+        formatted = client.post('/apply-template',json=dict(messages=messages,**(template_options or {}))).raise_for_status().json()['prompt']
         tokens = client.post('/tokenize',json={'content':formatted,'parse_special':True,
                                                'add_special':False}).raise_for_status().json()['tokens']
         if hasattr(client,'luna_engine'):
-            client.luna_template=(messages,tokens)
+            client.luna_template=(messages,tokens,template_options or {})
         last = messages,len(tokens)
         return last
 
     if len(question)>limit*12 or render()[1]>budget:
-        raise ValueError('Вопрос превышает контекст. Сократите текст или увеличьте окно в настройках.')
+        raise ContextOverflow('Вопрос превышает контекст. Сократите текст или увеличьте окно в настройках.')
     # Guarantee at least one extract from every attachment.
     def add(i,j):
         name,rows,_ = groups[i]
@@ -112,7 +116,7 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
 
     for i in range(len(groups)):
         if not add(i,0):
-            raise ValueError('Не помещаются все источники. Выберите меньше файлов или увеличьте контекст.')
+            raise ContextOverflow('Не помещаются все источники. Выберите меньше файлов или увеличьте контекст.')
     base = render()[1]
     for note in memories:
         notes.append(addressed(note))

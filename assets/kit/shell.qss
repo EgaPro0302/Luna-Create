@@ -17,7 +17,11 @@ QPushButton#sendKit,QPushButton#sendKit:disabled {background:#c4b5fc;border-radi
 QPushButton#railItem:hover,QPushButton#share:hover,QPushButton#quickKit:hover,QPushButton#newChat:hover,QPushButton#crumb:hover {background:#292935}
 QPushButton#sendKit:pressed {background:#9685ce}
 QComboBox#modelKit {font:15px Inter;padding:0;border:0;background:transparent;color:#dadbe5}
-QComboBox#modelKit::drop-down {width:0;border:0}
+QComboBox#thinkingKit {font:14px Inter;padding:0;border:0;background:transparent;color:#c9bffa}
+QComboBox#modelKit::drop-down,QComboBox#thinkingKit::drop-down {width:0;border:0}
+QComboBox#thinkingKit:hover,QComboBox#thinkingKit:focus {background:#2a2837;border-radius:8px}
+QComboBox#thinkingKit:disabled {color:#92919f}
+QComboBox#thinkingKit QAbstractItemView {padding:4px;min-width:178px;background:#222329;border:1px solid #41424d;selection-background-color:#413961;color:#efedf9}
 QListWidget#history {padding:0;border:0;background:transparent;font:15px Inter;outline:none}
 QListWidget#history::item {height:41px;padding:0 13px;margin:0 0 2px 0;border-radius:10px;color:#c5c6cf}
 QListWidget#history::item:selected {background:#262431;color:#ded6ff}

@@ -1,5 +1,6 @@
 """Linux process evidence. Never persist paths, prompt tokens or server output."""
 from contextlib import ExitStack,contextmanager
+import json
 import os
 from pathlib import Path
 import socket
@@ -67,10 +68,14 @@ def attest(e,revision,fds,props):
         if stamp((proc/'fd'/str(fd)).stat())!=rev:
             raise ValueError('Процесс открыл другие веса.')
         weights.append(dict(sha256=digest,stamp=rev,mapped=rev in files,read_by_pid=rev in e.loaded))
+    reasoning=args[args.index('--reasoning')+1] if '--reasoning' in args else None
+    kwargs=json.loads(args[args.index('--chat-template-kwargs')+1]) if '--chat-template-kwargs' in args else {}
     return dict(pid=e.process.pid,start_ticks=int((proc/'stat').read_text().rsplit(')',1)[1].split()[19]),
                 socket_inode=os.stat(e.sock).st_ino,alias=e.model,context=e.requested,
                 backend=backend,engine=props.get('build_info'),weights=weights,
-                threads=e.running_threads,batch=int(args[args.index('--threads-batch')+1]) if '--threads-batch' in args else None,thinking_off='--reasoning' in args and args[args.index('--reasoning')+1]=='off',
+                threads=e.running_threads,batch=int(args[args.index('--threads-batch')+1]) if '--threads-batch' in args else None,
+                thinking_off=reasoning=='off',thinking_default_off=reasoning=='off' or kwargs.get('enable_thinking') is False,
+                per_request_thinking=reasoning=='auto' and '--reasoning-budget' in args,
                 confirmed=bool(backend and all(w['mapped'] or w['read_by_pid'] for w in weights)))
 
 def check(e):
