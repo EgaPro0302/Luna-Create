@@ -62,8 +62,9 @@ def build(client,limit,history,question,memories,groups,cancelled,output=OUTPUT,
     system = system_prompt(client,documents=bool(groups))
     if not groups:
         question = conversational(normalize_numbers(question))
-        if history and re.match(r'^(?:объясни|расскажи|поясни|скажи) ',question,re.I) and re.search(
-                r'\b(?:проще|для реб[её]нка|как реб[её]нку|будто мне \w+ лет|простыми словами)\b',question,re.I):
+        if (history and not re.search(r'\b(?:словом|предложени\w*|фраз\w*|только|строк\w*)\b',question,re.I)
+                and re.match(r'^(?:объясни|расскажи|поясни|скажи) ',question,re.I) and re.search(
+                r'\b(?:проще|для реб[её]нка|как реб[её]нку|будто мне \w+ лет|простыми словами)\b',question,re.I)):
             question+=('\nСкажи это понятнее в 2–3 коротких предложениях. Назови, что именно меняется и почему. '
                        'Сохрани важные вещества, предметы и их свойства. Не подменяй часть целым. Без сравнений и метафор.')
         if not history and re.fullmatch(r'(?:а )?(?:как (?:это|так) сделать|что (?:это|делать)|как именно)[?!. ]*',question,re.I):

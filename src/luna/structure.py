@@ -92,6 +92,16 @@ def sentences(question):
 def format_options(question,*,compact=False):
     """Build the final user turn before measuring the context budget."""
     import os
+    if compact:
+        q=' '.join(question.casefold().split()).strip(' .!?')
+        # Constrain only the form of explicit answers. Do not force a number
+        # or a name when the answer may require private or unavailable facts.
+        if not re.search(r'\b(?:не|мо[йеёияю]|моего|меня|моих|наш\w*|ваш\w*|сегодня|сейчас)\b',q):
+            if (len(re.findall(r'\d+',q))>=2 and re.search(r'(?:^|[.!?,] )(?:ответь (?:только )?числом|только число|дай только число)$',q)):
+                grammar='root ::= "-"? [0-9]{1,80} ([.,/] [0-9]{1,40})?'
+                return '',dict(grammar=grammar,temperature=0)
+            if re.search(r'(?:^|[.!?,] )(?:ответь только именем|только имя)$',q):
+                return '',dict(grammar='root ::= [А-ЯЁA-Z] [а-яёА-ЯЁa-zA-Z-]{0,48}',temperature=0)
     if (re.search(r'\bодним словом\b',question,re.I)
             and not re.search(r'\bне (?:отвечай )?одним словом\b',question,re.I)):
         grammar='root ::= [а-яА-ЯёЁA-Za-z0-9] [а-яА-ЯёЁA-Za-z0-9-]{0,63}'

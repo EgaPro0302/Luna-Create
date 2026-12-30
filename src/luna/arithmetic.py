@@ -67,14 +67,56 @@ def calculate(expression):
     return str(visit(tree))
 
 
+# Only full, unambiguous questions go through this path. No document text,
+# commands, code, or model-supplied expressions are ever executed.
+DECIMAL = r'([-+]?\d{1,24}(?:[.,]\d{1,10})?)'
+CLOCK = r'([01]?\d|2[0-3]):([0-5]\d)'
+
+
+def quantities(q,only):
+    if len(q)>180:
+        return
+    if m:=re.fullmatch(r'сколько минут (?:(?:пройдет|прошло|проходит|осталось) )?'
+                       rf'(?:с|от|между) {CLOCK} (?:до|и) {CLOCK}',q):
+        h1,m1,h2,m2=map(int,m.groups())
+        minutes=((h2-h1)*60+m2-m1)%1440
+        if not minutes:
+            return 'Речь об одном моменте или о следующих сутках?'
+        return str(minutes) if only else f'Разница в минутах — {minutes}.'
+    if not re.search(r'%|процент|больше|меньше',q):
+        return
+    from decimal import Decimal,localcontext
+    def value(text):
+        return Decimal(text.replace(',','.'))
+    if m:=re.fullmatch(r'(?:что|какое число) (больше|меньше)[:,]? '+DECIMAL+r' (?:или|и) '+DECIMAL,q):
+        direction,a,b=m.groups()
+        x,y=value(a),value(b)
+        if x==y:
+            return 'Числа равны.'
+        larger,smaller=(a,b) if x>y else (b,a)
+        chosen=larger if direction=='больше' else smaller
+        return chosen if only else (f'{larger} > {smaller}' if direction=='больше' else f'{smaller} < {larger}')
+    if m:=re.fullmatch(DECIMAL+r'(?: ?%| процент(?:а|ов)?) от '+DECIMAL,q):
+        with localcontext() as ctx:
+            ctx.prec=80  # At most 34 significant input digits per operand.
+            result=value(m[1])*value(m[2])/100
+            text=format(result.normalize(),'f').replace('.',',') if result else '0'
+        return text if only else f'{m[1]}% от {m[2]} = {text}'
+
+
 def answer(text):
     from .context import normalize_numbers
-    q = text.casefold().replace('ё','е').strip(' !?')
-    only = 'только ответ' in q
+    q = text.casefold().replace('ё','е').strip(' !?').rstrip('.')
+    short = re.search(r'[,.?! ]+(?:ответь (?:только )?(?:числом|цифрами)|только число|только ответ)$',q)
+    only = bool(short or 'только ответ' in q)
+    if short:
+        q=q[:short.start()]
     explain = 'объясни как в школе' in q
     q = re.sub(r'^(?:только ответ|объясни как в школе)[:, ]+|[, .]+(?:только ответ|объясни как в школе)$','',q)
     q = re.sub(r'^(?:а )?(?:сколько будет|сколько получится|вычисли|посчитай|реши)\s+','',q)
     q = normalize_numbers(q).replace('−','-').replace('×','*').replace('÷','/')
+    if result:=quantities(q,only):
+        return result
     q = re.sub(r'(?<=[0-9)])(['+SUPER+']+)',lambda m:'^'+m[1].translate(str.maketrans(SUPER,'0123456789')),q)
     q = re.sub(r'(?<=\d)[-‑–](?:й|ой|ей)(?= степени$)','',q)
     power = re.fullmatch(r'(\d+|[а-я]+) в (?:степени ([-0-9]+)|([0-9а-я ]+) степени)',q)
