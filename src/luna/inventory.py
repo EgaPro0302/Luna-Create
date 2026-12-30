@@ -47,7 +47,10 @@ class DesktopInventory:
         self.pick = None
         if not e.tool_root or Path(e.tool_root) != self.root:
             raise ValueError('Выбери «Рабочий стол» в разделе «Настройки → Доступ».')
-        root = validate_root(self.root)
+        try:
+            root = validate_root(self.root)
+        except FileNotFoundError as exc:
+            raise ValueError('Папка рабочего стола не найдена. Проверь путь в «Настройки → Доступ».') from exc
         sub = re.search(r'(?i)\b(?:в папке|из папки|содержимое папки|покажи папку)\s+(.+)', question)
         names = []
         q = question.casefold()

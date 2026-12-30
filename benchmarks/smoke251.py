@@ -26,7 +26,15 @@ class Smoke(original):
         seen=bool(self.isVisible() and self.windowHandle().isExposed() and self.engine.process
                   and self.engine.process.poll() is None and VERSION in self.windowTitle()
                   and build_id()[:12] in self.windowTitle())
-        log(kind='launch',visible=seen,title=self.windowTitle(),proof=getattr(self.engine,'proof',None))
+        matched=None
+        if expected:=os.environ.get('LUNA_EXPECT_DESKTOP'):
+            from luna.file_tools import validate_root
+            folder=self.engine.desktop.inventory.root
+            matched=(folder==Path(expected)==Path(self.desktop)==Path(self.engine.tool_root)
+                     and validate_root(folder)==folder and not self.engine.access.allows(folder,'list_directory'))
+            seen=seen and matched
+        log(kind='launch',visible=seen,title=self.windowTitle(),proof=getattr(self.engine,'proof',None),
+            desktop_path_and_permission_checked=matched)
         self.close()
 
 ui.Window=Smoke

@@ -34,6 +34,7 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
         e.access.grant(d,['list'])
         e.desktop.inventory.root=d
         with patch.object(e,'start',side_effect=AssertionError),patch('luna.file_tools.snapshot',side_effect=AssertionError):
+            compact='На рабочем столе 12 файлов — '+', '.join(FILES[:-1])+' и '+FILES[-1]+' (по имени)'
             for reverse in (False,True):
                 if reverse:
                     for name in FILES:
@@ -41,6 +42,8 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
                     for name in reversed(FILES):
                         (d/name).touch()
                 for q,answer in [
+                    ('какие файлы на моем рабочем столе?', compact),
+                    ('посмотри на мой рабочий стол и скажи какие там файлы', compact),
                     ('какие файлы ты видишь на рабочем столе?', '\n'.join(FILES)),
                     (QUESTIONS[0],'\n'.join(FILES[i] for i in (1,6,10))),
                     (QUESTIONS[1],'4'),
