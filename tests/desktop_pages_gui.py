@@ -66,6 +66,8 @@ with TemporaryDirectory() as tmp,patch('luna.engine.Engine.start'),patch('luna.v
             assert len(approvals)==1
             assert 'Показаны 5 из 42' in send(q)
             view=window.view
+            assert view.toPlainText().count('Раскрыть весь список')==1
+            assert view.toPlainText().count('Показать ещё')==1
             cursor=view.document().find('Раскрыть весь список')
             assert not cursor.isNull(),view.toPlainText()[-330:]
             cursor.clearSelection()

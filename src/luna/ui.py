@@ -867,8 +867,9 @@ class Window(QWidget):
                         frame.setFormat(fmt)
                 output.append(doc.toHtml().split('<body',1)[1].split('>',1)[1].split('</body>')[0])
             if (not user and file_text and text.endswith('Чтобы раскрыть список, скажи «Покажи все».')
-                    and self.history[-1][1]==text):
-                output.append('<p><a href="expand:files">Раскрыть весь список</a></p>')
+                    and mid==next(iter(stats)) and self.history[-1][1]==text):
+                output.append('<p><a href="expand:next">Показать ещё</a> &nbsp; '
+                              '<a href="expand:files">Раскрыть весь список</a></p>')
             if user:
                 self.actions[mid] = text
                 output.append(f'<p><a style="color:#b3a7ca;font-size:12px;text-decoration:none" href="edit:{mid}">Изменить</a> · '
@@ -948,8 +949,11 @@ class Window(QWidget):
             title,body=list(sections(self.engine).items())[int(url.path())]
             QMessageBox.information(self,title,body)
             return
-        if url.toString()=='expand:files' and not self.job and not self.paths() and not self.input.toPlainText().strip():
-            self.input.setPlainText('Раскрой список')
+        if url.toString() in ('expand:files','expand:next'):
+            if self.job or self.paths() or self.input.toPlainText().strip():
+                self.notice.setText('Заверши запрос и сохрани черновик перед раскрытием списка.')
+                return
+            self.input.setPlainText('Покажи ещё' if url.path()=='next' else 'Раскрой список')
             self.send()
             return
         if url.scheme() in ('https','http'):

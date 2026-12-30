@@ -170,4 +170,28 @@ class DesktopPages(unittest.TestCase):
         self.e.access.revoke()
         self.assertNotIn('один.zip',self.query('Сколько из них архивов?'))
 
+    def test_separate_totals_and_fresh_category_request(self):
+        self.query('Какие файлы на рабочем столе?')
+        with patch.object(self.e.desktop.inventory,'list',side_effect=AssertionError('No rescan')):
+            self.assertEqual(self.query('А сколько там папок?'),'15')
+            self.assertEqual(self.query('Сколько объектов?'),'73')
+            self.assertEqual(self.query('А сколько ярлыков?'),'15')
+            self.assertIn('символических ссылок — 1',self.query('Почему только 42 файла?'))
+        self.e.approve.assert_called_once()
+        self.assertIn('папка 1/',self.query('А папки?'))
+        self.assertEqual(self.e.approve.call_count,2)
+        self.assertIn('код 1.desktop',self.query('Теперь покажи ярлыки'))
+        self.assertEqual(self.e.approve.call_count,3)
+        self.assertNotIn('папка 1',self.query('Раскрой список'))
+        self.assertFalse(self.e.receipts)
+
+    def test_permanent_counts_follow_current_directory(self):
+        self.e.access.grant(self.d,['list'])
+        self.query('Какие файлы на рабочем столе?')
+        (self.d/'новая').mkdir()
+        self.assertEqual(self.query('А сколько папок?'),'16')
+        self.e.access.revoke()
+        with self.assertRaisesRegex(ValueError,'Доступ'):
+            self.query('А сколько папок?')
+
 if __name__=='__main__':unittest.main()

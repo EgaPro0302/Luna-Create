@@ -19,6 +19,7 @@ class NamesOnly:
     # must never trigger another directory traversal.
     refresh_query: str = ''
     aggregate_total: int | None = None
+    root_counts: tuple = ()
 
 
 def positive(value):
@@ -107,6 +108,7 @@ class Listing:
     items: tuple
     shown: tuple = ()
     generation: int = 0
+    root_counts: tuple = ()
 
 
 class ConfirmList(ValueError):
@@ -118,6 +120,8 @@ def fresh(engine,entries,cancelled,*,aggregate=False):
     if not isinstance(entries,Listing):
         return entries
     inv = engine.desktop.inventory
+    if entries.generation!=engine.access.generation:
+        raise ValueError('Доступ изменился. Запроси список заново.')
     if not engine.access.allows(inv.root,'list_directory'):
         raise ValueError('Нет разрешения на список файлов.')
     inv.list(entries.query,cancelled)
@@ -130,14 +134,52 @@ def fresh(engine,entries,cancelled,*,aggregate=False):
 
 def snapshot(inventory):
     generation = inventory.engine.access.generation
+    counts=inventory.trace.get('root_counts',())
     if inventory.trace.get('kind')!='file':
         return NamesOnly(inventory.labels,generation,inventory.displayed,
                          inventory.trace.get('kind','object'),inventory.query if inventory.once is None else '',
-                         inventory.trace.get('aggregate_total'))
+                         inventory.trace.get('aggregate_total'),counts)
     if inventory.once is not None:
         return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once,
-                         tuple(item.path for item in inventory.shown))
-    return Listing(inventory.query,inventory.selection,inventory.shown,generation)
+                         tuple(item.path for item in inventory.shown),root_counts=counts)
+    return Listing(inventory.query,inventory.selection,inventory.shown,generation,counts)
+
+
+def category_request(engine,key,question,cancelled):
+    """Use only counts already authorized in this chat. Listing a different
+    category requires an ordinary inventory request with its own access check.
+    """
+    listing=engine.selections.get(key)
+    if not isinstance(listing,(Listing,NamesOnly)) or not listing.root_counts:
+        return None,None
+    q=' '.join(question.casefold().replace('ё','е').split()).strip(' .?!')
+    names=re.fullmatch(r'(?:(?:а|и|теперь) )+(?:(?:покажи|назови|какие) )?(?:там )?(папки|ярлыки|файлы)',q)
+    amount=re.fullmatch(r'(?:а )?сколько (?:там |всего )?(папок|ярлыков|файлов|символических ссылок|объектов)',q)
+    why=re.fullmatch(r'(?:а )?почему (?:только |всего )?(?:[0-9]{1,4}(?: файл(?:а|ов)?)?|не все|так мало)',q)
+    if not (names or amount or why):
+        return None,None
+    if not engine.access or engine.access.generation!=listing.generation or engine.access.preset=='deny':
+        raise ValueError('Доступ изменился. Запроси список заново.')
+    if cancelled():
+        raise InterruptedError
+    if names:
+        return 'Какие '+names[1]+' на рабочем столе?',None
+    counts=listing.root_counts
+    if isinstance(listing,Listing):
+        fresh(engine,listing,cancelled,aggregate=True)
+        counts=engine.desktop.inventory.trace['root_counts']
+    else:
+        check_labels(engine,listing,cancelled)
+        if listing.refresh_query:
+            counts=engine.desktop.inventory.trace['root_counts']
+    files,folders,launchers,links=counts
+    if amount:
+        values={'файлов':files,'папок':folders,'ярлыков':launchers,
+                'символических ссылок':links,'объектов':sum(counts)}
+        return None,str(values[amount[1]])
+    return None,(f'В этом списке обычных файлов — {files}. Отдельно папок — {folders}, '
+                 f'ярлыков — {launchers}, символических ссылок — {links}. '
+                 'Скрытые записи и содержимое папок не учитываются.')
 
 
 def continuation(q):
@@ -296,7 +338,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         items=fresh(engine,listing,cancelled,aggregate=True)
         engine.receipts.pop(key,None)
         engine.last_files.pop(key,None)
-        engine.selections[key]=Listing(listing.query,items,items[rank],engine.access.generation)
+        engine.selections[key]=replace(listing,items=items,shown=items[rank])
         if not items[rank]:
             return f'Такого номера нет. Всего в списке — {len(items)}.'
         item=items[rank][0]
@@ -361,7 +403,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         shown = entries.shown
         entries = fresh(engine,entries,cancelled,aggregate=count or all_names)
         if all_names:
-            engine.selections[key] = Listing(original.query,entries,entries,engine.access.generation)
+            engine.selections[key] = replace(original,items=entries,shown=entries)
         if explicit and not entries[pick]:
             return f'Такого номера нет. Всего в списке — {len(entries)}.'
         if referred:

@@ -207,6 +207,8 @@ class DesktopInventory:
                         incomplete('changed')
         seen = min(5000,5000-remaining)
         trace.update(totals=totals,seen=seen,accepted=len(rows),filtered=max(0,seen-len(rows)-trace['unsafe']),complete=not skipped)
+        if not skipped and not (names or recursive or search or ext or overview):
+            trace['root_counts'] = tuple(totals[k] for k in ('file','folder','launcher','link'))
         if skipped:
             e.access.record('Список рабочего стола',str(root),'Неполный обход')
             reason = dict(limit='достигнут предел 5000 записей',depth='превышена глубина 8',
@@ -275,7 +277,9 @@ class DesktopInventory:
             ordered = '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
             if 'нумерованн' in q or 'только' in q:
                 return ordered
-            return f'Всего — {len(rows)}. Порядок по имени.\n'+summary+ordered
+            kind={'file':'Файлов','folder':'Папок','launcher':'Ярлыков','object':'Объектов'}[trace['kind']]
+            order='по дате изменения' if trace['order']=='mtime' else 'по имени'
+            return f'{kind} — {len(rows)}. Порядок {order}.\n'+summary+ordered
         if overview or detail:
             title = 'Файловая система · '+str(root.joinpath(*names))+'\n'
         elif dirs and 'проект' in q:

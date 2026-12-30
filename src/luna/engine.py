@@ -501,6 +501,14 @@ class Engine:
         from .desktop import route as desktop_route
         from .screen_detail import follow_region,visual_request
         from .desk_query import parse
+        if mode=='Авто' and not paths and self.desktop and key in self.selections and not self.pending_order:
+            from .selection import category_request
+            query,total=category_request(self,key,question,cancelled)
+            if total is not None:
+                emit(total)
+                return 'Локальные файлы'
+            if query:
+                question=query
         spec = parse(question)
         from .task_state import file_choice,directory_revision
         pending = self.pending_order
