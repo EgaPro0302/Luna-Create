@@ -13,6 +13,7 @@ from .metrics import current,span
 
 _FORM = re.compile(r'[.!?, ]+(?:(?:ответь|дай ответ) (?:только )?числом|(?:дай )?только (?:число|ответ))[.!? ]*$',re.I)
 _LITERAL = re.compile(r'[0-9]+(?:[.,][0-9]+)?')
+_RATE = re.compile(r'(\d+(?:[.,]\d+)?)\s*(?:%|процент(?:а|ов)?\b)',re.I)
 _FRACTIONS = ((r'половин[ауы]',2),(r'треть',3),(r'четверть',4))
 _GRAMMAR = 'root ::= "?" | [0-9(] [0-9.()+*/-]{1,80}'
 
@@ -22,7 +23,12 @@ class Problem:
     text: str
     operands: frozenset
     divisors: frozenset
-    percent: bool
+    rates: frozenset
+    amounts: frozenset
+
+    @property
+    def percent(self):
+        return bool(self.rates)
 
     def prompt(self):
         return ('Составь одно арифметическое выражение для ответа. Не вычисляй. '
@@ -50,13 +56,17 @@ def parse(text):
         if re.search(r'\b'+pattern+r'\b',q):
             statement=re.sub(r'\b'+pattern+r'\b',f'1/{denominator}',statement,flags=re.I)
             fractions.add(denominator)
-    percent='%' in q or 'процент' in q
+    rates=frozenset(Fraction(n.replace(',','.')) for n in _RATE.findall(q))
+    amounts=frozenset(Fraction(n.replace(',','.')) for n in _LITERAL.findall(_RATE.sub('',q)))
+    if ('%' in q or 'процент' in q) and (not rates or not amounts):
+        return
+    percent=bool(rates)
     if not fractions and not percent and not (len(numbers)>1 and re.search(
             r'остал|всего|итого|потрат|добавил|раздал|купил|продал|прибав|уменьш|увелич|поровну|пополам|кажд',q)):
         return
     if re.search(r'\b(?:вдвое|пополам)\b',q):
         fractions.add(2)
-    return Problem(statement,frozenset(Fraction(n.replace(',','.')) for n in numbers),frozenset(fractions),percent)
+    return Problem(statement,frozenset(Fraction(n.replace(',','.')) for n in numbers),frozenset(fractions),rates,amounts)
 
 
 def evaluate(problem,formula):
@@ -68,13 +78,18 @@ def evaluate(problem,formula):
     try:
         values={Fraction(n) for n in _LITERAL.findall(formula)}
         allowed=set(problem.operands)|set(problem.divisors)
+        # 20% may appear in a formula as 20/100, 0.2, 0.8 or 1.2.
+        # Admit only decimal factors derived from a rate in the question.
         if problem.percent:
             allowed.add(100)
+            for n in problem.rates:
+                factors={n/100,1-n/100,1+n/100}
+                allowed.update(factors)
+                if not ((n in values and 100 in values) or (values-problem.amounts)&factors):
+                    return
         if problem.percent or problem.divisors:
             allowed.add(1)
-        if not problem.operands<=values<=allowed or not problem.divisors<=values:
-            return
-        if problem.percent and 100 not in values:
+        if not problem.amounts<=values<=allowed or not problem.divisors<=values:
             return
         return calculate(formula)
     except (SyntaxError,ValueError,ZeroDivisionError,OverflowError,RecursionError):

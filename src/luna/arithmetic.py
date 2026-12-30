@@ -96,6 +96,30 @@ def quantities(q,only):
         larger,smaller=(a,b) if x>y else (b,a)
         chosen=larger if direction=='больше' else smaller
         return chosen if only else (f'{larger} > {smaller}' if direction=='больше' else f'{smaller} < {larger}')
+    # Apply successive percentage changes to the current value. Match a
+    # complete explicit calculation so natural-language side effects fall through.
+    change = r'(увеличь|уменьши|повысь|снизь)'
+    percent = r' на (\d{1,12}(?:[.,]\d{1,8})?) ?%'
+    first = re.match(change+' '+DECIMAL+percent,q)
+    if first:
+        ops=[(first[1],first[3])]
+        rest=q[first.end():]
+        while rest and len(ops)<6:
+            m=re.match(r'(?:, ?| )(?:а )?(?:затем |потом |и )?'+change+percent,rest)
+            if not m:
+                return
+            ops.append(m.groups())
+            rest=rest[m.end():]
+        if rest:
+            return
+        x=Fraction(value(first[2]))
+        for op,n in ops:
+            sign=1 if op in ('увеличь','повысь') else -1
+            x*=1+sign*Fraction(value(n))/100
+        with localcontext() as ctx:
+            ctx.prec=200
+            text=format((Decimal(x.numerator)/Decimal(x.denominator)).normalize(),'f').replace('.',',') if x else '0'
+        return text if only else f'Результат — {text}.'
     if m:=re.fullmatch(DECIMAL+r'(?: ?%| процент(?:а|ов)?) от '+DECIMAL,q):
         with localcontext() as ctx:
             ctx.prec=80  # At most 34 significant input digits per operand.
@@ -107,14 +131,18 @@ def quantities(q,only):
 def answer(text):
     from .context import normalize_numbers
     q = text.casefold().replace('ё','е').strip(' !?').rstrip('.')
-    short = re.search(r'[,.?! ]+(?:ответь (?:только )?(?:числом|цифрами)|только число|только ответ)$',q)
+    short = re.search(r'[,.?! ]+(?:ответь (?:только )?(?:числом|цифрами)|(?:дай )?только (?:число|ответ))$',q)
     only = bool(short or 'только ответ' in q)
     if short:
         q=q[:short.start()]
     explain = 'объясни как в школе' in q
     q = re.sub(r'^(?:только ответ|объясни как в школе)[:, ]+|[, .]+(?:только ответ|объясни как в школе)$','',q)
-    q = re.sub(r'^(?:а )?(?:сколько будет|сколько получится|вычисли|посчитай|реши)\s+','',q)
     q = normalize_numbers(q).replace('−','-').replace('×','*').replace('÷','/')
+    if '=' in q and not explain:
+        from .equations import solve
+        if result:=solve(q,only):
+            return result
+    q = re.sub(r'^(?:а )?(?:сколько будет|сколько получится|вычисли|посчитай|реши)\s+','',q)
     if result:=quantities(q,only):
         return result
     q = re.sub(r'(?<=[0-9)])(['+SUPER+']+)',lambda m:'^'+m[1].translate(str.maketrans(SUPER,'0123456789')),q)
