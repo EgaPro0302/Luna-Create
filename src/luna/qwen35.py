@@ -14,6 +14,17 @@ PROFILE = 'Luna-1.5 (тестовая)'
 VISION = 'Qwen3.5-4B-Vision'
 
 
+def text_cpu_args(context,threads):
+    """Avoid a second CPU weight layout only on the measured configuration."""
+    if context!=8192 or threads!=4 or os.getenv('LUNA_MAX_REPACK')=='1':
+        return []
+    try:
+        cpu=Path('/proc/cpuinfo').read_text(errors='replace').split('\n\n',1)[0]
+    except OSError:
+        return []
+    return ['--no-repack'] if 'i5-13420H' in cpu else []
+
+
 def checked_digest(path, expected, cancelled):
     """Hash only the same file revision that will be pinned for the server."""
     from .file_tools import stamp

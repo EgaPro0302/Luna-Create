@@ -44,6 +44,21 @@ class Modes(TestCase):
         self.assertFalse(t.decide(t.AUTO,PROFILE,'Назови дату',documents=True).budget)
         self.assertTrue(t.decide(t.AUTO,PROFILE,'Что здесь?',review=True).budget)
 
+    def test_measured_cpu_only(self):
+        import os
+        from luna.qwen35 import text_cpu_args
+        with patch.dict(os.environ,LUNA_MAX_REPACK='0'),patch('pathlib.Path.read_text') as cpu:
+            cpu.return_value='model name : 13th Gen Intel(R) Core(TM) i5-13420H'
+            self.assertEqual(text_cpu_args(8192,4),['--no-repack'])
+            self.assertFalse(text_cpu_args(4096,4))
+            self.assertFalse(text_cpu_args(8192,3))
+            with patch.dict(os.environ,LUNA_MAX_REPACK='1'):
+                self.assertFalse(text_cpu_args(8192,4))
+            cpu.return_value='another cpu'
+            self.assertFalse(text_cpu_args(8192,4))
+            cpu.side_effect=OSError
+            self.assertFalse(text_cpu_args(8192,4))
+
     def test_light_profiles_and_pressure(self):
         for model in (MODEL,LARGER_MODEL):
             for mode in (t.AUTO,t.DEEP):

@@ -183,6 +183,8 @@ class Engine:
         self.running_threads = self.threads
         if self.resources and self.resources.load.pressure:
             self.running_threads = min(3,self.threads)
+        if self.model==q.PROFILE:
+            extra.extend(q.text_cpu_args(self.requested,self.running_threads))
         if self.batch in (4,6,8):
             batch=min(self.batch,3) if self.resources and self.resources.load.pressure else self.batch
             extra.extend(['--threads-batch',str(batch)])

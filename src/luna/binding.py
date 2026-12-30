@@ -76,6 +76,7 @@ def attest(e,revision,fds,props):
                 threads=e.running_threads,batch=int(args[args.index('--threads-batch')+1]) if '--threads-batch' in args else None,
                 thinking_off=reasoning=='off',thinking_default_off=reasoning=='off' or kwargs.get('enable_thinking') is False,
                 per_request_thinking=reasoning=='auto' and '--reasoning-budget' in args,
+                no_repack='--no-repack' in args,
                 confirmed=bool(backend and all(w['mapped'] or w['read_by_pid'] for w in weights)))
 
 def check(e):
