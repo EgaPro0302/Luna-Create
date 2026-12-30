@@ -12,9 +12,9 @@ button:hover,button[aria-pressed=true]{background:#4c3772;border-color:#c5a5ff}
 #map button{border-left:3px solid #8ce2b9}#map button[data-kind=частично]{border-left-color:#f0bb70}#map button[data-kind=опыт]{border-left-color:#6fb7ff}
 @media(max-width:850px){main{grid-template-columns:1fr}#map button{padding:9px 3px;font-size:12px}}
 </style>
-<header><div><small>ASTRA　 /　 DEV21　 /　 ACTIVE_STEP</small><h1>Luna Brain</h1></div><button id="motion">Без анимации</button></header>
+<header><div><small>ASTRA　 /　 DEV25.1　 /　 ACTIVE_STEP</small><h1>Luna Brain</h1></div><button id="motion">Без анимации</button></header>
 <main><section id="map"><div id="moon">Luna Core</div></section><article aria-live="polite"><small id="state"></small><h2 id="title"></h2><strong id="scenario"></strong><p id="desc"></p><a id="src">Код</a><a id="test">Тест</a><a id="fixture" href="../benchmarks/desktop_p0.py">Эталон</a></article></main>
-<footer><span>Локальный снимок · 10 ветвей</span><div><a href="../docs/release/PROGRESS.md">Журнал</a><a href="../docs/release/NEXT.md">Дальше</a></div></footer>
+<footer><span>Локальный снимок · N_BRANCHES ветвей</span><div><a href="../docs/release/DEV25.1.md">Отчёт</a><a href="../docs/release/dev25.1/summary.md">Замеры</a><a href="../docs/release/PROGRESS.md">Журнал</a><a href="../docs/release/NEXT.md">Дальше</a></div></footer>
 <script>
 const data=/*branches*/,get=id=>document.getElementById(id)
 let reduced=matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -29,6 +29,6 @@ data.forEach(([title,k,test,scenario,desc,status],i)=>{
   get("src").href="../src/luna/"+k+".py";get("test").href="../"+test;get("fixture").hidden=k!=="inventory"
   if(!reduced)get("moon").animate([{opacity:.7},{opacity:1}],{duration:380})
  }
- if(i===2)b.click()
+ if(k==="metrics")b.click()
 })
 </script></html>
