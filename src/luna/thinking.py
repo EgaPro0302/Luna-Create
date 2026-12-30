@@ -38,6 +38,10 @@ def category(question,*,documents=False,review=False):
             return 'documents'
         if len(q)<160 and not re.search(r'\b(?:затем|сначала|после этого|почему|потом)\b',q):
             return 'simple'
+    if (len(q)<=110 and re.fullmatch(
+            r'(?:что такое|кто такой|дай определение|переведи (?:слово|фразу)|what is) [^;?!]{1,90}[?.!]*',q)
+            and not re.search(r'\b(?:затем|сначала|потом|докажи|реши|вычисли|сравни|обоснуй)\b',q)):
+        return 'simple'
     if ('```' in q or re.search(r'\b(?:traceback|debug|refactor|implement|отрефактори\w*|'
           r'отлад\w*|асимптоти\w*|реализу\w*|оптимизиру\w*|найди (?:баг|ошибк)\w*)\b',q)
           or (re.search(r'\b(?:код\w*|функци\w*|скрипт\w*|программ\w*|алгоритм\w*|'
@@ -128,7 +132,9 @@ def details(stats):
     mode=LABELS.get(row.get('thinking_mode'))
     if not mode:
         return ''
-    if row.get('thinking_observed'):
+    if row.get('empty_retry'):
+        text='После пустого ответа модель ответила в быстром режиме.'
+    elif row.get('thinking_observed'):
         text=f'Встроенное рассуждение · лимит {row["thinking_budget"]} токенов'
     elif row.get('thinking_requested'):
         text='Серверу передан запрос на рассуждение, отдельный поток не получен.'

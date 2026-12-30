@@ -18,7 +18,7 @@ from luna.storage import database
 
 class Modes(TestCase):
     def test_speed(self):
-        for q in ('Привет!', 'Где живёт панда?', 'Что такое Python?', 'Что такое код Морзе?',
+        for q in ('Привет!', 'Где живёт панда?', 'Что такое производная?', 'Что такое логика?', 'Что такое Python?', 'Что такое код Морзе?',
                   'Как называется столица Латвии?', 'Переведи слово «стол» на английский',
                   'Открой папку', 'Покажи ещё', 'Сколько всего файлов?', 'Сделай короче'):
             self.assertEqual(t.decide(t.AUTO,PROFILE,q).budget,0,q)
@@ -108,6 +108,7 @@ class Stream(TestCase):
         self.sent=[]
         self.templates=[]
         self.stop=False
+        self.cancel_on_empty=False
 
     def transport(self,request):
         payload=json.loads(request.content)
@@ -121,7 +122,9 @@ class Stream(TestCase):
         deltas=[]
         if payload['chat_template_kwargs']['enable_thinking']:
             deltas=[dict(reasoning_content='never-save-this'),dict(reasoning='private'),dict(content='\n')]
-        if not self.empty:
+        if self.cancel_on_empty:
+            self.stop=True
+        if not self.empty or (self.empty=='first' and len(self.sent)>1):
             deltas.extend([dict(content=v) for v in ['<thi','nk>hidden','</think>','Ни','на']])
         lines=[dict(choices=[dict(delta=d)]) for d in deltas]
         lines.append(dict(choices=[dict(delta={},finish_reason='stop')]))
@@ -187,9 +190,31 @@ class Stream(TestCase):
         with self.assertRaisesRegex(ValueError,'контекст'):
             self.ask(t.DEEP)
 
+    def test_one_fast_retry_after_finished_empty_thinking(self):
+        self.empty='first'
+        result=self.ask(t.DEEP)
+        self.assertEqual(''.join(self.visible),'Нина')
+        self.assertEqual([p['chat_template_kwargs']['enable_thinking'] for p in self.sent],[True,False])
+        self.assertEqual(self.sent[0]['messages'],self.sent[1]['messages'])
+        self.assertNotIn('grammar',self.sent[0])
+        self.assertIn('grammar',self.sent[1])
+        self.assertEqual(result['inference'][0]['state'],'empty')
+        self.assertTrue(result['inference'][1]['empty_retry'])
+        self.assertIn('быстром',t.details(result))
+
+    def test_cancelled_stream_never_retries(self):
+        self.empty=True
+        self.cancel_on_empty=True
+        self.ask(t.DEEP)
+        self.assertEqual(self.visible,[])
+        self.assertEqual(len(self.sent),1)
+        self.assertEqual(self.trace.inference[0]['state'],'cancelled')
+        self.assertIsNone(self.trace.ttft)
+
     def test_no_blank_success(self):
         self.empty=True
         with self.assertRaisesRegex(ValueError,'не вернула текст'):
             self.ask(t.DEEP)
         self.assertIsNone(self.trace.ttft)
         self.assertEqual(self.visible,[])
+        self.assertEqual(len(self.sent),2)
