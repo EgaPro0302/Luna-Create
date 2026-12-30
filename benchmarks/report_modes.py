@@ -40,9 +40,9 @@ def read(path):
         samples=[r for r in rows if r['kind']=='load' and start['at']<=r['at']<=row['at']]
         check(not any(s['pressure'] for s in samples),'Resource pressure')
         timing=row['timings']
-        check(0<(row['first'] or float('inf'))<=row['elapsed'] and row['stop']=='stop','No complete visible answer')
+        check(0<(row['first'] or float('inf'))<=row['elapsed'] and row['stop'] in ('stop','length'),'No visible answer or unsupported finish')
         yield dict(profile=profile,arm=arm,build=row['build'],run=row['run_id'],case=row['case'],
-                   first_s=round(row['first'],5),full_s=round(row['elapsed'],5),answer=row['output'],correct=row['exact'],
+                   first_s=round(row['first'],5),full_s=round(row['elapsed'],5),answer=row['output'],correct=row['exact'] and row['stop']=='stop',finish=row['stop'],
                    prompt=row['usage']['prompt_tokens'],cached=row['usage'].get('prompt_tokens_details',{}).get('cached_tokens',0),
                    predicted=timing['predicted_n'],decode_ms=timing['predicted_ms'],reasoning_chunks=row['reasoning_chunks'],
                    cpu_s=round(row['cpu_s'],3),pauses=row['pauses'],samples=len(samples),
@@ -72,7 +72,7 @@ def summarize(rows):
            elapsed_s=round(wall,3),cpu_s=round(cpu,2),cores=round(cpu/wall,3),
            system_cpu_pct=round(sum((r['cpu_percent'] or 0)*r['samples'] for r in data)/samples,2) if samples else None,
            peak_pss_mib=max((r['peak_pss_mib'] or 0) for r in data),peak_temp_c=max((r['peak_temp_c'] or 0) for r in data),
-           soft_pauses=sum(r['pauses'] for r in data),observed=sum(r['reasoning_chunks']>0 for r in data),
+           truncated=sum(r['finish']=='length' for r in data),soft_pauses=sum(r['pauses'] for r in data),observed=sum(r['reasoning_chunks']>0 for r in data),
            decode_tps=round(1000*sum(max(0,r['predicted']-1) for r in data)/decode,3) if decode else None))
     return summary
 
