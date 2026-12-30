@@ -41,6 +41,7 @@ class DesktopInventory:
                                   accepted=0,complete=False,reason='access',order='name',
                                   unsafe=0,filtered=0,extension=spec.extension)
         self.shown = ()
+        self.labels = self.displayed = ()
         self.query = question
         e = self.engine
         self.selection = ()
@@ -74,9 +75,13 @@ class DesktopInventory:
         unit = re.sub(r'подпап\w*|вложенных папках|в этой папке','',q)
         dirs = not overview and not ext and (folder or 'проект' in q or
             not sub and 'файл' not in unit and re.search(r'папк|папок',unit))
+        launchers = not overview and not search and not ext and bool(re.search(r'\bярлык(?:и|ов)\b',q))
         files = not overview and not dirs and ('файл' in q and ('папк' not in unit or sub) or ext or term)
+        if launchers and (dirs or files):
+            dirs = files = launchers = False
+        totals = dict(file=0,folder=0,launcher=0,link=0)
         action = 'search_files' if recursive else 'list_directory'
-        trace.update(operation=action,recursive=recursive,kind='folder' if dirs else 'file' if files else 'object')
+        trace.update(operation=action,recursive=recursive,kind='folder' if dirs else 'file' if files else 'launcher' if launchers else 'object')
         generation = e.access.generation
         if e.access.preset in ('read','deny') and not e.access.allows(root,action):
             raise ValueError('Нет разрешения на список файлов в этой папке.')
@@ -165,11 +170,13 @@ class DesktopInventory:
                             with directory(fd,[name]) as child:
                                 walk(child,prefix+name+'/',depth+1)
                         if not is_dir and (not stat.S_ISREG(info.st_mode) or info.st_nlink!=1):
+                            if stat.S_ISLNK(info.st_mode):
+                                totals['link'] += 1  # No name, target, or followable receipt.
                             trace['unsafe'] += 1
                             continue
-                        if files and name.casefold().endswith('.desktop'):
-                            continue
-                        if (dirs and not is_dir) or (files and is_dir) or needle not in name.casefold():
+                        kind = 'folder' if is_dir else 'launcher' if name.casefold().endswith('.desktop') else 'file'
+                        totals[kind] += 1
+                        if trace['kind'] not in ('object',kind) or needle not in name.casefold():
                             continue
                         if folder and q.startswith('есть ли') and needle!=name.casefold():
                             continue
@@ -199,7 +206,7 @@ class DesktopInventory:
                     if not os.path.samestat(os.fstat(base),os.fstat(current)):
                         incomplete('changed')
         seen = min(5000,5000-remaining)
-        trace.update(seen=seen,accepted=len(rows),filtered=max(0,seen-len(rows)-trace['unsafe']),complete=not skipped)
+        trace.update(totals=totals,seen=seen,accepted=len(rows),filtered=max(0,seen-len(rows)-trace['unsafe']),complete=not skipped)
         if skipped:
             e.access.record('Список рабочего стола',str(root),'Неполный обход')
             reason = dict(limit='достигнут предел 5000 записей',depth='превышена глубина 8',
@@ -217,8 +224,18 @@ class DesktopInventory:
                 result += ' '+rows[0][0]
             return result
         if not overview and re.search(r'\b(?:сколько|количество)\b',q):
-            if ext:
+            if files:
                 self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
+            else:
+                self.labels = tuple(name+('/' if folder else '') for name,folder,_,_ in rows)
+            if not names and not recursive and not search and trace['kind']=='object' and 'объект' in q:
+                n=len(rows)+totals['link']
+                trace['aggregate_total']=n
+                if 'только число' in q:
+                    return str(n)
+                return (f"Всего объектов на столе без скрытых — {n}. "
+                        f"Файлов — {totals['file']}, папок — {totals['folder']}, "
+                        f"ярлыков — {totals['launcher']}, символических ссылок — {totals['link']}.")
             return str(len(rows))
         if 'измен' in q and 'последн' in q or recent_request(question):
             trace['order'] = 'mtime'
@@ -236,15 +253,29 @@ class DesktopInventory:
         full = re.search(r'\b(?:все (?:файлы|папки)|видишь|видите|можешь увидеть)\b',q)
         limit = 5000 if full or spec.numbered or ext and re.search(r'\b(?:только|все)\b',q) else 5 if compact and len(rows)>12 else 100
         shown = rows[pick] if pick else rows[:limit]
-        if not overview and all(not row[1] for row in rows):
+        if files and not overview:
+            # Only files can carry a receipt. Folders and launchers are labels.
             self.selection = tuple(Receipt(root,'/'.join(names+[name]),rev) for name,_,rev,_ in rows)
             self.shown = self.selection[pick] if pick else self.selection[:limit]
+        elif not overview:
+            self.labels = tuple(name+('/' if folder else '') for name,folder,_,_ in rows)
+            self.displayed = self.labels[pick] if pick else self.labels[:limit]
         trace.update(displayed=len(shown),limit=limit)
         if pick and not shown:
             return f'Такого номера нет. Всего в списке — {len(rows)}.'
         labels = [name+('/' if folder else '')+suffix for name,folder,_,suffix in shown]
+        summary = ''
+        if (files and not names and not recursive and not search and not ext and
+                (totals['folder'] or totals['launcher'] or totals['link'])):
+            summary = f"Отдельно на столе папок — {totals['folder']}, ярлыков — {totals['launcher']}"
+            if totals['link']:
+                summary += f", символических ссылок — {totals['link']}"
+            summary += '.\n'
         if spec.numbered and labels:
-            return '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
+            ordered = '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
+            if 'нумерованн' in q or 'только' in q:
+                return ordered
+            return f'Всего — {len(rows)}. Порядок по имени.\n'+summary+ordered
         if overview or detail:
             title = 'Файловая система · '+str(root.joinpath(*names))+'\n'
         elif dirs and 'проект' in q:
@@ -254,8 +285,9 @@ class DesktopInventory:
         if not pick and len(shown)<len(rows):
             trace['preview'] = True
             preview = '\n'.join(f'{i}. {label}' for i,label in enumerate(labels,1))
-            return (title+f'Показаны {len(shown)} из {len(rows)} по имени.\n'+preview+
-                    ('\nЧтобы раскрыть список, скажи «Покажи все».' if files else ''))
+            order = 'по дате изменения' if trace['order']=='mtime' else 'по имени'
+            return (title+f'Показаны {len(shown)} из {len(rows)} {order}.\n'+summary+preview+
+                    '\nЧтобы раскрыть список, скажи «Покажи все».')
         if not title and not pick and files and 1<=len(labels)<=12 and 'только' not in q and not full:
             n = len(labels)
             if recursive or names:
@@ -283,16 +315,17 @@ def grouped(engine,key,text,cancelled):
     from .task_state import directory_revision
     from .desk_query import parse
     q=' '.join(text.lower().replace('ё','е').split()).strip(' !?.')
-    initial=('на рабочем столе' in q and re.search(r'\bпап(?:ки|ок)\b',q)
-             and re.search(r'\bфайл(?:ы|ов)\b',q) and not re.search(r'подпап|в папке|сколько|только|кроме|без |по имени|сначала',q)
+    initial=(re.search(r'на (?:моем )?рабочем столе',q) and re.search(r'\bпап(?:ки|ок)\b',q)
+             and re.search(r'\bфайл(?:ы|ов)\b',q) and not re.search(r'ярлык|подпап|в папке|сколько|только|кроме|без |по имени|сначала',q)
              and re.match(r'(?:покажи|расскажи|перечисли|назови|что|какие)\b',q)
              and not re.search(r'открой|запусти|создай|удали|окна|приложени',q)
              and not any((parse(q).visual,parse(q).extension,parse(q).deep)))
-    scope=r'(?:среди них|из них|в этом списке)'
-    archives=re.fullmatch(rf'(?:а )?(?:сколько {scope} (?:архивов|(?:[—–-] )?архивы)|'
-                          rf'сколько архивов {scope}|архивов {scope} сколько)',q)
-    expand=q in ('покажи еще','раскрой список','покажи все')
+    from .selection import archive_count, continuation
+    archives=archive_count(q)
+    expand=continuation(q) or q=='покажи все'
     previous=engine.groups.pop(key,None)
+    if archives and not previous and engine.selections.get(key):
+        return
     if not initial and not archives and not (expand and previous):
         return
     if not engine.desktop or not engine.access:
@@ -310,15 +343,15 @@ def grouped(engine,key,text,cancelled):
         if revision is not None and revision!=directory_revision(engine):
             raise ValueError('Каталог изменился. Запроси список заново.')
         previous=(engine.access.generation,revision,folders,files,False)
-    elif not previous or revision is None or previous[:2]!=(engine.access.generation,revision):
+    elif (not previous or previous[:2]!=(engine.access.generation,revision)
+          or revision is None and engine.access.preset!='custom'):
         engine.outcome='waiting'
         return 'Нет актуального списка с тем же доступом. Показать папки и файлы заново?'
     if cancelled():
         raise InterruptedError
     _,_,folders,files,subset=previous
     archives=bool(archives or subset)
-    if revision is not None:
-        engine.groups[key]=(*previous[:4],archives)
+    engine.groups[key]=(*previous[:4],archives)
     if archives:
         names=tuple(n for n in files if n.casefold().endswith(ARCHIVES))
         groups=[('Архивы',names)]

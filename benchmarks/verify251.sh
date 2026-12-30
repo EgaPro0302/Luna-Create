@@ -11,7 +11,7 @@ unset LUNA_SYNTHETIC LUNA_COMPARE LUNA_PREFIX_LAB LUNA_ROI_LAB LUNA_WORD_LAB LUN
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 py=.venv/bin/python
 "$py" -m unittest discover -s tests
-for test in queue25 queue251 permission_gui math_gui requests_gui p0_gui desk_gui astra_input; do
+for test in queue25 queue251 permission_gui math_gui requests_gui p0_gui desktop_pages_gui desk_gui astra_input; do
     echo "Qt offscreen · $test"
     timeout 45 "$py" "tests/$test.py"
 done

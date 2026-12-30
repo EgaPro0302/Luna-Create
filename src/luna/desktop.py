@@ -314,6 +314,9 @@ class DesktopAgent:
             if partial:
                 partial('\n\n'.join(sections)+'\n\n')
                 sections.clear()
+            if self.engine.screen is None:
+                self.engine.outcome='partial'
+                return '\n\n'.join(sections+['Наблюдение за экраном выключено.'])
             try:
                 from .vision import StaleFrame
                 session=self.engine.screen.stop_event

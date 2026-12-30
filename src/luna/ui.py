@@ -949,7 +949,7 @@ class Window(QWidget):
             QMessageBox.information(self,title,body)
             return
         if url.toString()=='expand:files' and not self.job and not self.paths() and not self.input.toPlainText().strip():
-            self.input.setPlainText('Покажи ещё')
+            self.input.setPlainText('Раскрой список')
             self.send()
             return
         if url.scheme() in ('https','http'):

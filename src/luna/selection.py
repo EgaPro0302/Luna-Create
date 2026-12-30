@@ -1,5 +1,5 @@
 """Session-only references to entries in the last displayed order."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 from .file_tools import inspect
@@ -14,6 +14,11 @@ class NamesOnly:
     names: tuple[str,...]
     generation: int
     shown: tuple = ()
+    kind: str = 'file'
+    # For labels with a standing grant, revalidate on use. A one-time grant
+    # must never trigger another directory traversal.
+    refresh_query: str = ''
+    aggregate_total: int | None = None
 
 
 def positive(value):
@@ -124,9 +129,84 @@ def fresh(engine,entries,cancelled,*,aggregate=False):
 
 
 def snapshot(inventory):
-    if inventory.selection and inventory.once is not None:
-        return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once,tuple(item.path for item in inventory.shown))
-    return Listing(inventory.query,inventory.selection,inventory.shown,inventory.engine.access.generation)
+    generation = inventory.engine.access.generation
+    if inventory.trace.get('kind')!='file':
+        return NamesOnly(inventory.labels,generation,inventory.displayed,
+                         inventory.trace.get('kind','object'),inventory.query if inventory.once is None else '',
+                         inventory.trace.get('aggregate_total'))
+    if inventory.once is not None:
+        return NamesOnly(tuple(entry.path for entry in inventory.selection),inventory.once,
+                         tuple(item.path for item in inventory.shown))
+    return Listing(inventory.query,inventory.selection,inventory.shown,generation)
+
+
+def continuation(q):
+    if q in ('раскрой список','раскрой весь список','покажи остальные','покажи остаток',
+             'покажи все остальное','покажи оставшиеся','покажи остальные файлы','покажи полный список'):
+        return 'all' if q.startswith(('раскрой','покажи полный')) else 'rest'
+    if re.fullmatch(r'(?:(?:а|и|давай) )?(?:(?:покажи |давай )?еще|продолжи список|'
+                    r'продолжай список|следующая страница|покажи дальше)(?:,? пожалуйста)?',q):
+        return 'next'
+
+
+def archive_count(q):
+    scope = r'(?:среди них|из них|в этом списке)'
+    return re.fullmatch(rf'(?:а )?(?:сколько {scope} (?:архивов|(?:[—–-] )?архивы)|'
+                        rf'сколько архивов {scope}|архивов {scope} сколько)',q)
+
+
+def check_labels(engine,listing,cancelled):
+    if cancelled():
+        raise InterruptedError
+    if not engine.access or listing.generation!=engine.access.generation:
+        raise ValueError('Доступ изменился. Запроси список заново.')
+    if listing.refresh_query:
+        inv=engine.desktop.inventory
+        if not engine.access.allows(inv.root,'list_directory'):
+            raise ValueError('Нет разрешения на список файлов.')
+        inv.list(listing.refresh_query,cancelled)
+        if not inv.trace['complete'] or inv.once is not None or inv.labels!=listing.names:
+            raise ValueError('Список изменился. Запроси список заново.')
+    elif engine.access.preset!='custom':
+        raise ValueError('Доступ изменился. Запроси список заново.')
+    return listing.names
+
+
+def page(engine,key,listing,mode,cancelled):
+    if not isinstance(listing,(Listing,NamesOnly)):
+        raise ValueError('Уточни, какой список продолжить.')
+    if not engine.access or listing.generation!=engine.access.generation:
+        raise ValueError('Доступ изменился. Запроси список заново.')
+    if isinstance(listing,NamesOnly):
+        entries=names=check_labels(engine,listing,cancelled)
+        noun=dict(file='файлов',folder='папок',launcher='ярлыков',object='объектов')[listing.kind]
+    else:
+        entries=fresh(engine,listing,cancelled)
+        names=tuple(item.path for item in entries)
+        noun='файлов'
+    if cancelled():
+        raise InterruptedError
+    engine.receipts.pop(key,None)
+    engine.last_files.pop(key,None)
+    total=len(names)
+    if not total:
+        return 'В списке нет совпадений.'
+    start=0
+    if mode!='all' and listing.shown==entries[:len(listing.shown)]:
+        start=len(listing.shown)
+    if start==total:
+        return f'Весь список уже показан. Всего {noun} — {total}.'
+    stop=min(total,start+50) if mode=='next' else total
+    title=f'Всего {noun} — {total}.'
+    if start or stop<total:
+        title+=f' Показаны {start+1}–{stop}.'
+    answer=title+'\n'+'\n'.join(f'{i}. {name}' for i,name in enumerate(names[start:stop],start+1))
+    if stop<total:
+        answer+='\nЧтобы раскрыть список, скажи «Покажи все».'
+    if cancelled():
+        raise InterruptedError
+    engine.selections[key]=replace(listing,shown=entries[:stop])
+    return answer
 
 
 def previous_desktop_list(history):
@@ -141,6 +221,8 @@ def previous_desktop_list(history):
             return (route(q)==('inventory','') and 'файл' in q and
                     bool(re.search(r'\bстол(?:е)?\b',q)) and
                     not re.search(r'найди|папк|по названию|с именем|измен|[a-z][- ]файл',q))
+        if continuation(q) and reply[2] in ('','Источник · Локальные файлы'):
+            continue
         if not order_question(q):
             return False
     return False
@@ -195,10 +277,8 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
                     engine.receipts.pop(key,None)
                     engine.last_files.pop(key,None)
                     return 'Объект из прежнего списка изменился. Уточни текущий список.'
-        elif engine.access.preset=='custom':
-            names = listing.names
         else:
-            raise ValueError('Запроси список заново.')
+            names = check_labels(engine,listing,cancelled)
         if cancelled():
             raise InterruptedError
         engine.receipts.pop(key,None)
@@ -239,26 +319,38 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
     reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
     count = re.fullmatch(r'(?:а )?сколько (?:их|всего|там)(?: всего| файлов)?',q)
     all_names = re.fullmatch(r'(?:а )?(?:покажи|назови|перечисли)(?: теперь)? (?:все|все имена|весь список)',q)
-    expand = q in ('покажи еще','раскрой список')
-    if expand:
-        listing=engine.selections.get(key)
-        if not isinstance(listing,Listing) or listing.generation!=engine.access.generation:
-            raise ValueError('Запроси список файлов заново.')
-        items=fresh(engine,listing,cancelled)
-        engine.selections[key]=Listing(listing.query,items,items,listing.generation)
-        return f'Всего файлов — {len(items)}\n'+'\n'.join(f'{i}. {item.path}' for i,item in enumerate(items,1))
-    explicit = re.search(r'из этих (?:\*?\.)?(txt|pdf)\b',q)
-    if not (count or all_names or reading or explicit or order_question(q)):
+    expand = continuation(q)
+    archives = archive_count(q)
+    if expand and q not in ('покажи еще','раскрой список') and key not in engine.selections and not previous_desktop_list(history):
         return
-    pick = slice(None) if count or all_names else position(q)
+    explicit = re.search(r'из этих (?:\*?\.)?(txt|pdf)\b',q)
+    if not (expand or archives or count or all_names or reading or explicit or order_question(q)):
+        return
+    pick = slice(None) if expand or archives or count or all_names else position(q)
     if pick is None or 'измен' in q or 'папк' in q or 'папок' in q:
         return
     entries = engine.selections.get(key)
     if (entries is None and not reading and engine.desktop and 'из них' not in q and previous_desktop_list(history)):
         # Rebuild only a plain desktop list using today's permissions, never replay a turn.
         inventory = engine.desktop.inventory
-        inventory.list('Какие файлы на рабочем столе?',cancelled)
+        answer=inventory.list('Какие файлы на рабочем столе?',cancelled)
+        if not inventory.trace['complete']:
+            return answer
         entries = engine.selections[key] = snapshot(inventory)
+        if expand:
+            # Nothing from the old reply is trusted, including its offset.
+            expand='all'
+    if expand:
+        return page(engine,key,entries,expand,cancelled)
+    if archives:
+        from .inventory import ARCHIVES
+        if isinstance(entries,NamesOnly):
+            names=check_labels(engine,entries,cancelled)
+        elif isinstance(entries,Listing):
+            names=(item.path for item in fresh(engine,entries,cancelled))
+        else:
+            raise ValueError('Уточни, в каком списке считать архивы.')
+        return str(sum(name.casefold().endswith(ARCHIVES) for name in names))
     if explicit:
         from .desk_query import parse
         if not isinstance(entries,Listing) or parse(entries.query).extension!=explicit[1]:
@@ -284,12 +376,13 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         if count:
             return str(len(entries))
     if isinstance(entries,NamesOnly):
-        if reading or engine.access.generation!=entries.generation or engine.access.preset!='custom':
+        if reading:
             raise ValueError('Для этого действия нужен доступ к файлам. Запроси список заново.')
+        check_labels(engine,entries,cancelled)
         if count:
-            return str(len(entries.names))
+            return str(entries.aggregate_total if entries.aggregate_total is not None else len(entries.names))
         if all_names:
-            engine.selections[key] = NamesOnly(entries.names,entries.generation,entries.names)
+            engine.selections[key] = replace(entries,shown=entries.names)
         chosen = (entries.shown if referred else entries.names)[pick]
         if not chosen:
             raise ValueError('Такого номера в списке нет.')
