@@ -1,0 +1,8 @@
+0.3.0.dev26 firefox {'firefox': 1, 'active_firefox': False, 'bridge': False} 2.091
+["открой браузер", 0.59, "ok", {"firefox": 1, "active_firefox": true, "bridge": false}, "Источник · Браузер и медиа", "Активно · firefox"]
+["найди ВК и зайди по первой ссылке", 1.48, "waiting", {"firefox": 1, "active_firefox": true, "bridge": false}, "Источник · Браузер и медиа", "Адрес передан · firefox. Загрузка не проверена. Нет связи с расширением Luna Astra. Подключи локальный хост и расширение в Firefox"]
+["теперь сделай вкладку активной", 0.032, "waiting", {"firefox": 1, "active_firefox": true, "bridge": false}, "Источник · Браузер и медиа", "Нет сохранённого идентификатора вкладки Firefox. Выбери её вручную."]
+["вернись на предыдущую", 0.026, "waiting", {"firefox": 1, "active_firefox": true, "bridge": false}, "Источник · Браузер и медиа", "Нет сохранённого идентификатора вкладки Firefox. Выбери её вручную."]
+["открой через фаер фокс", 0.424, "ok", {"firefox": 1, "active_firefox": true, "bridge": false}, "Источник · Браузер и медиа", "Активно · firefox"]
+WARNING:root:Request failed: ValueError
+["открой через Chromium", 0.336, "error", {"firefox": 1, "active_firefox": true, "bridge": false}, "", "chromium · Приложение не установлено в системном каталоге."]

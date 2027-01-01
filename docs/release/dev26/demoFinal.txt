@@ -1,0 +1,19 @@
+qt.qpa.services: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: App info not found for 'LunaCheckDemo'")
+qt.accessibility.atspi: AtSpiAdaptor::applicationInterface does not implement "GetApplicationBusAddress" "/org/a11y/atspi/accessible/root"
+Покажу, как я делаю в LunaCheckDemo ok 0.13 Демонстрация · LunaCheckDemo. Меняй один флажок и нажимай «Записать шаг».
+qt.accessibility.atspi: AtSpiAdaptor::applicationInterface does not implement "GetApplicationBusAddress" "/org/a11y/atspi/accessible/root"
+Запиши шаг демонстрации ok 0.102 1. Line numbers → вкл
+Пауза демонстрации paused 0.001 Демонстрация приостановлена.
+qt.accessibility.atspi: AtSpiAdaptor::applicationInterface does not implement "GetApplicationBusAddress" "/org/a11y/atspi/accessible/root"
+Продолжи демонстрацию ok 0.096 Изменения за время паузы исключены.
+qt.accessibility.atspi: AtSpiAdaptor::applicationInterface does not implement "GetApplicationBusAddress" "/org/a11y/atspi/accessible/root"
+Заверши демонстрацию ok 0.096 1. Line numbers → вкл
+Проверь шаги и скажи «Сохрани приём Название».
+Сохрани приём Строки ok 0.001 Сохранила проверенные шаги.
+qt.accessibility.atspi: AtSpiAdaptor::applicationInterface does not implement "GetApplicationBusAddress" "/org/a11y/atspi/accessible/root"
+qt.accessibility.atspi: AtSpiAdaptor::applicationInterface does not implement "GetApplicationBusAddress" "/org/a11y/atspi/accessible/root"
+qt.accessibility.atspi: AtSpiAdaptor::applicationInterface does not implement "GetApplicationBusAddress" "/org/a11y/atspi/accessible/root"
+Повтори приём Строки ok 0.681 Проверено настроек · 1.
+Удали приём Строки ok 0.009 Приём удалён.
+Повтори приём Строки not_found 0.0 Такого приёма нет.
+PASS

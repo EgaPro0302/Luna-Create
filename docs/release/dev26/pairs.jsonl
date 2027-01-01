@@ -1,0 +1,595 @@
+{"trial": "abort-base2-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 4.986149584487531, "mem": 10866733056, "pss_kb": 8850, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 5.188284518828457, "mem": 10884763648, "pss_kb": 8850, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 12.219451371571077, "mem": 10843242496, "pss_kb": 84778, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 9.333333333333337, "mem": 10876837888, "pss_kb": 124007, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 10.59782608695652, "mem": 10909835264, "pss_kb": 124015, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 10.743801652892559, "mem": 10918666240, "pss_kb": 124023, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 11.325966850828728, "mem": 10909765632, "pss_kb": 124023, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 12.121212121212121, "mem": 10908438528, "pss_kb": 124031, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 11.813186813186816, "mem": 10912321536, "pss_kb": 124035, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 10.497237569060768, "mem": 10911215616, "pss_kb": 124035, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 12.05479452054794, "mem": 10903121920, "pss_kb": 124039, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 12.672176308539939, "mem": 10832072704, "pss_kb": 229824, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 11.475409836065575, "mem": 10820722688, "pss_kb": 231296, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 10.439560439560436, "mem": 10827550720, "pss_kb": 1261756, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 15.508021390374328, "mem": 10699337728, "pss_kb": 3436404, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 24.473684210526315, "mem": 10739924992, "pss_kb": 3495424, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 29.695431472081214, "mem": 10699771904, "pss_kb": 3522564, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 78.0, "gpu_temp": null, "gpu": null, "cpu": 21.98952879581152, "mem": 10679263232, "pss_kb": 3539298, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 78.0, "gpu_temp": null, "gpu": null, "cpu": 33.842239185750635, "mem": 10686357504, "pss_kb": 3539306, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 78.0, "gpu_temp": null, "gpu": null, "cpu": 34.72906403940886, "mem": 10686984192, "pss_kb": 3539314, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 38.32923832923832, "mem": 10652819456, "pss_kb": 3539314, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 34.114583333333336, "mem": 10651054080, "pss_kb": 3539318, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 35.45918367346938, "mem": 10581561344, "pss_kb": 3590778, "pressure": false}
+{"trial": "abort-base2-1", "profile": "Luna Max", "version": "0.3.0.dev25.1", "ready": true, "cold": 6.507382988000018, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1091, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0357, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0341, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 26.356589147286826, "mem": 10611281920, "pss_kb": 3634893, "pressure": false}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0387, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0366, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0511, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0642, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0305, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0271, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0242, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 55.05589988089476, "temp": 78.0, "rss_mib": 3481.0}
+{"trial": "abort-base2-1", "kind": "load", "temp": 72.0, "gpu_temp": null, "gpu": null, "cpu": 17.70573566084788, "mem": 10597175296, "pss_kb": 3635431, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 72.0, "gpu_temp": null, "gpu": null, "cpu": 32.48081841432226, "mem": 10627629056, "pss_kb": 3589058, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 72.0, "gpu_temp": null, "gpu": null, "cpu": 46.596858638743456, "mem": 10623393792, "pss_kb": 3589894, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 72.0, "gpu_temp": null, "gpu": null, "cpu": 33.91959798994974, "mem": 10627653632, "pss_kb": 3589894, "pressure": false}
+{"trial": "abort-base2-1", "kind": "load", "temp": 85.0, "gpu_temp": null, "gpu": null, "cpu": 34.35897435897436, "mem": 10633244672, "pss_kb": 3589144, "pressure": true}
+{"trial": "abort-base2-1", "kind": "abort", "reason": "pressure or lost monitor"}
+{"trial": "abort-base2-1", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 1.4072, "first_token": 1.4044023659999993, "stop": null, "calls": 1, "result": "error", "verified": false, "cpu": 289.0716530463724, "temp": 72.0, "rss_mib": 3541.5}
+{"trial": "abort-base2-1", "peak_parent_kib": 152012, "peak_child_kib": 3506580}
+{"trial": "abort-base2-1", "kind": "process", "elapsed": 8.702467016000014, "cpu_seconds": 18.634796}
+{"trial": "abort-base2-1", "kind": "end", "duration": 10.012861180999948, "aborted": true}
+{"trial": "pair-base0-1", "kind": "load", "temp": 48.0, "gpu_temp": null, "gpu": null, "cpu": 3.6111111111111094, "mem": 10975096832, "pss_kb": 8846, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 48.0, "gpu_temp": null, "gpu": null, "cpu": 10.327455919395467, "mem": 10932559872, "pss_kb": 80390, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 48.0, "gpu_temp": null, "gpu": null, "cpu": 10.723860589812329, "mem": 10871631872, "pss_kb": 124016, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 12.261580381471394, "mem": 10890596352, "pss_kb": 124024, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 11.538461538461542, "mem": 10890625024, "pss_kb": 124028, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 12.362637362637363, "mem": 10828750848, "pss_kb": 190896, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 13.736263736263732, "mem": 10576003072, "pss_kb": 1503576, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 53.0, "gpu_temp": null, "gpu": null, "cpu": 15.200000000000003, "mem": 10255040512, "pss_kb": 1845260, "pressure": false}
+{"trial": "pair-base0-1", "profile": "Luna Lite", "version": "0.3.0.dev25.1", "ready": true, "cold": 2.2297910180000144, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "kind": "load", "temp": 53.0, "gpu_temp": null, "gpu": null, "cpu": 18.085106382978722, "mem": 9956831232, "pss_kb": 2124989, "pressure": false}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1611, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.044, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0351, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0416, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0381, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0422, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0528, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "kind": "load", "temp": 53.0, "gpu_temp": null, "gpu": null, "cpu": 23.78048780487805, "mem": 9925316608, "pss_kb": 2131966, "pressure": false}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0245, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0225, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0254, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 27.821522309711288, "mem": 9886232576, "pss_kb": 2185249, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 34.693877551020414, "mem": 9885523968, "pss_kb": 2185253, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 33.06666666666666, "mem": 9884323840, "pss_kb": 2185257, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 34.48275862068966, "mem": 9880989696, "pss_kb": 2185261, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 65.0, "gpu_temp": null, "gpu": null, "cpu": 33.93782383419689, "mem": 9886425088, "pss_kb": 2184383, "pressure": false}
+{"trial": "pair-base0-1", "kind": "load", "temp": 65.0, "gpu_temp": null, "gpu": null, "cpu": 38.44155844155844, "mem": 9843765248, "pss_kb": 2184383, "pressure": false}
+{"trial": "pair-base0-1", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 1.9761, "first_token": 1.8682432300000755, "stop": 0.1078, "calls": 1, "result": "stop", "verified": true, "cpu": 0, "temp": 48.0, "rss_mib": 99.4}
+{"trial": "pair-base0-1", "peak_parent_kib": 151832, "peak_child_kib": 2058012}
+{"trial": "pair-base0-1", "kind": "process", "elapsed": 5.078815129999953, "cpu_seconds": 10.608717}
+{"trial": "pair-base0-1", "kind": "end", "duration": 5.385704180999937, "aborted": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 51.0, "gpu_temp": null, "gpu": null, "cpu": 4.958677685950407, "mem": 10897633280, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 51.0, "gpu_temp": null, "gpu": null, "cpu": 10.48593350383632, "mem": 10857844736, "pss_kb": 82033, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 51.0, "gpu_temp": null, "gpu": null, "cpu": 11.436170212765962, "mem": 10821115904, "pss_kb": 124037, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 51.0, "gpu_temp": null, "gpu": null, "cpu": 10.410958904109592, "mem": 10821115904, "pss_kb": 124045, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 10.526315789473683, "mem": 10771185664, "pss_kb": 188606, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 10.655737704918034, "mem": 10663837696, "pss_kb": 1381338, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 12.299465240641716, "mem": 10176102400, "pss_kb": 1858386, "pressure": false}
+{"trial": "pair-base0-2", "profile": "Luna Lite", "version": "0.3.0.dev25.1", "ready": true, "cold": 1.8576144830000203, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 18.292682926829272, "mem": 9885220864, "pss_kb": 2134150, "pressure": false}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1201, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0621, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0607, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0582, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0524, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0506, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 21.739130434782606, "mem": 9883439104, "pss_kb": 2135687, "pressure": false}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0351, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0341, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0255, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0264, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 23.298429319371728, "mem": 9824391168, "pss_kb": 2189759, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 34.98694516971279, "mem": 9822638080, "pss_kb": 2189763, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 35.18518518518518, "mem": 9844363264, "pss_kb": 2189764, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 33.684210526315795, "mem": 9843343360, "pss_kb": 2189772, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 35.63829787234043, "mem": 9853022208, "pss_kb": 2188138, "pressure": false}
+{"trial": "pair-base0-2", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 34.5360824742268, "mem": 9853628416, "pss_kb": 2188142, "pressure": false}
+{"trial": "pair-base0-2", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 1.8441, "first_token": 1.7293553350000366, "stop": 0.1148, "calls": 1, "result": "stop", "verified": true, "cpu": 0, "temp": 51.0, "rss_mib": 99.1}
+{"trial": "pair-base0-2", "peak_parent_kib": 152100, "peak_child_kib": 2061732}
+{"trial": "pair-base0-2", "kind": "process", "elapsed": 4.619901185000003, "cpu_seconds": 9.989631}
+{"trial": "pair-base0-2", "kind": "end", "duration": 4.928826404000006, "aborted": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 4.143646408839774, "mem": 10622103552, "pss_kb": 8862, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 16.28498727735369, "mem": 10586722304, "pss_kb": 78793, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 12.565445026178013, "mem": 10573488128, "pss_kb": 124034, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 11.813186813186816, "mem": 10574589952, "pss_kb": 124042, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.71428571428571, "mem": 10574680064, "pss_kb": 124046, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.439560439560436, "mem": 10575208448, "pss_kb": 124050, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.743801652892559, "mem": 10591703040, "pss_kb": 124058, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 12.08791208791209, "mem": 10531700736, "pss_kb": 194595, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 13.186813186813184, "mem": 10276716544, "pss_kb": 2586219, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 17.78975741239892, "mem": 10075443200, "pss_kb": 3003639, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 23.544973544973548, "mem": 10028265472, "pss_kb": 3160227, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 25.526315789473685, "mem": 10002272256, "pss_kb": 3320039, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 24.736842105263158, "mem": 9870143488, "pss_kb": 3449363, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 21.485411140583555, "mem": 9619415040, "pss_kb": 3800657, "pressure": false}
+{"trial": "pair-base1-1", "profile": "Luna Medium", "version": "0.3.0.dev25.1", "ready": true, "cold": 3.9707885130000022, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1286, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 15.926892950391647, "mem": 9601572864, "pss_kb": 3807980, "pressure": false}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0402, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0305, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0317, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0366, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.04, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0466, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0468, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0336, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0304, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 56.0, "rss_mib": 101.1}
+{"trial": "pair-base1-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 18.990384615384613, "mem": 9581342720, "pss_kb": 3807997, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 32.235294117647065, "mem": 9538600960, "pss_kb": 3877774, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 43.55670103092783, "mem": 9476960256, "pss_kb": 3877778, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 35.89743589743589, "mem": 9472327680, "pss_kb": 3877782, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 35.0253807106599, "mem": 9477074944, "pss_kb": 3876914, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 35.29411764705882, "mem": 9475973120, "pss_kb": 3876914, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 35.16209476309227, "mem": 9475833856, "pss_kb": 3876918, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 36.34085213032582, "mem": 9474035712, "pss_kb": 3876918, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 52.368421052631575, "mem": 9412984832, "pss_kb": 3876922, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 34.4559585492228, "mem": 9410994176, "pss_kb": 3876926, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 34.78260869565217, "mem": 9410048000, "pss_kb": 3876926, "pressure": false}
+{"trial": "pair-base1-1", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 36.269430051813465, "mem": 9395146752, "pss_kb": 3878686, "pressure": false}
+{"trial": "pair-base1-1", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 3.6415, "first_token": 3.4613294850000784, "stop": 0.1802, "calls": 1, "result": "stop", "verified": true, "cpu": 379.51244965397814, "temp": 75.0, "rss_mib": 3810.1}
+{"trial": "pair-base1-1", "peak_parent_kib": 154796, "peak_child_kib": 3748816}
+{"trial": "pair-base1-1", "kind": "process", "elapsed": 8.480165366000051, "cpu_seconds": 19.228801999999998}
+{"trial": "pair-base1-1", "kind": "end", "duration": 8.787428755000064, "aborted": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 7.734806629834257, "mem": 11038474240, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 13.989637305699487, "mem": 11037839360, "pss_kb": 71230, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 15.159574468085102, "mem": 11012481024, "pss_kb": 123989, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 12.46537396121884, "mem": 11013103616, "pss_kb": 123993, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 11.878453038674031, "mem": 11016830976, "pss_kb": 124001, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 14.7945205479452, "mem": 11014946816, "pss_kb": 124005, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 10.468319559228645, "mem": 11021717504, "pss_kb": 124009, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 11.325966850828728, "mem": 10963156992, "pss_kb": 194449, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 10.989010989010994, "mem": 10629324800, "pss_kb": 2584721, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 10.904255319148938, "mem": 10118029312, "pss_kb": 3087601, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 11.08179419525066, "mem": 9635930112, "pss_kb": 3573833, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 22.83464566929134, "mem": 9414504448, "pss_kb": 3843791, "pressure": false}
+{"trial": "pair-base1-2", "profile": "Luna Medium", "version": "0.3.0.dev25.1", "ready": true, "cold": 3.184734510999988, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1131, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0487, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0273, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0284, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0357, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 18.592964824120607, "mem": 9408233472, "pss_kb": 3850009, "pressure": false}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0412, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0348, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0329, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0396, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0271, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 60.0, "rss_mib": 101.7}
+{"trial": "pair-base1-2", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 31.362467866323907, "mem": 9376133120, "pss_kb": 3862534, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 37.66233766233766, "mem": 9321590784, "pss_kb": 3916982, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 34.375, "mem": 9322344448, "pss_kb": 3916986, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 78.0, "gpu_temp": null, "gpu": null, "cpu": 34.4559585492228, "mem": 9321869312, "pss_kb": 3916990, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 78.0, "gpu_temp": null, "gpu": null, "cpu": 35.84415584415584, "mem": 9330126848, "pss_kb": 3916114, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 78.0, "gpu_temp": null, "gpu": null, "cpu": 34.375, "mem": 9338163200, "pss_kb": 3916122, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 78.0, "gpu_temp": null, "gpu": null, "cpu": 36.31578947368421, "mem": 9334202368, "pss_kb": 3916122, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 79.0, "gpu_temp": null, "gpu": null, "cpu": 37.11340206185567, "mem": 9332400128, "pss_kb": 3916126, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 79.0, "gpu_temp": null, "gpu": null, "cpu": 35.1421188630491, "mem": 9339285504, "pss_kb": 3916126, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 79.0, "gpu_temp": null, "gpu": null, "cpu": 35.54987212276215, "mem": 9339400192, "pss_kb": 3916126, "pressure": false}
+{"trial": "pair-base1-2", "kind": "load", "temp": 79.0, "gpu_temp": null, "gpu": null, "cpu": 34.66334164588528, "mem": 9339400192, "pss_kb": 3916130, "pressure": false}
+{"trial": "pair-base1-2", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 3.6531, "first_token": 3.503813718999936, "stop": 0.1493, "calls": 1, "result": "stop", "verified": true, "cpu": 378.9942732632108, "temp": 76.0, "rss_mib": 3848.5}
+{"trial": "pair-base1-2", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 27.67624020887729, "mem": 10399035392, "pss_kb": 2259018, "pressure": false}
+{"trial": "pair-base1-2", "peak_parent_kib": 151488, "peak_child_kib": 3791332}
+{"trial": "pair-base1-2", "kind": "process", "elapsed": 7.6874423909999905, "cpu_seconds": 18.338753}
+{"trial": "pair-base1-2", "kind": "end", "duration": 7.994077019999963, "aborted": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 8.310249307479223, "mem": 11225554944, "pss_kb": 8849, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 5.578684429641967, "mem": 11225698304, "pss_kb": 8849, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 3.923205342237057, "mem": 11239309312, "pss_kb": 8849, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 7.7564637197664705, "mem": 11242754048, "pss_kb": 8849, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 4.666666666666663, "mem": 11241521152, "pss_kb": 8849, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 5.320033250207812, "mem": 11226755072, "pss_kb": 8849, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 4.829308909242302, "mem": 11239538688, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 5.2543786488740585, "mem": 11267166208, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 4.013377926421402, "mem": 11264778240, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 4.833333333333334, "mem": 11265601536, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.159733777038266, "mem": 11254726656, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 4.333333333333334, "mem": 11270074368, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.833333333333334, "mem": 11258519552, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 4.587155963302747, "mem": 11272110080, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.3261231281197965, "mem": 11271401472, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 6.661115736885925, "mem": 11259887616, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.904405652535326, "mem": 11269025792, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 4.488778054862841, "mem": 11266609152, "pss_kb": 8853, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.71428571428571, "mem": 11219636224, "pss_kb": 69359, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 11.634349030470915, "mem": 11164422144, "pss_kb": 123998, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.989010989010994, "mem": 11163668480, "pss_kb": 124006, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 10.497237569060768, "mem": 11163676672, "pss_kb": 124010, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 10.655737704918034, "mem": 11163676672, "pss_kb": 124014, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 10.684931506849315, "mem": 11163910144, "pss_kb": 124018, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 10.655737704918034, "mem": 11163656192, "pss_kb": 124022, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 10.439560439560436, "mem": 11163918336, "pss_kb": 124022, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 11.570247933884293, "mem": 11064123392, "pss_kb": 230758, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 11.202185792349727, "mem": 11063599104, "pss_kb": 293038, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 32.9700272479564, "mem": 10714660864, "pss_kb": 3520437, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 24.289405684754517, "mem": 10703802368, "pss_kb": 3537743, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 34.35114503816794, "mem": 10700529664, "pss_kb": 3539351, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 35.0, "mem": 10688679936, "pss_kb": 3539355, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 34.02597402597402, "mem": 10680426496, "pss_kb": 3539359, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 33.59375, "mem": 10679918592, "pss_kb": 3539359, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 33.854166666666664, "mem": 10679664640, "pss_kb": 3539363, "pressure": false}
+{"trial": "pair-base2-1", "profile": "Luna Max", "version": "0.3.0.dev25.1", "ready": true, "cold": 5.339376293999976, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 29.73684210526316, "mem": 10579755008, "pss_kb": 3628335, "pressure": false}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1135, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0343, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0347, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0343, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0394, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0437, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 19.693094629156004, "mem": 10565427200, "pss_kb": 3634167, "pressure": false}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0376, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.055, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0287, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.025, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.138365619108534, "temp": 75.0, "rss_mib": 3481.1}
+{"trial": "pair-base2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 23.797468354430386, "mem": 10575785984, "pss_kb": 3588923, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 33.41772151898734, "mem": 10576125952, "pss_kb": 3589966, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 34.35114503816794, "mem": 10576297984, "pss_kb": 3589970, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 36.57289002557545, "mem": 10575028224, "pss_kb": 3589974, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 34.605597964376585, "mem": 10590887936, "pss_kb": 3588345, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 34.97409326424871, "mem": 10603323392, "pss_kb": 3588349, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 34.196891191709845, "mem": 10602516480, "pss_kb": 3588349, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 35.732009925558316, "mem": 10603315200, "pss_kb": 3588353, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 31.770833333333336, "mem": 10542505984, "pss_kb": 3639813, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 33.16195372750642, "mem": 10541486080, "pss_kb": 3639813, "pressure": false}
+{"trial": "pair-base2-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 32.38341968911917, "mem": 10502348800, "pss_kb": 3691277, "pressure": false}
+{"trial": "pair-base2-1", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 3.7714, "first_token": 3.594677088000026, "stop": 0.1767, "calls": 1, "result": "stop", "verified": true, "cpu": 373.94154671953606, "temp": 76.0, "rss_mib": 3579.1}
+{"trial": "pair-base2-1", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 31.31578947368421, "mem": 10501750784, "pss_kb": 3352269, "pressure": false}
+{"trial": "pair-base2-1", "peak_parent_kib": 151672, "peak_child_kib": 3565148}
+{"trial": "pair-base2-1", "kind": "process", "elapsed": 10.023835899999995, "cpu_seconds": 26.123529}
+{"trial": "pair-base2-1", "kind": "end", "duration": 27.41495725799996, "aborted": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 4.958677685950407, "mem": 11039055872, "pss_kb": 8846, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 4.257095158597668, "mem": 11094958080, "pss_kb": 8846, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 5.3288925895087385, "mem": 11120349184, "pss_kb": 8846, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 5.091819699499167, "mem": 11129491456, "pss_kb": 8846, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 4.163197335553703, "mem": 11156291584, "pss_kb": 8846, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 5.41666666666667, "mem": 11148029952, "pss_kb": 8846, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 8.153078202995012, "mem": 11170709504, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 4.253544620517102, "mem": 11184824320, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 4.91666666666667, "mem": 11178766336, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 6.161532056619478, "mem": 11189415936, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 6.093489148580966, "mem": 11203846144, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 4.73421926910299, "mem": 11214041088, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 5.3156146179402, "mem": 11218726912, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 5.833333333333335, "mem": 11239108608, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 16.98584512905912, "mem": 11229450240, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 4.837364470391991, "mem": 11231469568, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 6.063122923588038, "mem": 11252391936, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 6.015037593984962, "mem": 11248959488, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 5.666666666666664, "mem": 11256102912, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.3369474562135135, "mem": 11267358720, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 5.995004163197337, "mem": 11261472768, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 5.901911886949296, "mem": 11262341120, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 15.47420965058236, "mem": 11306844160, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 7.577019150707742, "mem": 11307274240, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.825291181364388, "mem": 11313262592, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 5.518394648829428, "mem": 11320414208, "pss_kb": 8850, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 7.846410684474126, "mem": 11305041920, "pss_kb": 8854, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 3.990024937655856, "mem": 11309240320, "pss_kb": 8854, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.97256857855362, "mem": 11259846656, "pss_kb": 85929, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.540540540540544, "mem": 11221774336, "pss_kb": 123990, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 12.02185792349727, "mem": 11220652032, "pss_kb": 123998, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.743801652892559, "mem": 11220381696, "pss_kb": 124002, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 19.613259668508288, "mem": 11200884736, "pss_kb": 124006, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.50684931506849, "mem": 11200307200, "pss_kb": 124010, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.325966850828728, "mem": 11202351104, "pss_kb": 124018, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 12.08791208791209, "mem": 11149021184, "pss_kb": 187946, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 12.876712328767127, "mem": 11090264064, "pss_kb": 222066, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 25.0, "mem": 11083628544, "pss_kb": 3200890, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 20.448877805486287, "mem": 10743332864, "pss_kb": 3521518, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 27.979274611398964, "mem": 10743406592, "pss_kb": 3537737, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 34.0153452685422, "mem": 10742906880, "pss_kb": 3539345, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 34.183673469387756, "mem": 10743345152, "pss_kb": 3539345, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 34.5679012345679, "mem": 10743291904, "pss_kb": 3539349, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 35.64356435643564, "mem": 10743390208, "pss_kb": 3539353, "pressure": false}
+{"trial": "pair-base2-2", "profile": "Luna Max", "version": "0.3.0.dev25.1", "ready": true, "cold": 5.169310191000022, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 31.26550868486352, "mem": 10642616320, "pss_kb": 3628333, "pressure": false}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1095, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0437, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0286, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0345, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0457, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0337, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0318, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.032, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 19.41964285714286, "mem": 10607616000, "pss_kb": 3634933, "pressure": false}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0509, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0285, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 50.691075918366984, "temp": 73.0, "rss_mib": 3531.1}
+{"trial": "pair-base2-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 27.806122448979586, "mem": 10618646528, "pss_kb": 3588162, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 35.29411764705882, "mem": 10630660096, "pss_kb": 3589202, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 37.69230769230769, "mem": 10626371584, "pss_kb": 3589202, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 34.285714285714285, "mem": 10632294400, "pss_kb": 3589210, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 33.85012919896641, "mem": 10655141888, "pss_kb": 3588335, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 34.97409326424871, "mem": 10635284480, "pss_kb": 3588339, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 35.07462686567165, "mem": 10640572416, "pss_kb": 3588339, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 33.92857142857143, "mem": 10641166336, "pss_kb": 3588339, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 33.333333333333336, "mem": 10574983168, "pss_kb": 3639803, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 36.24678663239075, "mem": 10571640832, "pss_kb": 3639803, "pressure": false}
+{"trial": "pair-base2-2", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 32.808398950131235, "mem": 10521026560, "pss_kb": 3691263, "pressure": false}
+{"trial": "pair-base2-2", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 3.7849, "first_token": 3.5785095410000167, "stop": 0.2064, "calls": 1, "result": "stop", "verified": true, "cpu": 366.46858866366193, "temp": 75.0, "rss_mib": 3629.5}
+{"trial": "pair-base2-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 29.53367875647669, "mem": 10868215808, "pss_kb": 401931, "pressure": false}
+{"trial": "pair-base2-2", "peak_parent_kib": 151888, "peak_child_kib": 3565088}
+{"trial": "pair-base2-2", "kind": "process", "elapsed": 9.767856290000054, "cpu_seconds": 25.973995000000002}
+{"trial": "pair-base2-2", "kind": "end", "duration": 37.20298758399997, "aborted": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 4.155124653739617, "mem": 10728230912, "pss_kb": 8568, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 11.171662125340598, "mem": 10697392128, "pss_kb": 92033, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 11.29476584022039, "mem": 10668421120, "pss_kb": 123665, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 52.0, "gpu_temp": null, "gpu": null, "cpu": 17.582417582417587, "mem": 10636775424, "pss_kb": 123681, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 12.430939226519333, "mem": 10583396352, "pss_kb": 193572, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.192837465564741, "mem": 10430345216, "pss_kb": 1437212, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.528150134048254, "mem": 9951490048, "pss_kb": 1899512, "pressure": false}
+{"trial": "pair-dev0-1", "profile": "Luna Lite", "version": "0.3.0.dev26", "ready": true, "cold": 1.8359533849999252, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 19.499999999999996, "mem": 9719279616, "pss_kb": 2132612, "pressure": false}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1185, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0504, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0365, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0385, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0413, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.054, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0442, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 53.0, "gpu_temp": null, "gpu": null, "cpu": 18.35106382978723, "mem": 9714208768, "pss_kb": 2134202, "pressure": false}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0399, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0246, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0287, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 53.0, "gpu_temp": null, "gpu": null, "cpu": 31.842105263157894, "mem": 9711509504, "pss_kb": 2187592, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 53.0, "gpu_temp": null, "gpu": null, "cpu": 33.67875647668394, "mem": 9710960640, "pss_kb": 2187604, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 53.0, "gpu_temp": null, "gpu": null, "cpu": 35.21850899742931, "mem": 9719988224, "pss_kb": 2187612, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 34.79381443298969, "mem": 9727639552, "pss_kb": 2186739, "pressure": false}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 34.13978494623656, "mem": 9727303680, "pss_kb": 2186743, "pressure": false}
+{"trial": "pair-dev0-1", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 1.8329, "first_token": 1.754502945000013, "stop": 0.0784, "calls": 1, "result": "stop", "verified": true, "cpu": 0, "temp": 52.0, "rss_mib": 100.7}
+{"trial": "pair-dev0-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 32.291666666666664, "mem": 9984647168, "pss_kb": 1292171, "pressure": false}
+{"trial": "pair-dev0-1", "peak_parent_kib": 151024, "peak_child_kib": 2061744}
+{"trial": "pair-dev0-1", "kind": "process", "elapsed": 4.510234596000032, "cpu_seconds": 9.953425}
+{"trial": "pair-dev0-1", "kind": "end", "duration": 4.816481199999998, "aborted": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 3.6111111111111094, "mem": 10725650432, "pss_kb": 8545, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 11.21951219512195, "mem": 10661961728, "pss_kb": 123443, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 12.876712328767127, "mem": 10667888640, "pss_kb": 123523, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 11.50684931506849, "mem": 10667663360, "pss_kb": 123535, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.263736263736268, "mem": 10602119168, "pss_kb": 190914, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.263736263736268, "mem": 10400948224, "pss_kb": 1515346, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.764705882352944, "mem": 9856827392, "pss_kb": 2051106, "pressure": false}
+{"trial": "pair-dev0-2", "profile": "Luna Lite", "version": "0.3.0.dev26", "ready": true, "cold": 1.8361642549999715, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0878, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0433, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 21.17962466487936, "mem": 9767436288, "pss_kb": 2134022, "pressure": false}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0319, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0401, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0367, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0405, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0387, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0357, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0295, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0329, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 16.5374677002584, "mem": 9778802688, "pss_kb": 2134546, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 33.333333333333336, "mem": 9739579392, "pss_kb": 2188212, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 34.70437017994858, "mem": 9739067392, "pss_kb": 2188224, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 34.203655352480425, "mem": 9739808768, "pss_kb": 2188232, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 35.37234042553191, "mem": 9744392192, "pss_kb": 2187496, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 38.19628647214854, "mem": 9752502272, "pss_kb": 2186606, "pressure": false}
+{"trial": "pair-dev0-2", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 1.8269, "first_token": 1.7239658440000767, "stop": 0.103, "calls": 1, "result": "stop", "verified": true, "cpu": 0, "temp": 55.0, "rss_mib": 100.1}
+{"trial": "pair-dev0-2", "peak_parent_kib": 150872, "peak_child_kib": 2061680}
+{"trial": "pair-dev0-2", "kind": "process", "elapsed": 4.428156108999929, "cpu_seconds": 9.75346}
+{"trial": "pair-dev0-2", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 20.99737532808399, "mem": 10621161472, "pss_kb": 130460, "pressure": false}
+{"trial": "pair-dev0-2", "kind": "end", "duration": 4.73905645800005, "aborted": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 2.7624309392265234, "mem": 11090579456, "pss_kb": 8545, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 3.252710592160135, "mem": 11115352064, "pss_kb": 8545, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 12.030075187969924, "mem": 11072159744, "pss_kb": 123375, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 12.362637362637363, "mem": 11074662400, "pss_kb": 123459, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 62.0, "gpu_temp": null, "gpu": null, "cpu": 10.989010989010994, "mem": 11063693312, "pss_kb": 123467, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 13.296398891966755, "mem": 11061751808, "pss_kb": 123475, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 10.439560439560436, "mem": 11072380928, "pss_kb": 123483, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 10.743801652892559, "mem": 11011366912, "pss_kb": 198247, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 10.95890410958904, "mem": 10872758272, "pss_kb": 2388691, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 10.991957104557637, "mem": 10379034624, "pss_kb": 2884691, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 10.61007957559682, "mem": 9866543104, "pss_kb": 3391691, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 16.578947368421048, "mem": 9381646336, "pss_kb": 3842864, "pressure": false}
+{"trial": "pair-dev1-1", "profile": "Luna Medium", "version": "0.3.0.dev26", "ready": true, "cold": 3.1020815300000777, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1347, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 19.191919191919194, "mem": 9347751936, "pss_kb": 3848735, "pressure": false}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.051, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0291, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0524, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0426, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0382, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0578, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0322, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0312, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 21.882352941176475, "mem": 9345081344, "pss_kb": 3849496, "pressure": false}
+{"trial": "pair-dev1-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0259, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 62.0, "rss_mib": 101.1}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 29.76501305483029, "mem": 9312055296, "pss_kb": 3916633, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 34.75, "mem": 9332756480, "pss_kb": 3916645, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 64.0, "gpu_temp": null, "gpu": null, "cpu": 33.838383838383834, "mem": 9331892224, "pss_kb": 3916649, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 34.10852713178295, "mem": 9327599616, "pss_kb": 3915880, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 35.36895674300254, "mem": 9334218752, "pss_kb": 3915020, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 34.366925064599485, "mem": 9334845440, "pss_kb": 3915024, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 34.83709273182958, "mem": 9334845440, "pss_kb": 3915024, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 81.0, "gpu_temp": null, "gpu": null, "cpu": 35.012594458438286, "mem": 9323638784, "pss_kb": 3915028, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 81.0, "gpu_temp": null, "gpu": null, "cpu": 34.196891191709845, "mem": 9322655744, "pss_kb": 3915032, "pressure": false}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 81.0, "gpu_temp": null, "gpu": null, "cpu": 31.675392670157066, "mem": 9322426368, "pss_kb": 3915032, "pressure": false}
+{"trial": "pair-dev1-1", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 3.5584, "first_token": 3.4313067329999285, "stop": 0.1271, "calls": 1, "result": "stop", "verified": true, "cpu": 379.978328892195, "temp": 81.0, "rss_mib": 3849.7}
+{"trial": "pair-dev1-1", "kind": "load", "temp": 81.0, "gpu_temp": null, "gpu": null, "cpu": 32.90816326530612, "mem": 9322463232, "pss_kb": 3849472, "pressure": false}
+{"trial": "pair-dev1-1", "peak_parent_kib": 150996, "peak_child_kib": 3791480}
+{"trial": "pair-dev1-1", "kind": "process", "elapsed": 7.493966610999905, "cpu_seconds": 18.044128}
+{"trial": "pair-dev1-1", "kind": "end", "duration": 8.80393975200002, "aborted": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 3.878116343490301, "mem": 11139112960, "pss_kb": 8543, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 13.868613138686136, "mem": 11092115456, "pss_kb": 123537, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 10.382513661202186, "mem": 11096801280, "pss_kb": 123617, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 10.410958904109592, "mem": 11101626368, "pss_kb": 123629, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 10.439560439560436, "mem": 11101302784, "pss_kb": 123645, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 11.29476584022039, "mem": 11088887808, "pss_kb": 123645, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 68.0, "gpu_temp": null, "gpu": null, "cpu": 11.878453038674031, "mem": 11028250624, "pss_kb": 193031, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 11.4441416893733, "mem": 10822131712, "pss_kb": 2452475, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 11.2, "mem": 10310221824, "pss_kb": 2949027, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 11.111111111111116, "mem": 9795801088, "pss_kb": 3462603, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 70.0, "gpu_temp": null, "gpu": null, "cpu": 20.408163265306122, "mem": 9381683200, "pss_kb": 3842934, "pressure": false}
+{"trial": "pair-dev1-2", "profile": "Luna Medium", "version": "0.3.0.dev26", "ready": true, "cold": 3.1009400469999946, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.1104, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0478, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 16.748768472906406, "mem": 9381453824, "pss_kb": 3849469, "pressure": false}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0423, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.057, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0417, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0398, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.046, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0315, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.025, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0267, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 0, "temp": 66.0, "rss_mib": 98.4}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 15.803108808290157, "mem": 9370357760, "pss_kb": 3849505, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 32.33830845771144, "mem": 9301983232, "pss_kb": 3916700, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 67.0, "gpu_temp": null, "gpu": null, "cpu": 33.7696335078534, "mem": 9291497472, "pss_kb": 3916716, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 82.0, "gpu_temp": null, "gpu": null, "cpu": 34.68354430379746, "mem": 9294598144, "pss_kb": 3916720, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 82.0, "gpu_temp": null, "gpu": null, "cpu": 36.197916666666664, "mem": 9305407488, "pss_kb": 3915983, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 82.0, "gpu_temp": null, "gpu": null, "cpu": 34.635416666666664, "mem": 9306722304, "pss_kb": 3915115, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 82.0, "gpu_temp": null, "gpu": null, "cpu": 34.27835051546392, "mem": 9311969280, "pss_kb": 3915119, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 34.73684210526316, "mem": 9311715328, "pss_kb": 3915127, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 34.87179487179487, "mem": 9323900928, "pss_kb": 3915127, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 37.371134020618555, "mem": 9317273600, "pss_kb": 3915131, "pressure": false}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 84.0, "gpu_temp": null, "gpu": null, "cpu": 37.43455497382199, "mem": 9310015488, "pss_kb": 3915131, "pressure": false}
+{"trial": "pair-dev1-2", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 3.533, "first_token": 3.382580499000028, "stop": 0.1505, "calls": 1, "result": "stop", "verified": true, "cpu": 382.4476998189693, "temp": 76.0, "rss_mib": 3849.9}
+{"trial": "pair-dev1-2", "kind": "load", "temp": 76.0, "gpu_temp": null, "gpu": null, "cpu": 32.56997455470738, "mem": 9798037504, "pss_kb": 2258659, "pressure": false}
+{"trial": "pair-dev1-2", "peak_parent_kib": 151320, "peak_child_kib": 3791360}
+{"trial": "pair-dev1-2", "kind": "process", "elapsed": 7.441202891999978, "cpu_seconds": 17.920412}
+{"trial": "pair-dev1-2", "kind": "end", "duration": 7.7489855690000695, "aborted": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 66.0, "gpu_temp": null, "gpu": null, "cpu": 3.8461538461538436, "mem": 11225051136, "pss_kb": 8537, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 3.7406483790523692, "mem": 11227545600, "pss_kb": 8537, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 6.999999999999995, "mem": 11210764288, "pss_kb": 8537, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 3.9166666666666683, "mem": 11256913920, "pss_kb": 8537, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 4.583333333333329, "mem": 11257126912, "pss_kb": 8537, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 12.677231025854873, "mem": 11251531776, "pss_kb": 8537, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 5.587989991659715, "mem": 11252150272, "pss_kb": 8537, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 4.658901830282858, "mem": 11271380992, "pss_kb": 8531, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 5.074875207986684, "mem": 11264663552, "pss_kb": 8531, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 4.225352112676061, "mem": 11286720512, "pss_kb": 8529, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 2.833333333333332, "mem": 11286081536, "pss_kb": 8529, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 8.514190317195325, "mem": 11262009344, "pss_kb": 8531, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 8.326394671107407, "mem": 11275997184, "pss_kb": 8531, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 6.494587843463783, "mem": 11290050560, "pss_kb": 8532, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 14.678899082568808, "mem": 11301634048, "pss_kb": 8532, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 3.9134054954204855, "mem": 11326021632, "pss_kb": 8529, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 5.56940980881131, "mem": 11332472832, "pss_kb": 8529, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 5.170975813177647, "mem": 11318644736, "pss_kb": 8529, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 4.401993355481726, "mem": 11318587392, "pss_kb": 8529, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.178117048346058, "mem": 11228729344, "pss_kb": 123476, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.928961748633881, "mem": 11227869184, "pss_kb": 123568, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.192837465564741, "mem": 11228209152, "pss_kb": 123577, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.989010989010994, "mem": 11228045312, "pss_kb": 123581, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.049723756906083, "mem": 11215204352, "pss_kb": 123593, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.232876712328766, "mem": 11215663104, "pss_kb": 123597, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 11.019283746556475, "mem": 11227394048, "pss_kb": 123601, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 11.29476584022039, "mem": 11135574016, "pss_kb": 230058, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 10.840108401084015, "mem": 11127521280, "pss_kb": 231642, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 10.989010989010994, "mem": 10788478976, "pss_kb": 3520533, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 63.0, "gpu_temp": null, "gpu": null, "cpu": 23.325062034739453, "mem": 10805616640, "pss_kb": 3523457, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 31.806615776081426, "mem": 10794766336, "pss_kb": 3539599, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 35.51637279596977, "mem": 10794766336, "pss_kb": 3539603, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 35.51637279596977, "mem": 10785665024, "pss_kb": 3539603, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 35.0253807106599, "mem": 10785148928, "pss_kb": 3539607, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 33.75, "mem": 10729541632, "pss_kb": 3591066, "pressure": false}
+{"trial": "pair-dev2-1", "profile": "Luna Max", "version": "0.3.0.dev26", "ready": true, "cold": 5.004255923999949, "cpu": 0, "temp": 54.0, "rss_mib": 100.2}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.097, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0485, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0323, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 26.39225181598063, "mem": 10669981696, "pss_kb": 3633790, "pressure": false}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0298, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0277, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0292, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0346, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0445, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0359, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0319, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 52.267628561043516, "temp": 69.0, "rss_mib": 3576.0}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 21.02564102564103, "mem": 10666012672, "pss_kb": 3584880, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 69.0, "gpu_temp": null, "gpu": null, "cpu": 36.434108527131784, "mem": 10662662144, "pss_kb": 3588324, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 35.87223587223587, "mem": 10652409856, "pss_kb": 3588324, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 34.43877551020408, "mem": 10652184576, "pss_kb": 3588324, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 36.71875, "mem": 10655952896, "pss_kb": 3587342, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 45.10309278350515, "mem": 10587746304, "pss_kb": 3576251, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 44.44444444444444, "mem": 10541363200, "pss_kb": 3576245, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 41.919191919191924, "mem": 10516692992, "pss_kb": 3576969, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 39.795918367346935, "mem": 10512785408, "pss_kb": 3587466, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 33.93782383419689, "mem": 10512560128, "pss_kb": 3587466, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 32.07070707070707, "mem": 10461196288, "pss_kb": 3638925, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 32.98969072164949, "mem": 10462744576, "pss_kb": 3638929, "pressure": false}
+{"trial": "pair-dev2-1", "kind": "load", "temp": 75.0, "gpu_temp": null, "gpu": null, "cpu": 33.59375, "mem": 10427285504, "pss_kb": 3690681, "pressure": false}
+{"trial": "pair-dev2-1", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 4.143, "first_token": 3.934412699999939, "stop": 0.2086, "calls": 1, "result": "stop", "verified": true, "cpu": 353.95120449759713, "temp": 75.0, "rss_mib": 3578.5}
+{"trial": "pair-dev2-1", "peak_parent_kib": 151092, "peak_child_kib": 3565156}
+{"trial": "pair-dev2-1", "kind": "process", "elapsed": 9.89545398000007, "cpu_seconds": 26.161797999999997}
+{"trial": "pair-dev2-1", "kind": "end", "duration": 28.289248518000022, "aborted": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 4.1322314049586755, "mem": 10952060928, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 12.927439532944119, "mem": 10944929792, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 3.746877601998333, "mem": 10957758464, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 4.420350291909925, "mem": 10963636224, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 59.0, "gpu_temp": null, "gpu": null, "cpu": 6.0833333333333295, "mem": 10975215616, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 4.163197335553703, "mem": 10998693888, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 3.5803497085761915, "mem": 11042467840, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 5.320033250207812, "mem": 11053076480, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 3.8301415487094093, "mem": 11093680128, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 58.0, "gpu_temp": null, "gpu": null, "cpu": 6.1564059900166335, "mem": 11113955328, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 4.583333333333329, "mem": 11129507840, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 5.39867109634552, "mem": 11139330048, "pss_kb": 8532, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 3.3305578684429626, "mem": 11148738560, "pss_kb": 8532, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 56.0, "gpu_temp": null, "gpu": null, "cpu": 4.991680532445919, "mem": 11165917184, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 3.586321934945791, "mem": 11179716608, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 5.495420482930891, "mem": 11187978240, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.5000000000000036, "mem": 11206144000, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 3.164029975020821, "mem": 11213705216, "pss_kb": 8532, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 3.3305578684429626, "mem": 11221762048, "pss_kb": 8532, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.6627810158201495, "mem": 11234148352, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 55.0, "gpu_temp": null, "gpu": null, "cpu": 4.904405652535326, "mem": 11236229120, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 4.156275976724855, "mem": 11238334464, "pss_kb": 8533, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 11.002444987775062, "mem": 11166883840, "pss_kb": 123411, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.773480662983426, "mem": 11165986816, "pss_kb": 123503, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 54.0, "gpu_temp": null, "gpu": null, "cpu": 10.743801652892559, "mem": 11165732864, "pss_kb": 123507, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.989010989010994, "mem": 11165732864, "pss_kb": 123515, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.24930747922438, "mem": 11167588352, "pss_kb": 123528, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.24930747922438, "mem": 11189460992, "pss_kb": 123532, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 60.0, "gpu_temp": null, "gpu": null, "cpu": 10.743801652892559, "mem": 11189526528, "pss_kb": 123536, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 11.019283746556475, "mem": 11096981504, "pss_kb": 227092, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 10.928961748633881, "mem": 11070857216, "pss_kb": 230660, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 10.95890410958904, "mem": 10767958016, "pss_kb": 3461868, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 57.0, "gpu_temp": null, "gpu": null, "cpu": 26.302083333333336, "mem": 10710712320, "pss_kb": 3522596, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 28.535353535353536, "mem": 10696597504, "pss_kb": 3539538, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 33.419023136246786, "mem": 10696163328, "pss_kb": 3539538, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 32.82828282828283, "mem": 10696257536, "pss_kb": 3539542, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 32.992327365728904, "mem": 10697318400, "pss_kb": 3539542, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 34.0153452685422, "mem": 10704777216, "pss_kb": 3539546, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 30.325814536340857, "mem": 10615525376, "pss_kb": 3628510, "pressure": false}
+{"trial": "pair-dev2-2", "profile": "Luna Max", "version": "0.3.0.dev26", "ready": true, "cold": 5.160266110000066, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0834, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0518, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0306, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0272, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0321, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0294, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0334, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.036, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 19.329896907216494, "mem": 10599284736, "pss_kb": 3633759, "pressure": false}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0465, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "query": "Сколько минут проходит с 22:35 до 00:15? Ответь числом.", "time": 0.0328, "first_token": null, "stop": null, "calls": 0, "result": "ok", "verified": true, "cpu": 49.775669941231136, "temp": 73.0, "rss_mib": 3531.3}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 27.114427860696523, "mem": 10584723456, "pss_kb": 3587996, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 33.246753246753244, "mem": 10585399296, "pss_kb": 3589036, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 32.901554404145074, "mem": 10584813568, "pss_kb": 3589036, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 32.64248704663213, "mem": 10585333760, "pss_kb": 3589040, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 74.0, "gpu_temp": null, "gpu": null, "cpu": 34.35114503816794, "mem": 10610405376, "pss_kb": 3587411, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 34.77157360406091, "mem": 10612404224, "pss_kb": 3587412, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 33.93782383419689, "mem": 10627600384, "pss_kb": 3587416, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 32.55813953488372, "mem": 10627117056, "pss_kb": 3587416, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 73.0, "gpu_temp": null, "gpu": null, "cpu": 31.63265306122449, "mem": 10573242368, "pss_kb": 3638876, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 32.820512820512825, "mem": 10572341248, "pss_kb": 3638876, "pressure": false}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 32.64781491002571, "mem": 10501324800, "pss_kb": 3690248, "pressure": false}
+{"trial": "pair-dev2-2", "query": "Напиши длинный рассказ о путешествии на воздушном шаре.", "time": 3.8073, "first_token": 3.5993541899999855, "stop": 0.2079, "calls": 1, "result": "stop", "verified": true, "cpu": 368.2549863321636, "temp": 71.0, "rss_mib": 3628.4}
+{"trial": "pair-dev2-2", "kind": "load", "temp": 71.0, "gpu_temp": null, "gpu": null, "cpu": 34.17721518987342, "mem": 10499768320, "pss_kb": 3690600, "pressure": false}
+{"trial": "pair-dev2-2", "peak_parent_kib": 150532, "peak_child_kib": 3565308}
+{"trial": "pair-dev2-2", "kind": "process", "elapsed": 9.774387269000044, "cpu_seconds": 25.733251}
+{"trial": "pair-dev2-2", "kind": "end", "duration": 31.194184782999855, "aborted": false}
