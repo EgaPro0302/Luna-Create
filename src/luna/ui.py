@@ -1782,7 +1782,10 @@ class Window(QWidget):
         idle = 'Ошибка загрузки' if job.error and not job.args else 'Модель остановлена'
         self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   '+idle))
         if job.args and (job.error or stopped or job.source and not self.engine.evidence):
-            labels = dict(ok='Выполнено', waiting='Нужно уточнение', no_coordinates='Нет координат',
+            # A completed generation can be an explanation or clarification.
+            # Only the deterministic path may label an ok result as an action.
+            success = 'Ответ получен' if metrics['calls'] else 'Выполнено'
+            labels = dict(ok=success, waiting='Нужно уточнение', no_coordinates='Нет координат',
                           paused='Пауза', not_found='Не найдено', partial='Частично', cancelled='Остановлено', unknown='Нужна сверка', forbidden='Запрещено',
                           unavailable='Недоступно', error='Ошибка', sent='Передано')
             self.usage.setText(labels.get(metrics['outcome'],'Ответ получен'))

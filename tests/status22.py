@@ -30,6 +30,14 @@ with TemporaryDirectory() as tmp, patch('luna.engine.Engine.start'):
         send('Какой седьмой файл на моём рабочем столе?', 'Нужно уточнение')
         send('Какой по расположению седьмой файл?', 'Нет координат')
         send('Сколько будет 7+5?', 'Выполнено')
+        def generated(*args, **kwargs):
+            from luna.metrics import current
+            current.get().calls += 1
+            w.engine.outcome = 'ok'
+            args[4]('Уточни, какой вариант подходит.')
+            return 'Диалог'
+        with patch.object(w.engine, 'answer', side_effect=generated):
+            send('Проверка нейтрального статуса', 'Ответ получен')
         desk=Path(tmp)/'Desktop'
         desk.mkdir()
         for i in range(1,41):
