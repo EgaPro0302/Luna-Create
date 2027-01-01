@@ -47,10 +47,16 @@ def _checked(engine,item,preview,expanded=False):
             return short+('…' if len(raw)>1024 or len(short)<len(text.rstrip()) else '')
 
 
-def open_document(engine,item):
+def open_document(engine,item,cancelled=lambda:False):
     if not engine.access or engine.access.preset in ('deny','read'):
         raise ValueError('Открытие запрещено настройками доступа.')
+    generation=engine.access.generation
     checked(engine,item)
+    if engine.access.decision('control',task=getattr(engine,'request_id',''),consume=True) is False:
+        raise ValueError('Открытие запрещено в матрице прав.')
+    if cancelled() or engine.access.generation!=generation:
+        raise InterruptedError
+    engine.effect_requested=True
     started,_ = QProcess.startDetached('/usr/bin/xdg-open',[str(item.root/item.path)])
     if not started:
         raise ValueError('Не удалось передать файл приложению. Проверь приложение по умолчанию.')
@@ -92,4 +98,4 @@ def opening(engine,key,question,cancelled):
         return
     if cancelled():
         raise InterruptedError
-    return open_document(engine,item)
+    return open_document(engine,item,cancelled)

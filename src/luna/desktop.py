@@ -203,16 +203,20 @@ class DesktopAgent:
         names = {'firefox','firefox-esr','org.mozilla.firefox'}
         matches = [w for w in items if any(w.get(k,'').casefold() in names for k in ('app','resource'))]
         if not matches:
+            self.engine.outcome='not_found'
             return 'KWin не нашёл открытых окон Firefox.'
         titles = ['Firefox · '+(w['title'] or 'без заголовка')+(' (свёрнуто)' if w['minimized'] else '') for w in matches]
         if kind=='browser_tabs':
+            self.engine.outcome='partial'
             titles.append('KWin показывает заголовок текущей вкладки каждого окна. Фоновые вкладки недоступны.')
         if kind=='browser_page':
             if len(matches)>1:
+                self.engine.outcome='waiting'
                 return 'Какое окно Firefox посмотреть? Скажи «Переключись на <ID> и опиши окно».\n'+self.windows.format(matches)
             try:
                 return self.inspect(matches[0],progress,cancelled,question)
             except ValueError as exc:
+                self.engine.outcome='partial'
                 titles.append('Не удалось проверить страницу. '+str(exc))
         return '\n'.join(titles)
 
@@ -346,6 +350,12 @@ class DesktopAgent:
                 self.engine.outcome='partial'
                 sections.insert(0,str(exc))
             return '\n\n'.join(sections)
+        if kind.startswith('browser_') or kind=='previous_tab':
+            access=self.engine.access
+            if access and access.decision('browser','firefox',task=getattr(self.engine,'request_id',''),
+                                          consume=kind!='previous_tab') is False:
+                self.engine.outcome='forbidden'
+                return 'Чтение браузера запрещено в матрице прав.'
         items = self.windows.list()
         if kind.startswith('browser_'):
             return self.firefox(kind,items,question,progress,cancelled)

@@ -38,6 +38,8 @@ def serving(engine,cancelled=lambda:False):
 
 class Engine:
     def __init__(self, folder=None, limit=DEFAULT_CONTEXT, model=MODEL, output=OUTPUT):
+        from .session26 import Dialogue
+        self.dialogue = Dialogue()
         self.model = model
         self.output = output if output in ANSWER_LIMITS else OUTPUT
         self.thinking = 'auto'
@@ -77,6 +79,7 @@ class Engine:
         self.interrupted = None
 
     def forget_chat(self,chat):
+        self.dialogue.forget(self.folder,chat)
         for mapping in (self.groups,self.web_sources,self.selections,self.receipts,self.last_files,self.order_prompts,self.topic_prompts,self.checkpoints):
             for key in tuple(mapping):
                 if key[:2]==(self.folder,chat):
@@ -284,6 +287,14 @@ class Engine:
             process.kill()
 
     def answer(self, history, question, paths, scope, emit, status, cancelled, progress=lambda *_:None, *, request_id=None):
+        if not self.dialogue.owner.acquire(blocking=False):
+            raise ValueError('Дождись завершения текущего действия.')
+        try:
+            return self._accept(history,question,paths,scope,emit,status,cancelled,progress,request_id)
+        finally:
+            self.dialogue.owner.release()
+
+    def _accept(self,history,question,paths,scope,emit,status,cancelled,progress,request_id):
         self.outcome = "ok"
         self.effect_requested = False
         self.tasks=None
@@ -302,6 +313,9 @@ class Engine:
             self.seen_requests.add(request_id)
         if cancelled():
             raise InterruptedError
+        return self.dialogue.run(self,history,question,paths,scope,emit,status,cancelled,progress)
+
+    def _turn(self,history,question,paths,scope,emit,status,cancelled,progress):
         turn_key=(self.folder,scope[0],self.tool_root)
         previous_web=self.web_sources.get(turn_key)
         if previous_web and paths:
@@ -374,6 +388,12 @@ class Engine:
         question=prepared
         from .applications import browser_key
         if not paths and (len(scope)==2 or scope[2]=='Авто'):
+            from .session26 import dispatch as local
+            state=self.dialogue.state(turn_key)
+            state['memory']=len(scope)<6 or scope[5]
+            if result:=local(self,question,scope,state,cancelled,progress):
+                emit(result[0])
+                return result[1]
             if self.access and re.fullmatch(r'(?:луна,? )?(?:открой|запусти) браузер[.!?]*',question,re.I):
                 pref=self.access.settings().value('prefs/browser','')
                 if pref and browser_key(pref):
@@ -425,7 +445,7 @@ class Engine:
                     try:
                         self.outcome='cancelled' if cancelled() else 'sent'
                         outcome = ('Открытие отменено.' if cancelled()
-                                   else open_document(self,self.receipt))
+                                   else open_document(self,self.receipt,cancelled))
                     except (ValueError,OSError):
                         self.outcome='partial'
                         outcome = 'Сохранено и проверено. Открытие не подтверждено. Проверь доступ и приложение.'
@@ -720,8 +740,8 @@ class Engine:
             if self.tool_root and self.approve and len(question)<=1200:
                 from .writing import explicit,creative
                 operation = explicit(question,self.last_files.get(key,''))
-                from .tools import direct_read
-                if direct_read(question) or operation and not creative(operation[2]):
+                from .tools import direct_read, direct_command
+                if direct_read(question) or direct_command(question) or operation and not creative(operation[2]):
                     from .tools import perform
                     self.intent = 'Локальные файлы'
                     return perform(self,None,question,chat,emit,progress,cancelled)
@@ -786,7 +806,7 @@ class Engine:
                             result='Открытие запрещено настройками доступа.'
                         else:
                             self.effect_requested=True
-                            result=open_document(self,item)
+                            result=open_document(self,item,cancelled)
                             self.outcome='sent'
                 emit(result)
                 from .vision import selected

@@ -152,7 +152,7 @@ class DesktopController:
             self.windows.track(False)
 
     @contextmanager
-    def action(self, title, cancelled, *, confirm=False):
+    def action(self, title, cancelled, *, confirm=False, app='*', categories=()):
         self.stop.clear()
         generation=self.engine.access.generation
         controlled=self.engine.access.settings().value('control',False,type=bool)
@@ -164,7 +164,17 @@ class DesktopController:
         e = self.engine
         if e.access.preset in ('deny','read'):
             raise ValueError('Управление запрещено в настройках доступа.')
-        if (confirm or not e.access.settings().value('control',False,type=bool)) and not e.approve(
+        decision=getattr(e.access,'decision',None)
+        def allowed(consume):
+            grants={}
+            if decision:
+                for category in ('control',*categories):
+                    grants[category]=decision(category,app,task=getattr(e,'request_id',''),consume=consume)
+                    if grants[category] is False:
+                        raise ValueError('Управление запрещено в матрице прав · '+category)
+            return grants.get('control') is True
+        granted=allowed(False)
+        if (confirm or not (controlled or granted)) and not e.approve(
                 'Управление компьютером',title,'Разрешить одно действие? Захват экрана и файлы имеют отдельные разрешения.'):
             raise ValueError('Управление не разрешено.')
         check()
@@ -174,12 +184,14 @@ class DesktopController:
             # Give Qt time to display the stop control before the focus changes.
             self.stop.wait(.35)
             check()
+            allowed(True)
+            check()
             yield check
             check()
-            status = 'Выполнено'
+            status = 'Запрос обработан'
         finally:
             self.busy = ''
-            e.access.record('Управление','Подтверждённая команда' if confirm else title,status)
+            e.access.record('Управление','Подтверждённая команда' if confirm else title.split(' · ')[0],status)
 
     def launch(self,name,cancelled):
         from PySide6.QtCore import QProcess
@@ -205,15 +217,22 @@ class DesktopController:
 
         if not self.engine.access or self.engine.access.preset in ('deny','read'):
             raise ValueError('Управление запрещено в настройках доступа.')
+        from .applications import FLATPAK
+        app=next((k for k,v in FLATPAK.items() if v==name),name)
+        categories=('browser',) if app in FLATPAK else ()
+        decision=getattr(self.engine.access,'decision',None)
+        if decision and any(decision(c,app,task=getattr(self.engine,'request_id','')) is False
+                            for c in ('control',*categories)):
+            raise ValueError('Управление запрещено в матрице прав.')
         existing = matches()
         if len(existing)>1:
             raise ValueError('Открыто несколько окон. Уточни заголовок окна.')
         if existing:
-            self.activate(existing[0],cancelled)
+            self.activate(existing[0],cancelled,app=app,categories=categories)
             return 'Активно · '+name
         if not item and not installed(name):
             raise ValueError('Приложение не установлено в системном каталоге.')
-        with self.action('Запуск · '+name,cancelled,confirm=bool(item and item.installation=='user')) as check:
+        with self.action('Запуск · '+name,cancelled,confirm=bool(item and item.installation=='user'),app=app,categories=categories) as check:
             check()
             if item:
                 program,args=launch_args(item)
@@ -232,9 +251,9 @@ class DesktopController:
                 self.stop.wait(.15)
             raise ValueError('Запуск запрошен. KWin не подтвердил появление окна.')
 
-    def activate(self,target,cancelled,back=False):
+    def activate(self,target,cancelled,back=False,*,app=None,categories=()):
         before = self.windows.active(self.windows.list())
-        with self.action('Переключение · '+target['app'],cancelled) as check:
+        with self.action('Переключение · '+target['app'],cancelled,app=app or target['app'],categories=categories) as check:
             check()
             if not before or not target.get('pid'):
                 raise ValueError('Не могу подтвердить фокус или процесс. Выбери окно вручную.')
@@ -309,7 +328,7 @@ class DesktopController:
         if not target or target.get('pid')==os.getpid() or target['app']=='Luna':
             raise ValueError('Укажи другое окно по названию или идентификатору KWin.')
         title = 'Закрыть окно '+target['app']+' · '+target['title'][:120]+'? Несохранённые изменения могут быть потеряны.'
-        with self.action(title,cancelled,confirm=True) as check:
+        with self.action(title,cancelled,confirm=True,app=target['app']) as check:
             current = self.windows.match(self.windows.list(),target['id'])
             if any(current[k]!=target[k] for k in ('pid','id','app','title')):
                 raise ValueError('Окно изменилось. Закрытие отменено.')
@@ -368,7 +387,8 @@ class DesktopController:
             return current if expected else 'Активно · '+current['app']
         if action not in ('left','right','up','down') and not (target and action=='previous-tab'):
             raise ValueError('Недопустимое действие.')
-        with self.action('RemoteDesktop · '+action,cancelled) as check:
+        with self.action('RemoteDesktop · '+action,cancelled,app=target['resource'] if target else '*',
+                         categories=('browser',) if target else ()) as check:
             check()
             command = ['/usr/bin/python3','-I',str(Path(__file__).with_name('portal.py')),action]
             if target:
@@ -400,11 +420,12 @@ class DesktopController:
                 if not after or after['id']!=target['id'] or after['title']==target['title']:
                     raise ValueError('Смена вкладки не подтверждена. Повторно клавиши не отправляла.')
                 return 'Заголовок браузера изменился · '+after['title'][:120]
+            self.engine.outcome='sent'
             return 'Команда перемещения указателя передана KDE.'
 
     def open_code(self,path,unchanged,cancelled):
         from PySide6.QtCore import QProcess
-        with self.action('Открыть в VS Code · '+path.name,cancelled) as check:
+        with self.action('Открыть в VS Code · '+path.name,cancelled,app='code') as check:
             def matching():
                 return [w for w in self.windows.list() if w['app']=='VS Code'
                         and w['active'] and w['title'].split(' - ',1)[0].strip('● ')==path.name]

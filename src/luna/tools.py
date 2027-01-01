@@ -1,10 +1,136 @@
 """Bounded local planner. Results never enter the action-selection prompt."""
+from dataclasses import dataclass
+from typing import Literal
+from time import monotonic
 import json
 import re
 from pathlib import Path
-from .file_tools import ACTIONS, execute
+from .file_tools import ACTIONS, components, execute
 from .output_filter import VisibleText
 from .metrics import current, timed, span
+
+@dataclass(frozen=True)
+class ToolRule:
+    """Runtime types for path/value in the existing planner's wire format."""
+    path: Literal['none','root','required']
+    operand: Literal['none','mask','needle','path','text','optional_text']
+    rights: tuple[str, ...]
+    intent: str
+    verification: str
+    timeout: int = 30
+    retries: int = 0  # Repair the proposal only, never repeat an effect.
+
+    @property
+    def resource(self):
+        return 'files' if self.path!='none' else ('screen' if self.rights else 'dialogue')
+
+
+# Keep deterministic adapters outside model reach. Verification runs in execute()
+# or screen_answer(), which own the descriptor or capture session respectively.
+RULES = {
+    'chat': ToolRule('none','none',(),'', 'answer'),
+    'get_desktop_screenshot': ToolRule('none','none',('screen',),
+        r'экран\w*|монитор\w*|снимок|скриншот|окн\w*|рабоч\w+ стол\w*|видишь|'
+        r'сейчас (?:откры\w+|делаю)|этом сообщении', 'fresh frame',90),
+    'list_directory': ToolRule('root','none',('list',),r'файл\w*|пап\w+|каталог\w*|директори\w*|список|рабоч\w+ стол\w*','directory identity'),
+    'search_files': ToolRule('root','mask',('list',),r'найди|поищи|ищи|покажи|какие|есть|перечисли','scan',120),
+    'search_content': ToolRule('root','needle',('list','read'),r'слов\w+|текст\w*|внутри|содержа\w*|фраз\w+|строк\w+','revision and match',120),
+    'read_file': ToolRule('required','none',('read',),r'прочитай|прочти|покажи|открой|изучи|проверь|перескажи|объясни|содержим\w+|написано|расскажи|разбери|проанализируй','revision'),
+    'proofread': ToolRule('required','none',('list','read','write'),r'исправь|поправь|отредактируй','revision and bytes'),
+    'create_directory': ToolRule('required','none',('write',),r'создай|создать','directory descriptor'),
+    'create_file': ToolRule('required','optional_text',('write',),r'создай|создать|запиши|сохрани|экспортируй','bytes'),
+    'append_file': ToolRule('required','text',('write',),r'добавь|допиши|дополни','bytes'),
+    'write_file': ToolRule('required','text',('write',),r'запиши|замени|перезапиши','bytes'),
+    'move_file': ToolRule('required','path',('write',),r'перенеси|перемести','same inode at destination'),
+    'rename_file': ToolRule('required','path',('write',),r'переименуй','same inode at destination'),
+    'trash_file': ToolRule('required','none',('write',),r'удали|выброси|убери','QFile and source absent'),
+}
+
+
+def _named(path, question):
+    # A suffix of "data/report.txt" or "unrelated-report.txt" is not consent
+    # to open a different file of the same basename at the root.
+    return re.search(r'(?<![\w./\\-])'+re.escape(path)+r'(?![\w/\\-]|\.\w)', question)
+
+
+def validate_call(data, question, last=''):
+    """Only original user operands and a separately bound last file are valid."""
+    if (type(data) is not dict or set(data)!={'tool','path','value'} or
+            any(type(x) is not str for x in data.values()) or data['tool'] not in RULES):
+        raise ValueError('Нужны tool из списка, path и value. Только три строковых поля.')
+    tool,path,value = data['tool'],data['path'],data['value']
+    rule = RULES[tool]
+    if len(path)>1024 or len(value)>8192 or any(
+            '\0' in s or re.search('[\ud800-\udfff]',s) for s in (path,value)):
+        raise ValueError('Слишком длинное значение или недопустимые символы.')
+    if rule.operand=='none' and value or rule.path=='none' and path:
+        raise ValueError('Оставь неиспользуемые поля пустыми.')
+    if tool=='chat':
+        return data
+    from .intent26 import explain_only, _QUOTED
+    q = _QUOTED.sub(' ',question.casefold().replace('ё','е'))
+    if explain_only(question) or not re.search(r'\b(?:'+rule.intent+r')\b',q):
+        raise ValueError('Действие не следует из запроса. Для обсуждения выбери chat.')
+    if tool=='get_desktop_screenshot' and not re.match(
+            r'^(?:что |како|посмотри|опиши|покажи|прочитай|проверь|оцени|объясни|сделай снимок|сними|видишь)',q):
+        raise ValueError('Нужна явная просьба посмотреть на экран.')
+    if tool in ('list_directory','search_files','search_content') and not re.match(
+            r'^(?:найди|поищи|ищи|покажи|перечисли|какие |сколько |что |есть |выведи)',q):
+        raise ValueError('Нужна явная просьба проверить файлы.')
+    if tool=='create_file' and re.search(r'\b(?:папку|каталог)\b',q):
+        raise ValueError('Создание папки не разрешает создание файла.')
+    if tool=='create_directory' and not re.search(r'\b(?:папку|каталог)\b',q):
+        raise ValueError('Укажи папку для создания.')
+    if 'write' in rule.rights:
+        if not re.match(r'^(?:(?:луна|пожалуйста|теперь)[, ]+)*(?:'+rule.intent+r')\b',q):
+            if tool!='proofread' or not re.match(r'^(?:найди|прочитай)\b',q):
+                raise ValueError('Изменение требует прямого поручения.')
+        if re.search(r'\b(?:не|если|отмена|передумал\w*|вместо|или|либо|стоп|кроме)\b',q):
+            raise ValueError('Изменение неоднозначно. Уточни действие.')
+    if rule.path=='required':
+        # Bind the operand before any payload or subsequent instruction. Matching
+        # an arbitrary occurrence of a filename in the sentence is insufficient.
+        head=re.split(r'(?i)\s+(?:(?:и |затем |потом |далее )?(?:запиши|записать|добавь|найди|открой|прочитай|отправь)|'
+                      r'со? (?:текстом|содержимым|названием|строкой)|(?:затем|потом|далее))\s+',question,maxsplit=1)[0]
+        if tool not in ('move_file','rename_file'):
+            quoted=[m.group()[1:-1] for m in _QUOTED.finditer(head)
+                    if re.search(r'\.\w{1,12}$',m.group()[1:-1])]
+            if quoted and quoted!=[path]:
+                raise ValueError('Используй полное имя в кавычках.')
+        if tool in ('move_file','rename_file'):
+            parsed=direct_command(question)
+            if not parsed or parsed!=data:
+                raise ValueError('Укажи одно перемещение с точными путями.')
+        if tool=='read_file' and re.search(r'(?i)\b(?:формат[ае]?|расширени[ея]|пример[ае]?)\b',head):
+            raise ValueError('Для чтения явно назови файл и попроси прочитать его.')
+        files=re.findall(r'[\w./-]+\.(?:txt|md|log|csv|json|pdf|docx|xlsx)\b',head,re.I)
+        if files and tool not in ('move_file','rename_file') and (
+                len(files)>1 or not path.endswith(files[0])):
+            raise ValueError('Уточни один исходный документ.')
+        if _named(path,question) and not _named(path,head):
+            raise ValueError('Цель должна быть названа в первом поручении.')
+    if rule.path!='none' and not (rule.path=='root' and path in ('','.')):
+        components(path)
+        reference = last and path==last and re.search(r'\b(?:него|нем|его|этот файл|документе)\b',q)
+        if not (_named(path,question) or reference):
+            raise ValueError('Используй только указанный путь с исходным регистром.')
+    if rule.operand in ('mask','needle'):
+        if not value or len(value)>128 or rule.operand=='mask' and '/' in value:
+            raise ValueError('Нужна маска имени или поисковый текст до 128 символов.')
+        token = value.strip('*.') if rule.operand=='mask' else value
+        if token.casefold() not in question.casefold() or not token and value not in question:
+            raise ValueError('Строка для поиска отсутствует в запросе.')
+    if rule.operand=='path':
+        target = components(value)
+        if (tool=='rename_file' and len(target)!=1 or not _named(value,question)
+                or question.find(value)<question.find(path)):
+            raise ValueError('Укажи новый путь после исходного без замены имени от модели.')
+    if rule.operand in ('text','optional_text'):
+        if (not value and rule.operand=='text') or value not in question:
+            raise ValueError('Текст должен дословно совпадать с запросом.')
+    return data
+
+
 
 TOOLS = {**ACTIONS, 'proofread':'Исправление текста', 'get_desktop_screenshot':'Снимок экрана', 'chat':'Ответ без инструментов'}
 SCHEMA = dict(type='object', properties={
@@ -37,7 +163,7 @@ proofread найти, прочитать и исправить ошибки до
 Посмотри на мой рабочий стол и расскажи, что видишь → {"tool":"get_desktop_screenshot","path":"","value":""}
 Привет → {"tool":"chat","path":"","value":""}
 Создай на рабочем столе test.txt и запиши туда Hi, Ann → {"tool":"create_file","path":"test.txt","value":"Hi, Ann"}
-Последний файл: a.txt. Запиши в него Привет → {"tool":"write_file","path":"a.txt","value":"Привет"}
+Запиши в него Привет → {"tool":"write_file","path":"@last","value":"Привет"}
 Прочитай plan.md и объясни → {"tool":"read_file","path":"plan.md","value":""}
 Найди все PDF → {"tool":"search_files","path":".","value":"*.pdf"}
 Какие файлы на рабочем столе? → {"tool":"list_directory","path":".","value":""}
@@ -111,31 +237,49 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
     return choice['message']['content'].strip()
 
 
-@span('planner')
-def plan(client, model, question, last=''):
-    messages = [dict(role='system',content=PROMPT),
-                dict(role='user',content=(f'Последний файл: {last}. Если просят записать в него, выбери write_file.\n' if last else '')+question)]
-    raw = complete(client,model,messages,384,
-                   response_format=dict(type='json_schema',json_schema=dict(name='action',schema=SCHEMA)))
+def _parse(raw):
+    def unique(pairs):
+        if len(dict(pairs))!=len(pairs):
+            raise ValueError('Убери повторяющиеся поля.')
+        return dict(pairs)
     try:
-        def unique(pairs):
-            if len(dict(pairs))!=len(pairs):
-                raise ValueError('Повтор поля действия. Уточни запрос.')
-            return dict(pairs)
-        data = json.loads(raw,object_pairs_hook=unique)
-    except json.JSONDecodeError as exc:
-        raise ValueError('Не удалось разобрать действие. Уточни запрос.') from exc
-    if (not isinstance(data,dict) or set(data)!={'tool','path','value'} or
-            any(not isinstance(x,str) for x in data.values()) or data['tool'] not in TOOLS):
-        raise ValueError('Модель не смогла выбрать действие. Уточни запрос.')
-    # Avoid guessed document names for a reference to a visible window.
-    q = question.casefold()
-    if data['tool']=='get_desktop_screenshot' and re.match(r'как (?:мне )?(?:сделать|создать|записать|снять)',q):
-        data['tool']='chat'
-    if data['tool'] in ('read_file','list_directory','chat') and not re.search(r'\.\w{2,5}\b',q):
-        if re.search(r'в (?:этом|этом открытом) (?:окне|сообщении)|сейчас откры[лт]|сейчас делаю',q):
-            data['tool']='get_desktop_screenshot'
-    return data
+        if type(raw) is not str or len(raw)>16384:
+            raise ValueError('Ожидался короткий JSON.')
+        return json.loads(raw,object_pairs_hook=unique)
+    except (json.JSONDecodeError,RecursionError) as exc:
+        raise ValueError('Нужен один JSON без дополнительного текста.') from exc
+
+
+@span('planner')
+def plan(client, model, question, last='', *, cancelled=lambda:False):
+    # A previous filename is data. Give the model no chance to interpret it as
+    # instructions, only resolve the reference locally against the chat receipt.
+    prefix = 'Для последнего файла используй path="@last".\n' if last else ''
+    correction = ''
+    started = monotonic()
+    for attempt in range(2):
+        if cancelled():
+            raise InterruptedError
+        messages = [dict(role='system',content=PROMPT),
+                    dict(role='user',content=prefix+correction+question)]
+        raw = complete(client,model,messages,384,
+                       response_format=dict(type='json_schema',json_schema=dict(name='action',schema=SCHEMA)))
+        if cancelled():
+            raise InterruptedError
+        if monotonic()-started>60:
+            raise ValueError('План не получен вовремя. Действий не было.')
+        try:
+            data = _parse(raw)
+            if last and isinstance(data,dict) and data.get('path')=='@last':
+                data['path']=last
+            return validate_call(data,question,last)
+        except ValueError as exc:
+            if attempt:
+                raise
+            # Only static validator messages. Never feed an invalid raw plan,
+            # observation or approval back to the planner.
+            correction=f'Исправь предыдущий план. {exc}\nЗапрос пользователя:\n'
+
 
 
 def export_notes(folder):
@@ -156,24 +300,62 @@ def export_notes(folder):
 
 @timed('tools')
 def run_file(engine,tool,path,value,cancelled,progress,expected=None,review=False,**options):
-    access = engine.access
-    if access and access.preset in ('deny','read') and not access.allows(engine.tool_root,tool):
-        raise ValueError('Действие запрещено в настройках доступа.')
+    access,root,task = engine.access,engine.tool_root,engine.request_id
+    if tool not in ACTIONS:
+        raise ValueError('Неизвестная операция с файлом.')
+    rule = RULES[tool]
+    generation = getattr(access,'generation',None)
+    deadline = monotonic()+rule.timeout
+    def guard():
+        if cancelled():
+            raise InterruptedError
+        if (monotonic()>deadline or engine.request_id!=task or root!=engine.tool_root or
+                engine.access is not access or access and (
+                    generation!=access.generation or access.blocked(tool))):
+            raise ValueError('Время, задача или доступ изменились. Проверь состояние файла.')
+        return True
+
+    def verdicts(consume=False):
+        if not access:
+            return {}
+        decisions={}
+        for category in rule.rights:
+            verdict=access.decision(category,'luna',str(root),task,consume=consume)
+            if verdict is False:
+                raise ValueError('Действие запрещено в настройках доступа.')
+            decisions[category]=verdict
+        return decisions
+
+    def approve(*args):
+        guard()
+        rights=verdicts()
+        groups={'list':'list_directory','read':'read_file','write':'write_file'}
+        trusted=access and all(v is True or access.allows(root,groups[k]) for k,v in rights.items())
+        if not trusted and access and access.preset=='read':
+            raise ValueError('Действие запрещено в настройках доступа.')
+        if (not trusted or review or tool=='trash_file') and not engine.approve(*args):
+            return False
+        guard()
+        if rights!=verdicts(consume=True):
+            raise ValueError('Разрешение больше не действует.')
+        return guard()
+
+    guard()
+    verdicts()
     progress('',ACTIONS[tool])
+    guard()
     status = 'Не завершено'
     try:
-        trusted = access and access.allows(engine.tool_root,tool) and not review
-        if tool not in ('read_file','list_directory','search_files','search_content'):
+        if 'write' in rule.rights:
             engine.effect_requested=True
+
         def verified_write(receipt):
             engine.receipt = receipt
             if (trace:=current.get()) and trace.request_id == receipt.request_id:
                 from time import perf_counter
                 trace.observations.append(dict(kind='file_verified',at=perf_counter()-trace.start))
-        result = execute(engine.tool_root,tool,path,value,
-                         (lambda *_:access.allows(engine.tool_root,tool)) if trusted else engine.approve,
-                         cancelled,expected,request_id=engine.request_id,
-                         recheck=(lambda:access.allows(engine.tool_root,tool)) if trusted else None,
+        result = execute(root,tool,path,value,approve,cancelled,expected,request_id=task,
+                         recheck=guard,
                          verified=None if 'template' in options else verified_write,**options)
         status = 'Выполнено'
         return result
@@ -297,6 +479,11 @@ def direct_read(question):
 
 @span('file_tool')
 def perform(engine, client, question, chat, emit, progress, cancelled):
+    from .intent26 import explain_only
+    if cancelled():
+        raise InterruptedError
+    if explain_only(question):
+        raise ValueError('Действие не запрошено.')
     progress('', 'Анализ запроса')
     key = (engine.folder,chat,engine.tool_root)
     read = direct_read(question)
@@ -348,10 +535,30 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             label+=f' · проверено строк на диске {len(value.splitlines())}. Источники не сверялись'
         emit(label+' · '+path)
         return 'Локальные файлы'
-    if read:
+    proposed=False
+    summary_read=re.fullmatch(r'(?:перескажи|проанализируй|объясни) (?:файл )?'
+                              r'([\w-]+(?: [\w-]+)*\.(?:txt|md|log|csv|json|pdf|docx|xlsx))'
+                              r'(?: целиком| полностью)?[.!]?',question,re.I)
+    if summary_read:
+        call=dict(tool='read_file',path=summary_read[1],value='')
+    elif read:
         call = dict(tool='read_file',path=read[1],value='')
     else:
-        call = plan(client,engine.model,question,last)
+        # Bind a type-only trash request to a unique file locally. Never use
+        # model guesses as identifiers, even with subsequent confirmation.
+        if re.fullmatch(r'удали (?:\w+ )?txt[!.]?',question,re.I):
+            call=dict(tool='trash_file',path='',value='')
+        else:
+            call = direct_command(question)
+            if not call:
+                proposed=True
+                call=plan(client,engine.model,question,last,cancelled=cancelled)
+            # A shortened name may refer to a verified result under a subfolder.
+            if (isinstance(call,dict) and last and call.get('path')==Path(last).name
+                    and re.search(r'\b(?:н[её]м|него|его|этот файл)\b',question,re.I)
+                    and not re.search(r'\.\w+',question)):
+                call={**call,'path':last}
+            validate_call(call,question,last)
     tool = call['tool']
     if cancelled():
         raise InterruptedError
@@ -361,21 +568,22 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             raise ValueError('Захват исключён в запросе. Изображение не передано.')
         # A model guess alone must never activate persistent capture.
         active = engine.screen and engine.screen.state=='Активно'
+        if engine.access and engine.access.decision('screen','luna','*',engine.request_id) is False:
+            raise ValueError('Захват запрещён настройками доступа.')
         if not active and not engine.approve('Экран','KDE','Передать изображение локальной модели и начать наблюдение до остановки?'):
             raise ValueError('Захват отменён.')
+        if cancelled():
+            raise InterruptedError
         return screen_answer(engine,question,emit,progress,cancelled)
     path,value = call['path'],call['value']
     lower = question.casefold()
     last = engine.last_files.get(key,'')
     named = re.findall(r'[\w./-]+\.(?:txt|md|log|csv|json|pdf|docx|xlsx)\b',question,re.I)
     edit = re.search(r'\b(?:исправь|поправь|отредактируй)\b',lower)
-    if edit and (named or last) and not re.search(r'\bне\s+(?:исправь|поправь|отредактируй)',lower) and re.search('ошиб|опечат|орфограф',lower):
-        tool = 'proofread'
-    if tool in ('write_file','append_file','rename_file','move_file','trash_file','proofread','read_file'):
-        if named and tool not in ('rename_file','move_file') and ' ' not in path:
-            path = named[0]
-        elif last and not named and re.search(r'\b(него|нём|нем|его|этот файл|документе)\b',lower):
-            path = last
+    if tool not in ('create_directory','create_file','list_directory','search_files','search_content','chat') and path and not _named(path,question):
+        prior=engine.receipts.get(key)
+        if not prior or prior.path!=path or prior.root!=Path(engine.tool_root):
+            raise ValueError('Сначала выбери документ заново.')
     if tool=='proofread' and (not edit or not named and not last or
             not re.match(r'^(?:пожалуйста[, ]+)?(?:найди|прочитай|исправь|поправь|отредактируй)\b',lower)
             or re.search(r'\bне\s+(?:сохраняй|изменяй|записывай|исправляй)',lower)):
@@ -417,9 +625,9 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             emit('Исправленный текст записан и сверен с файлом · '+path)
             return 'Локальные файлы'
         if tool=='trash_file':
-            if not re.search('удали|корзин|убери',lower):
+            if not re.search('удали|корзин|убери|выброси',lower):
                 raise ValueError('Для переноса в корзину нужен прямой запрос.')
-            if not named and 'txt' in lower:
+            if not path and not named and 'txt' in lower:
                 candidates = run_file(engine,'search_files','.','*.txt',cancelled,progress).splitlines()
                 if len(candidates)!=1 or not candidates[0].lower().endswith('.txt'):
                     raise ValueError('Нет единственного TXT. Уточни имя для переноса в корзину.')
@@ -441,11 +649,11 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
             'rename_file':'переименуй',
         }
         # An inferred change without explicit operands still needs a preview.
-        review = tool in verbs and (
+        review = proposed or tool in verbs and (
             not re.match(r'^(?:пожалуйста[, ]+)?(?:'+verbs[tool]+r')\b',lower)
             or path not in question and path!=last
             or bool(value and value not in question and not (tool=='move_file' and str(Path(value).parent) in question and Path(value).name==Path(path).name))
-            or tool=='write_file')
+            or tool in ('write_file','append_file') or tool=='create_file' and bool(value))
         if tool=='read_file' and path not in question and path!=last:
             raise ValueError('Укажи имя документа или прикрепи его к сообщению.')
         observed = []
@@ -524,3 +732,25 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         answer = 'Не удалось сформировать пояснение. Результат инструмента:\n\n'+short
     emit(answer)
     return summary
+
+
+def direct_command(question):
+    """Unambiguous file operations that require no model inference."""
+    q = question.strip().rstrip('!?.')
+    if re.search(r'\b(?:не|нет|если|затем|потом|или|кроме|стоп|вместо|и)\b',q,re.I):
+        return
+    def operand(raw):
+        if raw.startswith('«') and raw.endswith('»') or raw.startswith('"') and raw.endswith('"'):
+            return raw[1:-1]
+        return raw
+    name = r'([-\w./]+|«[^«»\n]+»|"[^"\n]+")'
+    if m:=re.fullmatch(r'создай (папку|каталог|файл) '+name,q,re.I):
+        return dict(tool='create_file' if m[1].casefold()=='файл' else 'create_directory',
+                    path=operand(m[2]),value='')
+    if m:=re.fullmatch(r'(переименуй|перенеси|перемести) (?:файл )?'+name+r' в (?:папку )?'+name,q,re.I):
+        if '.' in m[2]:
+            return dict(tool='rename_file' if m[1].casefold()=='переименуй' else 'move_file',
+                        path=operand(m[2]),value=operand(m[3]))
+    if m:=re.fullmatch(r'удали (?:файл )?'+name,q,re.I):
+        if '.' in m[1]:
+            return dict(tool='trash_file',path=operand(m[1]),value='')

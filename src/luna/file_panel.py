@@ -239,6 +239,8 @@ class Results(QObject):
         try:
             if self.kate:
                 checked(self.w.engine,self.chosen,True)
+                if self.w.engine.access.decision('control','kate',consume=True) is False:
+                    raise ValueError('Открытие в Kate запрещено в матрице прав.')
                 ok,_ = QProcess.startDetached('/usr/bin/kate',[str(self.chosen.trusted_path)])
                 if not ok:
                     raise ValueError('Не удалось запустить Kate.')

@@ -194,6 +194,8 @@ def describe(client, image, question, stream_piece=None, model=NAME):
 
 @timed('tools')
 def screen_answer(engine, question, emit, progress, cancelled):
+    if engine.access and engine.access.decision('screen','luna',task=getattr(engine,'request_id',''),consume=True) is False:
+        raise ValueError('Просмотр экрана запрещён в настройках доступа.')
     if not engine.approve:
         raise ValueError('Требуется разрешение на снимок.')
     engine.intent = 'Снимок экрана'

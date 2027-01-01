@@ -88,7 +88,19 @@ def answer(engine,text,cancelled):
     from .web import mode
     if mode(engine.access) not in ('auto','ask'):
         return 'Доступ к браузеру отключён.'
+    categories=('browser','media') if command in ('select','play','pause') else ('browser',)
+    if command in ('reload','back','forward','play','select'):
+        categories+=('network',)
+    generation=engine.access.generation
+    decision=getattr(engine.access,'decision',None)
+    def allowed(consume):
+        return not decision or all(decision(c,'firefox',task=getattr(engine,'request_id',''),
+                                         consume=consume) is not False for c in categories)
+    if not allowed(False):
+        return 'Доступ к Firefox запрещён в матрице прав.'
     def request():
+        if generation!=engine.access.generation or not allowed(True):
+            raise InterruptedError
         if mode(engine.access) not in ('auto','ask'):
             raise InterruptedError
         try:
@@ -98,7 +110,7 @@ def answer(engine,text,cancelled):
         except (OSError,ValueError):
             return {'state':'offline'}
     if command not in ('status','read'):
-        with engine.desktop.controller.action('Firefox · '+command,cancelled,confirm=command in ('select','play')) as check:
+        with engine.desktop.controller.action('Firefox · '+command,cancelled,confirm=command in ('select','play'),app='firefox') as check:
             check()
             response=request()
     else:

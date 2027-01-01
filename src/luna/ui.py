@@ -82,6 +82,8 @@ class Job(QThread):
         import uuid
         from threading import Event
         self.waiting=Event()
+        self.paused=Event()
+        self.changed=perf_counter()
         self.prefix_mode=''
         self.server_ready=None
         self.prefix=None
@@ -102,6 +104,13 @@ class Job(QThread):
                 raise InterruptedError
         return request['allowed']
 
+    def stopped(self):
+        while self.paused.is_set():
+            if self.isInterruptionRequested():
+                return True
+            self.msleep(25)
+        return self.isInterruptionRequested()
+
     def run(self):
         token = current.set(self.trace)
         self.trace.request_id = self.request_id
@@ -121,7 +130,7 @@ class Job(QThread):
                     if text.strip():
                         self.trace.token()
                     self.piece.emit(text)
-                self.source = self.engine.answer(*self.args,output,self.usage.emit,self.isInterruptionRequested,self.progress.emit,request_id=self.request_id)
+                self.source = self.engine.answer(*self.args,output,self.usage.emit,self.stopped,self.progress.emit,request_id=self.request_id)
                 self.outcome = getattr(self.engine,"outcome","ok")
         except ConfirmList as prompt:
             self.outcome='waiting'
@@ -233,6 +242,9 @@ class Window(QWidget):
         self.diagnostic_shortcut.activated.connect(self.diagnose_next)
         self.tasks_shortcut=QShortcut('Ctrl+Shift+J',self)
         self.tasks_shortcut.activated.connect(self.show_tasks)
+        self.emergency_key=QShortcut('Ctrl+Shift+S',self)
+        self.emergency_key.setContext(Qt.ApplicationShortcut)
+        self.emergency_key.activated.connect(self.emergency)
         self.tasks_dialog=None
         self.transcripts=set()
         self.unsent = {}
@@ -531,10 +543,14 @@ class Window(QWidget):
                 self.engine.selections.clear()
                 self.kit.files.clear()
             self.draw()
-            if connect and observe.isChecked() and code!='deny' and not manager.source:
+            if (connect and observe.isChecked() and code!='deny' and not manager.source
+                    and access.decision('screen','luna') is not False):
                 manager.start(retry=True)
             dialog.accept()
 
+        from .panel26 import matrix,preferences
+        matrix(self,tabs)
+        preferences(self,tabs)
         layout.addWidget(button('Сохранить',save,'primary'))
         dialog.exec()
         dialog.deleteLater()
@@ -740,6 +756,8 @@ class Window(QWidget):
             return
         key = item.data(Qt.UserRole)
         if self.chat!=key:
+            if hasattr(self,'demo'):
+                self.demo.reject()
             self.kit.files.clear()
             self.count = 60
             self.save_draft()
@@ -1110,6 +1128,8 @@ class Window(QWidget):
     def file_status(self,path,state):
         if isinstance(self.sender(),Job) and self.sender()!=self.job:
             return
+        if self.job:
+            self.job.changed=perf_counter()
         if not path:
             self.phase = state
             self.animate()
@@ -1330,6 +1350,10 @@ class Window(QWidget):
             return
         mins,secs = divmod(int(perf_counter()-self.job.trace.start),60)
         text = self.phase if self.job.args else 'Загрузка модели'
+        if self.job.paused.is_set():
+            text='Пауза · продолжить или остановить'
+        elif self.job.args and perf_counter()-self.job.changed>=10 and not self.partial:
+            text='Ожидаю · '+text
         self.state.setText(f'{mins:02}:{secs:02}  ·  '+text)
         self.fit_hero()
 
@@ -1363,6 +1387,32 @@ class Window(QWidget):
         self.notice.setText('Запрос в очереди. Нажми Стоп для отмены.')
         self.fit_hero()
 
+    def emergency(self):
+        self.engine.desktop.controller.stop.set()
+        if self.pending_enter or (self.job and self.job.args and not self.job.cancelled):
+            self.action()
+        dialog=QApplication.activeModalWidget()
+        if dialog and dialog.windowTitle()=='Разрешение Luna':
+            dialog.reject()
+        if hasattr(self,'demo'):
+            self.demo.hide()
+        if not self.job:
+            from .choices26 import clear_pending
+            key=self.folder,self.chat,self.engine.tool_root
+            state=self.engine.dialogue.state(key)
+            clear_pending(self.engine,state)
+            self.engine.dialogue.forget(self.folder,self.chat)
+            if 'undo26' in state:
+                self.engine.dialogue.state(key)['undo26']=state['undo26']
+
+    def pause_task(self,pause):
+        if self.job and self.job.args and not self.job.cancelled:
+            if pause:
+                self.job.paused.set()
+            else:
+                self.job.paused.clear()
+            self.animate()
+
     def action(self):
         if self.pending_enter:
             self.pending_enter = None
@@ -1392,7 +1442,7 @@ class Window(QWidget):
         panel.setWindowTitle('Задачи Luna')
         panel.setAttribute(Qt.WA_DeleteOnClose)
         panel.finished.connect(lambda _:setattr(self,'tasks_dialog',None))
-        panel.resize(480,260)
+        panel.resize(790,420)
         layout=QVBoxLayout(panel)
         layout.addWidget(QLabel(f'Luna {VERSION} · {(build_id() or "локальная сборка")[:16]}'))
         activity=QLabel()
@@ -1409,11 +1459,14 @@ class Window(QWidget):
             line.addWidget(button)
             layout.addLayout(line)
             rows.append((label,button))
+        from .panel26 import controls
+        steps=controls(self,layout)
         layout.addStretch()
         diagnosis=QPushButton('Диагностика следующего запроса · Ctrl+Shift+F12')
         diagnosis.clicked.connect(self.diagnose_next)
         layout.addWidget(diagnosis)
         def refresh():
+            steps()
             diagnosis.setEnabled(not self.job)
             activity.setText(self.phase if self.job else self.usage.text() or 'Нет активных задач')
             tasks=getattr(self.engine,'tasks',None)
@@ -1462,13 +1515,40 @@ class Window(QWidget):
         q = self.input.toPlainText().strip()
         if not q and self.paths():
             q = 'Выдели главное в прикреплённых документах.'
+        if self.job and self.job.args and not self.job.cancelled and q:
+            from .intent26 import normalize
+            cmd=normalize(q).strip(' !.').casefold()
+            if cmd in ('стоп','останови всё','останови все','останови поиск','отмена','стоп поиск'):
+                self.input.clear()
+                self.emergency()
+                return
+            if cmd in ('пауза','продолжи','продолжить','продолжай'):
+                self.input.clear()
+                self.pause_task(cmd=='пауза')
+                return
+            if not self.paths() and len(q)<500:
+                from .arithmetic import answer
+                from .capabilities import local_clock,identify,describe
+                reply=answer(q) or local_clock(q)
+                if identify(q)=='help':
+                    reply=describe(self.engine,'help')
+                if reply:
+                    with self.db:
+                        self.db.execute("INSERT INTO messages VALUES(NULL,?,'user',?,'')",(self.chat,q))
+                        self.db.execute("INSERT INTO messages VALUES(NULL,?,'assistant',?,'Справка')",(self.chat,reply))
+                    self.history.extend([('user',q,''),('assistant',reply,'Справка')])
+                    self.input.clear()
+                    self.save_draft()
+                    self.draw()
+                    return
+            self.notice.setText('Задача выполняется. Черновик сохранён. Пауза и Стоп доступны в Ctrl+Shift+J.')
+            return
         if self.pending_enter:
             if q.casefold().strip(' !.') in ('стоп','отмена'):
                 self.action()
             return
-        if self.job and self.job.args and q.casefold().strip(' !.') in ('стоп','останови всё','останови все'):
+        if self.job and self.job.cancelled and q.casefold().strip(' !.') in ('стоп','останови всё','останови все'):
             self.input.clear()
-            self.action()
             return
         if self.job and self.job.cancelled and q and not self.intro:
             self.defer_enter(started)
@@ -1501,6 +1581,10 @@ class Window(QWidget):
                 self.reload(self.chat)
             else:
                 self.defer_enter(started)
+                # Give local actions priority over speculative model warm-up.
+                import re
+                if self.pending_enter and re.match(r'^(?:открой|запусти|включи|найди файл|покажи файлы|потише|пауза)\b',q,re.I):
+                    self.job.requestInterruption()
             return
         if self.job or self.intro or not q:
             return
@@ -1699,7 +1783,7 @@ class Window(QWidget):
         self.state.setText('●   '+FLASH if ready else ('○   Пауза' if stopped else '○   '+idle))
         if job.args and (job.error or stopped or job.source and not self.engine.evidence):
             labels = dict(ok='Выполнено', waiting='Нужно уточнение', no_coordinates='Нет координат',
-                          partial='Частично', cancelled='Остановлено', unknown='Нужна сверка', forbidden='Запрещено',
+                          paused='Пауза', not_found='Не найдено', partial='Частично', cancelled='Остановлено', unknown='Нужна сверка', forbidden='Запрещено',
                           unavailable='Недоступно', error='Ошибка', sent='Передано')
             self.usage.setText(labels.get(metrics['outcome'],'Ответ получен'))
             self.usage.setToolTip(job.source)
@@ -1710,6 +1794,15 @@ class Window(QWidget):
         self.state.setStyleSheet('color:#9bc9b7' if ready else 'color:#e396a1')
         self.notice.setText(job.error or ('Ответ остановлен.' if stopped else ''))
         self.activity('error' if job.error else 'complete' if job.args and not stopped else 'idle')
+        if not self.closing:
+            from .panel26 import demo_bar
+            demo_bar(self)
+            if not job.args and not job.error and not self.pending_enter:
+                from .choices26 import recovery
+                try:
+                    self.notice.setText(recovery(self.engine,self.chat))
+                except (ValueError,OSError):
+                    self.notice.setText('Проверь журнал перед повтором.')
         if job.args is not None:
             if self.partial and not stopped and not job.error:
                 self.cue('reply')
@@ -1823,6 +1916,8 @@ class Window(QWidget):
             self.notice.setText('Не удалось сохранить диагностику.')
 
     def closeEvent(self,event):
+        from .hotkey26 import stop
+        stop(self)
         self.idle_check.stop()
         self.screen_timer.stop()
         self.kit.files.clear()
@@ -1861,7 +1956,7 @@ class Window(QWidget):
 def main():
     os.umask(0o077)
     app = QApplication(sys.argv)
-    app.setApplicationName('Luna-Compare-dev25.1' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra-dev25.1-trial')
+    app.setApplicationName('Luna-Compare-dev26' if os.getenv('LUNA_COMPARE')=='1' else 'Luna-Astra-dev26-trial')
     app.setDesktopFileName("Luna-Astra")
     app.setStyle('Fusion')
     app.setStyleSheet((ASSETS/'style.qss').read_text())

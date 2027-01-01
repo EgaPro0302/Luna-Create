@@ -86,9 +86,18 @@ def preference(engine,text):
         return
     settings=engine.access.settings()
     if q in ('покажи предпочтения','мои настройки луны'):
-        return ('Браузер · '+settings.value('prefs/browser','системный')+
-                '\nПорядок файлов · '+settings.value('prefs/order','уточнять'))
+        from .choices26 import read,describe as choice
+        result=['Браузер · '+settings.value('prefs/browser','системный'),
+                'Порядок файлов · '+settings.value('prefs/order','уточнять')]
+        for key,row in read(engine.access).items():
+            result.append(('Подтверждено' if row['confirmed'] else 'Предложение')+' · '+
+                          choice(key,row['value'])+' · '+row['source']+' · '+row['date'][:10])
+        return '\n'.join(result)
     if q in ('забудь браузер','удали предпочтение браузера','забудь порядок файлов','удали предпочтения'):
+        if q=='удали предпочтения':
+            from .choices26 import forget_music
+            forget_music(engine)
+            settings.remove('choices26')
         settings.remove('prefs' if q=='удали предпочтения' else 'prefs/browser' if 'браузер' in q else 'prefs/order')
         return 'Настройки обновлены.'
     m=re.fullmatch(r'(?:запомни[:,]? (?:мой )?браузер(?: по умолчанию)?[ —:]+|всегда открывай сайты в )(.+)',q)

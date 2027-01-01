@@ -118,7 +118,7 @@ def handle(e,key,q,cancelled,progress):
     message='Запись проверена на диске · '+name+'\n'
     if not cancelled() and generation==e.access.generation and e.access.preset=='custom':
         try:
-            delivery=open_document(e,item)
+            delivery=open_document(e,item,cancelled)
             e.outcome='sent'
             return message+delivery
         except (OSError,ValueError):

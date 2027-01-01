@@ -210,7 +210,7 @@ def inspect(root, path):
         raise ValueError('Файл недоступен. Проверь имя, расположение и права.') from exc
 
 
-def publish(fd, name, data, previous):
+def publish(fd, name, data, previous, guard=None):
     temp = '.luna-'+secrets.token_hex(12)
     handle = os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600,dir_fd=fd)
     try:
@@ -226,6 +226,8 @@ def publish(fd, name, data, previous):
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
+        if guard:
+            guard()
         if previous is None:
             os.link(temp,name,src_dir_fd=fd,dst_dir_fd=fd,follow_symlinks=False)
         else:
@@ -285,6 +287,13 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
                 raise ValueError('Папка изменилась. Повтори запрос.')
         if plan_guard:
             plan_guard()
+        def guard():
+            if cancelled():
+                raise InterruptedError
+            if recheck and not recheck():
+                raise ValueError('Разрешение изменилось. Операция отменена.')
+
+        guard()
         if listing:
             if tool=='search_content':
                 return browse(fd,'*',cancelled,value)
@@ -293,6 +302,7 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
             from PySide6.QtCore import QFile
             if stamp(regular(fd,name))!=stamp(info):
                 raise ValueError('Файл изменился.')
+            guard()
             ok = QFile.moveToTrash(str(root/path))
             if not ok or os.path.lexists(root/path):
                 raise ValueError('Не удалось переместить файл в корзину. Прямое удаление запрещено.')
@@ -318,6 +328,7 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
                         return result[:3000]+'\n[Показано начало документа]'
                 return result.rstrip('\n') or '[Пусто]'
         if tool=='create_directory':
+            guard()
             os.mkdir(name,0o700,dir_fd=fd)
             with directory(fd,[name]):
                 os.fsync(fd)
@@ -326,6 +337,7 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
                 rename = ctypes.CDLL(None,use_errno=True).renameat2
                 if stamp(regular(fd,name))!=stamp(info):
                     raise ValueError('Файл изменился.')
+                guard()
                 if rename(fd,os.fsencode(name),dest,os.fsencode(target[-1]),1):  # RENAME_NOREPLACE
                     err = ctypes.get_errno()
                     raise OSError(err,os.strerror(err))
@@ -349,7 +361,7 @@ def execute(root, tool, path, value, approve, cancelled=lambda:False, expected=N
             with directory_root(root) as current, directory(current,items[:-1]) as check:
                 if not os.path.samestat(os.fstat(fd),os.fstat(check)) or recheck and not recheck():
                     raise ValueError('Папка или разрешение изменились. Запись отменена.')
-            publish(fd,name,data,info)
+            publish(fd,name,data,info,guard)
             try:
                 os.fsync(fd)
                 with directory_root(root) as current, directory(current,items[:-1]) as check:
@@ -410,7 +422,7 @@ def copy_document(engine,source,target,cancelled,progress,*,expected=None):
             with directory_root(root) as current, directory(current,dst[:-1]) as dest:
                 if not os.path.samestat(os.fstat(b),os.fstat(dest)) or inspect(root,source)!=stamp(info):
                     raise ValueError('Оригинал или папка назначения изменились.')
-                publish(dest,dst[-1],data,None)
+                publish(dest,dst[-1],data,None,check)
                 published = True
                 os.fsync(dest)
             with directory_root(root) as current, directory(current,dst[:-1]) as dest:

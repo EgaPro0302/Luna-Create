@@ -122,3 +122,70 @@ class Sound(QObject):
             if voice.state()!=QProcess.NotRunning:
                 voice.kill()
                 voice.waitForFinished(200)
+
+
+# MPRIS. Never fall back to another player after a session disappears.
+def _bus(*args,system=False):
+    import json
+    import subprocess
+    try:
+        data = subprocess.check_output(
+            ['/usr/bin/busctl','--system' if system else '--user','--json=short','--timeout=2s',*args],
+            stderr=subprocess.DEVNULL,timeout=2.5)
+        return json.loads(data)['data'] if data else None
+    except (OSError,ValueError,KeyError,subprocess.SubprocessError) as exc:
+        raise ValueError('Нет ответа D-Bus от плеера. Проверь медиасессию.') from exc
+
+
+BUS = ('org.freedesktop.DBus','/org/freedesktop/DBus','org.freedesktop.DBus')
+PLAYER = ('/org/mpris/MediaPlayer2','org.mpris.MediaPlayer2.Player')
+
+
+def players():
+    import re
+    names, = _bus('call',*BUS,'ListNames')
+    return {name:_bus('call',*BUS,'GetNameOwner','s',name)[0]
+            for name in names if re.fullmatch(r'org\.mpris\.MediaPlayer2\.[\w.\-]+',name,re.ASCII)}
+
+
+def control_player(engine,state,command,cancelled):
+    """Use the unique bus owner for both the effect and the independent read."""
+    sessions = players()
+    if not sessions:
+        return 'Нет активных медиасессий MPRIS. Открой плеер.'
+    if 'mpris' in state:
+        name,owner = state['mpris']
+        if sessions.get(name)!=owner:
+            state.pop('mpris')
+            return 'Предыдущий плеер отключён. Уточни источник.'
+    elif len(sessions)==1:
+        name,owner = next(iter(sessions.items()))
+    else:
+        engine.outcome='waiting'
+        return 'Какой плеер выбрать? '+', '.join(k.split('.')[3] for k in sessions)
+    app = name.split('.')[3]
+    def get(key):
+        return _bus('get-property',owner,*PLAYER,key)
+    with engine.desktop.controller.action('Плеер · '+app,cancelled,app=app,categories=('media',)) as check:
+        volume = command in ('lower','raise')
+        key = 'Volume' if volume else 'PlaybackStatus'
+        before = get(key)
+        expected = (max(0.,min(1.,before+(.1 if command=='raise' else -.1))) if volume
+                    else 'Paused' if command=='pause' else 'Playing')
+        if players().get(name)!=owner:
+            return 'Плеер изменился. Уточни источник.'
+        check()
+        if expected!=before:
+            engine.effect_requested=True
+            if volume:
+                _bus('set-property',owner,*PLAYER,key,'d',str(expected))
+            else:
+                _bus('call',owner,*PLAYER,'Pause' if command=='pause' else 'Play')
+        check()
+        after = get(key)
+        if (abs(after-expected)>.005 if volume else after!=expected) or players().get(name)!=owner:
+            return 'Плеер не подтвердил изменение. Повтора не было.'
+        state['mpris']=(name,owner)
+        engine.outcome='ok'
+        return (f'Громкость · {round(after*100)}%' if volume else
+                'Пауза.' if command=='pause' else 'Плеер подтвердил воспроизведение.')

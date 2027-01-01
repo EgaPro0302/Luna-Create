@@ -82,7 +82,7 @@ class ScreenCaptureManager:
         return {1:'Монитор', 2:'Окно'}.get(self.source, 'Источник не определён')
 
     def start(self, retry=False, choose=False):
-        if self.access.settings().value('preset','custom')=='deny':
+        if self.access.decision('screen','luna') is False:
             raise ValueError('Просмотр экрана запрещён в настройках доступа.')
         with self.condition:
             if self.closed:
@@ -262,6 +262,9 @@ class ScreenCaptureManager:
         raise RuntimeError('Поток экрана завершён.')
 
     def collect(self, count, cancelled, *, expected_session=None):
+        if self.access.decision('screen','luna') is False:
+            self.stop()
+            raise ValueError('Просмотр экрана запрещён в настройках доступа.')
         if count not in (1, 2, 3):
             raise ValueError('Допустимо от одного до трёх кадров.')
         with self.condition:

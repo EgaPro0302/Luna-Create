@@ -93,7 +93,7 @@ def editor(engine,chat,name,progress,stop):
     if any(s['outcome']==UNKNOWN for s in state.data.get('steps',())):
         return 'Нужна сверка','Предыдущий запуск не подтверждён. Повтор остановлен.'
     ctl=engine.desktop.controller
-    with ctl.action('Открыть папку проекта в VS Code · '+name,stop,confirm=True) as check:
+    with ctl.action('Открыть папку проекта в VS Code · '+name,stop,confirm=True,app='code') as check:
         check()
         if run.call('project',name)!=identity:
             raise ValueError('Папка изменилась.')

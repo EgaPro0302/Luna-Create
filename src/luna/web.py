@@ -267,6 +267,12 @@ def answer(engine,key,text,progress,cancelled):
     if previous and (match or firefox or follow or direct or pair or target):
         previous[4].active=False
     policy = mode(engine.access)
+    generation=getattr(engine.access,'generation',0)
+    decision=getattr(engine.access,'decision',None)
+    def allowed(category,app='*',consume=False):
+        return not decision or decision(category,app,task=getattr(engine,'request_id',''),consume=consume) is not False
+    if not allowed('network'):
+        return 'Доступ к сети запрещён в матрице прав.'
     if product and policy not in ('ask','auto') and product[0]=='version':
         return 'Нет доступа к сети. Актуальность версии не проверена.'
     if policy not in ('ask','auto') or re.search('без интернета|локально|не открывай сайт',q,re.I):
@@ -316,7 +322,7 @@ def answer(engine,key,text,progress,cancelled):
     endpoint = engine.access.settings().value('searxng','',type=str)
     deadline = time.monotonic()+18
     def check():
-        if (cancelled() or mode(engine.access)!=policy
+        if (cancelled() or getattr(engine.access,'generation',0)!=generation or mode(engine.access)!=policy
                 or engine.access.settings().value('searxng','',type=str)!=endpoint):
             raise InterruptedError
         if time.monotonic()>deadline:
@@ -325,6 +331,10 @@ def answer(engine,key,text,progress,cancelled):
         browser=browser or engine.access.settings().value('prefs/browser','') or None
         controller = getattr(getattr(engine,'desktop',None),'controller',None)
         if controller:
+            from .applications import default_browser
+            app=browser or default_browser() or '*'
+            if not all(allowed(c,app) for c in ('browser','network','control')):
+                return 'Открытие ссылки запрещено в матрице прав.'
             with controller.action('Открытие ссылки · '+(browser or 'системный браузер'),cancelled) as guard:
                 guard()
                 def authorize():
@@ -340,6 +350,8 @@ def answer(engine,key,text,progress,cancelled):
                     state.start('url')
                     state.begin('handoff',True)
                 try:
+                    if not all(allowed(c,app,True) for c in ('browser','network','control')):
+                        raise InterruptedError
                     result=open_url(url,authorize,browser) if browser else open_url(url,authorize)
                 except (InterruptedError,TimeoutError,socket.gaierror,ValueError):
                     # These exceptions come from pre-dispatch validation and DNS.
@@ -769,16 +781,22 @@ def public_results(topic,check):
     rows=[]
     class Links(HTMLParser):
         active=False
+        ad=False
         def handle_starttag(self,tag,attrs):
+            a=dict(attrs)
+            if tag=='tr':
+                self.ad=False
+            flags=' '.join((a.get(k) or '') for k in ('class','rel','aria-label','id'))
+            if re.search(r'\b(?:sponsored|ads?|advertisement|реклама)\b',flags,re.I) or 'data-ad' in a:
+                self.ad=True
             if tag!='a':
                 return
-            a=dict(attrs)
-            self.active=a.get('class')=='result-link'
+            self.active=not self.ad and a.get('class')=='result-link'
             if self.active:
                 url=a.get('href') or ''
                 parts=urlsplit(url)
                 if parts.hostname=='duckduckgo.com':
-                    url=parse_qs(parts.query).get('uddg',[''])[0]
+                    url=(parse_qs(parts.query).get('uddg',[''])[0] if parts.path=='/l/' else '')
                 rows.append(dict(url=url,title=''))
         def handle_data(self,data):
             if self.active:
@@ -786,6 +804,8 @@ def public_results(topic,check):
         def handle_endtag(self,tag):
             if tag=='a':
                 self.active=False
+            if tag=='tr':
+                self.ad=False
     data=download('lite.duckduckgo.com','/lite/?'+urlencode({'q':topic}),check,'text/html')
     parser=Links()
     parser.feed(data.decode())

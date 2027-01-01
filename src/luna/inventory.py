@@ -83,14 +83,23 @@ class DesktopInventory:
         action = 'search_files' if recursive else 'list_directory'
         trace.update(operation=action,recursive=recursive,kind='folder' if dirs else 'file' if files else 'launcher' if launchers else 'object')
         generation = e.access.generation
-        if e.access.preset in ('read','deny') and not e.access.allows(root,action):
+        if cancelled():
+            raise InterruptedError
+        task = getattr(e,'request_id','')
+        verdict = e.access.decision('list','luna',root,task,consume=True)
+        allowed = e.access.allows(root,action)
+        if verdict is False or (e.access.preset in ('read','deny') and not (allowed or verdict)):
             raise ValueError('Нет разрешения на список файлов в этой папке.')
         with directory_root(root) as base:
-            self.once = None if e.access.allows(root,action) else e.access.generation
-            if self.once is not None and not e.approve(
+            self.once = None if allowed else generation
+            if self.once is not None and not verdict and not e.approve(
                     'Список рабочего стола',str(root.joinpath(*names)),
                     'Имена, размеры и даты без чтения содержимого.'+(' Включая подпапки.' if recursive else '')):
                 raise ValueError('Нет разрешения на список файлов.')
+            if cancelled():
+                raise InterruptedError
+            if generation!=e.access.generation:
+                raise ValueError('Доступ изменился. Запроси список заново.')
             with directory_root(root) as current:
                 if not os.path.samestat(os.fstat(base),os.fstat(current)):
                     raise ValueError('Папка изменилась.')
