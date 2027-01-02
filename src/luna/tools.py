@@ -472,9 +472,8 @@ def needs_planner(question):
 
 
 def direct_read(question):
-    return re.fullmatch(r'(?:прочитай|покажи) (?:файл )?([\w-]+(?: [\w-]+)*\.(?:txt|md|csv|log|json|pdf|docx|xlsx))[.!]?',question,re.I)
-
-
+    from .writing import READ
+    return READ.fullmatch(question)
 
 
 @span('file_tool')
@@ -536,13 +535,10 @@ def perform(engine, client, question, chat, emit, progress, cancelled):
         emit(label+' · '+path)
         return 'Локальные файлы'
     proposed=False
-    summary_read=re.fullmatch(r'(?:перескажи|проанализируй|объясни) (?:файл )?'
-                              r'([\w-]+(?: [\w-]+)*\.(?:txt|md|log|csv|json|pdf|docx|xlsx))'
-                              r'(?: целиком| полностью)?[.!]?',question,re.I)
-    if summary_read:
-        call=dict(tool='read_file',path=summary_read[1],value='')
-    elif read:
-        call = dict(tool='read_file',path=read[1],value='')
+    from .writing import SUMMARY, literal_name
+    summary_read=SUMMARY.fullmatch(question)
+    if read or summary_read:
+        call=dict(tool='read_file',path=literal_name((read or summary_read)[1]),value='')
     else:
         # Bind a type-only trash request to a unique file locally. Never use
         # model guesses as identifiers, even with subsequent confirmation.

@@ -88,6 +88,17 @@ def position(text):
     return slice(-n,None) if direction=='последн' else slice(0,n)
 
 
+# Normalize references only inside a selection, never in the original input
+# passed to tools. Ordinals in file names and quoted data are not references.
+_LIST_REFERENCE = re.compile(
+    r'\bиз (?:(?:этого|того|твоего|последнего|предыдущего|прошлого|показанного|полученного) )?'
+    r'(?:списка|перечня|набора|списка результатов)(?: поиска)?(?= с конца$|$)')
+
+
+def list_reference(q):
+    return _LIST_REFERENCE.sub('из списка',q) if not re.search(r'[«»"“”/]',q) else q
+
+
 def order_question(q):
     if re.search(r'\b(?:создай|замени|исправь|удали|добавь|перемести|открой|запиши|экран|окно|прочитай|перескажи)\b|\.[a-z]{2,5}\b',q):
         return False
@@ -97,7 +108,7 @@ def order_question(q):
              r'как называ(?:ется|ются)|как зовут|что за),? )*'
              rf'(?:{number} )?{rank}(?: {number})?'
              r'(?:,? (?:каждый с новой строки|только названия?|пожалуйста))?')
-    reference = re.search(r'\b(?:файл\w*|папк\w*|папок|из них|названи\w*)\b',q)
+    reference = re.search(r'\b(?:из списка|файл\w*|папк\w*|папок|из них|названи\w*)\b',q)
     numeric = re.fullmatch(r'(?:(?:а|и|теперь|покажи|назови|как называется) )*(?:с |№\s*|номер )?\d+[\dа-я ‑–-]*',q)
     return bool(reference or re.fullmatch(short,q) or numeric or 'предпоследн' in q) and position(q) is not None
 
@@ -317,7 +328,8 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
                                      enumerate(current[start:pick.stop+1],start+1))
         return answer
     q = ' '.join(question.casefold().split()).replace('ё','е').strip(' .!?')
-    if re.fullmatch(r'(?:(?:а|назови|покажи) )*(?:[а-я]+|\d{1,4}(?:-й)?)(?: файл)? из (?:твоего|того|прошлого) списка',q):
+    q = list_reference(q)
+    if re.fullmatch(r'(?:(?:а|назови|покажи) )*(?:[а-я]+|\d{1,4}(?:-й)?)(?: файл)? из списка',q):
         pick = position(q.split(' из ')[0]+' из них')
         listing = engine.selections.get(key)
         if not pick or not isinstance(listing,(Listing,NamesOnly)) or listing.generation!=engine.access.generation:

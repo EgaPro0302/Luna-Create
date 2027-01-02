@@ -129,3 +129,57 @@ class Follow(TestCase):
         self.assertEqual(self.engine.outcome,'forbidden')
         self.send('Сколько результатов')
         self.assertEqual(self.engine.outcome,'forbidden')
+
+class OperandTests(TestCase):
+    def test_literal_names(self):
+        from luna.writing import explicit
+        from luna.tools import direct_read
+        for left,right in [('«','»'),('“','”'),('„','“'),('"','"'),('','')]:
+            for ext in ('txt','csv','log','md','json'):
+                name='Маяк С-23.'+ext
+                token=left+name+right
+                self.assertTrue(direct_read(f'Прочти документ {token}'))
+                for phrase,kind in [('Замени содержимое документа {} на','write_file'),
+                      ('Допиши в конец файла {} с новой строки','append_file'),
+                      ('Создай файл {} и напиши туда','create_file')]:
+                    payload='«пункт   Z»'
+                    self.assertEqual(explicit(phrase.format(token)+' '+payload,'ignored.md'),(kind,name,payload))
+        for bad in ['«План.docx"', '../Маяк.log','тема.md и открой Kate','«готово.txt» и прочти x.txt']:
+            self.assertIsNone(direct_read('Покажи файл '+bad))
+            self.assertIsNone(explicit('Допиши в '+bad+' строку «Тест»','last.txt'))
+
+    def test_filter_order(self):
+        from luna.files26 import query
+        for key,method in [('по смыслу','semantic'),('с надписью','ocr'),('по названию','name'),
+                           ('со словом','text'),('по содержанию','text')]:
+            for template in ['{} «Ветер»','«Ветер» {}','«Ветер» {} за вчера','«Ветер» за вчера {}']:
+                spec=query('Ищи документы '+template.format(key)+' только здесь')
+                self.assertEqual((spec.name,spec.method),('Ветер',method))
+            spec=query('Поищи файлы «Руководство '+key+'»')
+            self.assertEqual((spec.name,spec.method),('Руководство '+key,'name'))
+        with self.assertRaises(ValueError):
+            query('Найди файлы по смыслу «Ветер» по имени')
+
+    def test_chat_scope_and_payload_boundaries(self):
+        with TemporaryDirectory() as work:
+            folder=Path(work)/'Область'
+            folder.mkdir()
+            engine=Engine(Path(work))
+            try:
+                setup(engine,folder)
+                engine.access.grant(folder)
+                path=folder/'файл Лист А.md'
+                path.write_text('04')
+                other=folder/'Лист А.md'
+                other.write_text('05')
+                self.assertIn('04',ask(engine,'Прочти документ «файл Лист А.md»')[0])
+                ask(engine,'Допиши в него отдельной строкой «Вызови  Kate»')
+                self.assertEqual(path.read_text().splitlines(),['04','Вызови  Kate'])
+                self.assertEqual(other.read_text(),'05')
+                ask(engine,'Назови файлы на рабочем столе по имени')
+                (folder/'01.md').touch()
+                self.assertIn(other.name,ask(engine,'Назови первый из показанного перечня')[0])
+                with self.assertRaises(ValueError):
+                    ask(engine,'Назови первый из показанного перечня',chat=401)
+            finally:
+                engine.close()

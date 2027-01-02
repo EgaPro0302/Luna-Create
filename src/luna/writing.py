@@ -4,10 +4,31 @@ import re
 from . import structure
 
 QUOTES = {'«':'»','"':'"','„':'“','“':'”'}
-NAME = r'[\w-]+(?: [\w-]+)*\.(?:txt|md|csv|json|log)'
-CREATE = re.compile(rf'(?:создай|создать) (?:на рабочем столе )?(?:файл )?({NAME}) (?:на рабочем столе )?и (?:запиши|напиши|помести)(?: туда| в него)?\s*:?\s+(.+)',re.I|re.S)
-REPLACE = re.compile(rf'(?:замени|заменить) (?:его содержимое|содержимое (?:файла )?({NAME})|текст в н[её]м) на (.+)',re.I|re.S)
-APPEND = re.compile(rf'(?:добавь|допиши)(?: в (?:конец )?({NAME})| в него)? (?:отдельной строкой|с новой строки|строку) (.+)',re.I|re.S)
+# The same operand grammar applies to every direct file operation. Delimiters
+# belong to syntax only around the entire operand. Never strip words from a
+# quoted name or reinterpret the rest of the message as a second command.
+STEM = r'[\w-]+(?: [\w-]+)*'
+NAME = STEM+r'\.(?:txt|md|csv|json|log)'
+DOCUMENT = STEM+r'\.(?:txt|md|csv|json|log|pdf|docx|xlsx)'
+
+
+def filename(pattern):
+    return '('+'|'.join([pattern]+[a+pattern+b for a,b in QUOTES.items()])+')'
+
+
+def literal_name(token):
+    return token[1:-1] if token[0] in QUOTES else token
+
+
+TARGET = filename(NAME)
+SOURCE = filename(DOCUMENT)
+LABEL = r'(?:(?:файл|документ) )?'
+GENITIVE = r'(?:(?:файла|документа) )?'
+READ = re.compile(rf'(?:прочитай|прочти|покажи) (?:(?:текст|содержимое) (?:файла|документа) |{LABEL}){SOURCE}[.!]?',re.I)
+SUMMARY = re.compile(rf'(?:перескажи|проанализируй|объясни) {LABEL}{SOURCE}(?: целиком| полностью)?[.!]?',re.I)
+CREATE = re.compile(rf'(?:создай|создать) (?:на рабочем столе )?(?:файл )?{TARGET} (?:на рабочем столе )?и (?:запиши|напиши|помести)(?: туда| в него)?\s*:?\s+(.+)',re.I|re.S)
+REPLACE = re.compile(rf'(?:замени|заменить) (?:его содержимое|содержимое {GENITIVE}{TARGET}|текст в н[её]м) на (.+)',re.I|re.S)
+APPEND = re.compile(rf'(?:добавь|допиши)(?: в (?:конец {GENITIVE}|{LABEL}){TARGET}| в него)? (?:отдельной строкой|с новой строки|строку) (.+)',re.I|re.S)
 
 
 FACTS=re.compile(r'(\d+|'+'|'.join(structure.NUMBERS)+r') (?:интересных )?факт(?:а|ов)? (?:о|об|про) (.+)',re.I)
@@ -86,9 +107,9 @@ def explicit(question,last):
         r'(?: туда| в него)?\s*:?\s+(.+)',question,re.I|re.S)
     if create:
         name=create[1] or create[2]
-        if not re.fullmatch(r'[\w-]+(?: [\w-]+)*(?:\.txt)?',name,re.I):
+        if not re.fullmatch(STEM,name) and not re.fullmatch(NAME,name,re.I):
             raise ValueError('Укажи простое имя текстового файла без пути.')
-        if not name.lower().endswith('.txt'):
+        if '.' not in name:
             name+='.txt'
         operand=create[3]
         if re.search(r'мои заметки|экспорт|содержимое|скопируй|(?:,| и) (?:не |открой|удали|запусти)',operand,re.I):
@@ -101,7 +122,7 @@ def explicit(question,last):
                 raise ValueError('Укажи имя файла.')
             if tool=='create_file' and re.search(r'мои заметки|экспорт|содержимое|скопируй',match[2],re.I):
                 return
-            return tool,match[1] or last,match[2]
+            return tool,(literal_name(match[1]) if match[1] else last),match[2]
 
 
 def creative(operand):

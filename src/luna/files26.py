@@ -21,7 +21,7 @@ from zipfile import ZipFile, BadZipFile, ZIP_DEFLATED, ZIP_STORED
 
 from .file_tools import (components, directory, directory_root, natural_key, publish, Receipt,
                          regular, snapshot, stamp, validate_root, contains_text, TEXT)
-from .selection import position, continuation
+from .selection import position, continuation, list_reference
 from .documents import DOCUMENTS, IMAGES
 from . import file_tools
 
@@ -50,7 +50,7 @@ _MAX_RESULTS = 500
 
 
 def clean(text):
-    return text.strip().strip('«»"')
+    return text.strip().strip('«»"“”„')
 
 
 def folded(text):
@@ -82,7 +82,35 @@ class Query:
 
 def syntax(text):
     """Mask quoted tokens without changing offsets into original paths and text."""
-    return re.sub(r'«[^»]*»|"[^"]*"',lambda m:'_'*len(m[0]),text)
+    return re.sub(r'«[^»]*»|"[^"]*"|“[^”]*”|„[^“]*“',lambda m:'_'*len(m[0]),text)
+
+
+# Treat the search method as a modifier, independent of the order of
+# filters. Mask quoted names first, so a literal phrase cannot enable OCR
+# or content access. Conflicting methods require a new choice.
+_METHODS = {
+    'name': ('по названию','по имени','с именем','под названием'),
+    'text': ('со словом','с текстом','по содержимому','по содержанию','с фразой'),
+    'semantic': ('по смыслу',),
+    'ocr': ('с надписью',),
+}
+_METHOD = re.compile(r'(?:^| )('+'|'.join(
+    word for words in _METHODS.values() for word in words)+r')(?= |$)',re.I)
+
+
+def search_method(body,previous=None):
+    for _ in range(3):
+        masked=syntax(body)
+        m=next((m for m in _METHOD.finditer(masked)
+                if m.start()==0 or m.end()==len(masked)),None)
+        if not m:
+            return body,previous
+        method=next(key for key,words in _METHODS.items() if folded(m[1]) in words)
+        if previous is not None and method!=previous:
+            raise ValueError('Укажи один способ поиска или заключи буквальное название в кавычки.')
+        previous=method
+        body=(body[:m.start()]+body[m.end():]).strip()
+    raise ValueError('Уточни способ поиска и заключи буквальное название в кавычки.')
 
 
 def query(text):
@@ -90,9 +118,9 @@ def query(text):
     if not m:
         return
     verb,noun,body = m.groups()
-    if body.count('«')!=body.count('»') or body.count('"')%2:
-        raise ValueError('Закрой кавычки вокруг имени или текста.')
     pattern = syntax(body)
+    if re.search('[«»"“”„]',pattern):
+        raise ValueError('Закрой кавычки вокруг имени или текста.')
     if re.search(r'\b(?:по страницам|на рабочем столе|по номеру)\b',pattern,re.I):
         return
     local = bool(re.search(r'\b(?:только здесь|в этой папке|только в ней)\b',pattern,re.I))
@@ -104,11 +132,7 @@ def query(text):
     if m:=re.search(r'(?:^|,? )(?:только )?в папке (.+)$',syntax(body),re.I):
         sub = clean(body[m.start(1):])
         body,local = body[:m.start()],True
-    method = 'name'
-    if m:=re.match(r'(со словом|с текстом|по содержимому|по смыслу|с надписью) ',body,re.I):
-        method = {'по смыслу':'semantic','с надписью':'ocr'}.get(folded(m[1]),'text')
-        body = body[m.end():]
-    body = re.sub(r'^(?:по названию|с именем|под названием) ','',body,flags=re.I)
+    body,method = search_method(body)
     size,day = 0,''
     if m:=re.search(r'(?:^| )за (\d\d\.\d\d\.\d{4}|сегодня|вчера|позавчера)$',body,re.I):
         if m[1][0].isdigit():
@@ -126,6 +150,8 @@ def query(text):
         if folded(m[1])=='меньше':
             size = -size
         body = body[:m.start()]
+    body,method = search_method(body,method)
+    method = method or 'name'
     name = clean(body) or '*'
     if method!='name' and not clean(body):
         raise ValueError('Укажи текст, который нужно найти.')
@@ -516,6 +542,7 @@ class Operation:
         return self.reply('sent',f'{label} передан · {item.path}. Окно не проверено.')
 
     def follow(self,q):
+        q = list_reference(q)
         rows = self.state.get('found26')
         if rows is None:
             return
