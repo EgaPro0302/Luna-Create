@@ -514,6 +514,12 @@ def safe_url(url):
         return False
     if '%25' in url or re.search(r'[a-zA-Z0-9_]{32,}',unquote(url)):
         return False
+    # Browser hand-off for typed YouTube searches only. Never accept this
+    # parameter on other origins or alongside tracking / redirect arguments.
+    if re.fullmatch(r'https://www\.youtube\.com/results\?search_query=[\w%+.-]+',url):
+        params=parse_qsl(urlsplit(url).query)
+        return bool(len(params)==1 and re.fullmatch(r'[а-яёa-z0-9 .-]{2,90}',params[0][1],re.I)
+                    and not PRIVATE.search(params[0][1]))
     if any(k not in ('q','page','lang','curid','id','hl') or not re.fullmatch(r'[\w .-]{1,100}',v)
            or PRIVATE.search(v) for k,v in parse_qsl(urlsplit(url).query,keep_blank_values=True)):
         return False

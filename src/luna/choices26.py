@@ -56,12 +56,14 @@ def handle(e,text,state,cancelled,progress):
     offer=state.pop('offer',None)
     current=state.get('music_wait')
     reply=q in YES|NO and offer
-    forget=re.fullmatch(r'забудь(?:,? где я слушаю музыку| (?:предпочтение |выбор )?для ([\w -]{2,52})| музыкальные предпочтения)',q)
+    forget=re.fullmatch(r'забудь(?:,? где я (?:обычно )?слушаю музыку| (?:предпочтение |выбор )?для ([\w -]{2,52})| музыкальные предпочтения)',q)
     generic=re.fullmatch(r'(?:включи|вруби|поставь|запусти|воспроизведи)(?: мне)? (?:музык[ау]|музычку|музычк[аи]|треки|песни)(?: .+)?',q)
     pair=re.fullmatch(r'(?:(всегда|сегодня) )?(?:запусти|открой) (?:программу )?([\w .+()-]{1,60}) для ([\w -]{2,52})',q)
     select=re.fullmatch(r'(?:открой|запусти) (?:программу|приложение) для ([\w -]{2,52})',q)
-    override=re.fullmatch(r'(?:а |теперь )?(сегодня|разово|всегда) (?:через|в) (.+)',q)
+    override=re.fullmatch(r'(?:а |теперь )?(сегодня|разово|всегда) (?:хочу (?:послушать|слушать) (?:музыку )?)?(?:через|в) (.+)',q)
     resume=q in RESUME
+    if resume and (state.get('media_wait') or state.get('paused_media') and not current and not state.get('visit')):
+        return
     if not (reply or forget or generic or pair or select or override or resume):
         return
     def waiting(msg):
@@ -124,10 +126,10 @@ def handle(e,text,state,cancelled,progress):
         temporary=pair[1]=='сегодня'
         explicit=True
     else:
-        if override and not (state.get('music_topic') or 'music' in rows):
+        if override and not ('слушать' in q or state.get('music_topic') or 'music' in rows):
             return
         matches=list(SERVICE.finditer(q))
-        if (len(matches)>1 or re.search(r'\b(?:кроме|не|или|но|если|без|вместо|затем)\b',q)
+        if (len(matches)>1 or re.search(r'\b(?:и|затем|потом|сначала)\b',q) or re.search(r'\b(?:кроме|не|или|но|если|без|вместо|затем)\b',q)
                 or re.search(r'\b(?:скачай|отправь|добавь|запиши|опубликуй|удали)\b',q)):
             return waiting('Уточни один сервис и коллекцию для воспроизведения.')
         if not matches and not re.fullmatch(r'(?:включи|вруби|поставь|запусти|воспроизведи)(?: мне)? (?:музык[ау]|музычку|треки|песни)(?: в браузере)?',q):
@@ -142,6 +144,9 @@ def handle(e,text,state,cancelled,progress):
             explicit=True
             service='vk' if matches[0][1] in ('вк','vk','вконтакте') else 'soundcloud'
             collection='likes' if re.search(r'лайк|понравивш|избранн',q) else 'music'
+            from .navigator26 import MUSIC
+            if (service,collection) not in MUSIC:
+                return waiting('Доступны лайки в SoundCloud или музыка в ВК. Какую коллекцию выбрать?')
             value=[service,collection,'browser']
     if not value:
         if key not in rows:
@@ -205,7 +210,7 @@ def forget_music(e):
     prefs.setValue('musicEpoch26',uuid4().hex)
     prefs.sync()
     for other in e.dialogue.by_chat.values():
-        for key in ('offer','music_wait','candidate_pending','music_topic','media_ref'):
+        for key in ('offer','music_wait','candidate_pending','music_topic','media_ref','paused_media','media_wait'):
             other.pop(key,None)
     # Invalidate all pending music checkpoints, including inactive chats.
     for key in tuple(e.checkpoints):

@@ -121,7 +121,7 @@ def answer(engine,text,cancelled):
         state=response.get('state')
         engine.outcome={'permission':'waiting','requested':'sent','selected':'partial',
                         'switched':'ok','ready':'ok','playing':'ok','paused':'ok'}.get(state,'unavailable')
-        message=STATES.get(state,STATES['unavailable'])
+        message=connection_hint() if state=='offline' else STATES.get(state,STATES['unavailable'])
         if command=='read':
             message+=' Для отдельной публичной версии скажи «Прочитай сайт» и укажи публичный HTTPS-адрес.'
         return message
@@ -142,3 +142,20 @@ def answer(engine,text,cancelled):
         return 'В разрешённой вкладке нет запрошенного фрагмента.'
     engine.outcome="ok"
     return f"Firefox · вкладка {response['tab']} · фрагмент DOM\n"+body[:2300]
+
+
+def connection_hint():
+    """Differentiate local installation from an unconnected temporary addon."""
+    target=Path.home()/'.mozilla/native-messaging-hosts/luna.astra.json'
+    try:
+        record=json.loads(target.read_text())
+        host=Path(record['path'])
+        if (record.get('name')!='luna.astra' or not host.is_absolute() or
+                not host.is_file() or not os.access(host,os.X_OK)):
+            raise ValueError
+    except FileNotFoundError:
+        return 'Нет локального хоста Firefox. Из каталога Luna запусти python3 firefox/install.py, затем загрузи расширение.'
+    except (OSError,ValueError,TypeError,KeyError):
+        return 'Проверь путь и права host.py в манифесте luna.astra.json. Перезагрузи расширение Firefox.'
+    return ('Локальный хост установлен, связи с расширением нет. Заверши выбор профиля Firefox. '
+            'После перезапуска заново загрузи firefox/extension/manifest.json через about:debugging.')

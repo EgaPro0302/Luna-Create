@@ -15,7 +15,7 @@
     await new Promise(done=>setTimeout(done,320))
     if (!player.isConnected || location.href!==url || source!==player.currentSrc ||
         player.ended || player.error) return "changed"
-    if (message.media === "pause" && player.paused) return "paused"
+    if (message.media === "pause" && player.paused && Math.abs(player.currentTime-before)<.1) return "paused"
     if (message.media === "play" && !player.paused && player.currentTime>before) return "playing"
     return "unavailable"
   }

@@ -7,7 +7,8 @@
     const s=(value||"").replace(/\s+/gu," ").trim().slice(0,64)
     return /^[\p{L} ()*-]+$/u.test(s) && !/password|код входа|token|key|секрет|парол/iu.test(s)?s:""
   }
-  // Content scripts never read form values, submit, click or type. Links are
+  let pending=null
+  // Values are never returned to the caller. Links are
   // navigation candidates, never a request for the background script to act.
   const allowedLink=anchor=>{
     if(!visible(anchor) || anchor.closest(
@@ -25,6 +26,38 @@
     if([...document.querySelectorAll('input[type=password],input[autocomplete=one-time-code],iframe[src*="captcha"]')].some(visible) ||
        /\/(login|signin|challenge|captcha)(\/|$)/.test(location.pathname))
       return {state:"login"}
+    if(message.op==="probeField" || message.op==="fillField") {
+      const probe=message.op==="probeField", old=pending
+      pending=null
+      // An element identity and a document revision, never a selector from
+      // the page or coordinates. One probe authorizes at most one attempt.
+      const fields=[...document.querySelectorAll('input,textarea')].filter(el=>{
+        if(!visible(el) || !["text","textarea"].includes(el.type) || el.disabled || el.readOnly ||
+           el.matches(':disabled') || el.closest('[contenteditable],dialog') ||
+           !["","off"].includes(el.autocomplete) || el.form?.querySelector('input[type=password]') ||
+           /password|email|address|login|user|otp|payment|credit|secret|phone|passcode|card|pin|token|cc-|парол|секрет|почт|код/i.test(
+             [el.id,el.name,el.placeholder].join(" "))) return false
+        const caption=el.labels?.[0]
+        const node=caption && [...caption.childNodes].find(n=>n.nodeType===Node.TEXT_NODE && n.data.trim())
+        const label=publicLabel(el.ariaLabel || node?.data)
+        return label && label===message.label
+      })
+      if(fields.length!==1 || fields[0].value!=="") return {state:"unsafeField"}
+      const el=fields[0]
+      if(probe) {
+        pending={el,href:location.href,token:crypto.randomUUID(),time:performance.now()}
+        return {state:"emptyField",revision:pending.token,origin:location.origin}
+      }
+      const value=message.value
+      if(!old || el!==old.el || old.href!==location.href || old.token!==message.revision ||
+         performance.now()-old.time>120000 || location.origin!==message.origin ||
+         typeof value!=="string" || !/^[а-яёa-z0-9 .,!()?\-]{1,160}$/iu.test(value) ||
+         (el.maxLength!==-1 && el.maxLength<value.length)) return {state:"changed"}
+      // Direct DOM edit, no keyboard dispatch, submit, click or input event.
+      el.value=value
+      await new Promise(resolve=>setTimeout(resolve,200))
+      return {state:el.isConnected && old.href===location.href && el.value===value?"filled":"unverified"}
+    }
     if(message.op==="formLabels") {
       const fields=[]
       for(const field of document.querySelectorAll('input,textarea,select')) {

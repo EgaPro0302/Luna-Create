@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Luna Astra",
-  "version": "0.3.0.27",
+  "version": "0.3.0.28",
   "browser_specific_settings": {
     "gecko": {
       "id": "astra@luna.local"

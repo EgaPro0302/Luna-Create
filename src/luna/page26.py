@@ -130,7 +130,7 @@ def handle(session,q):
         if not labels:
             return 'Нет доступных подписей полей. Значения и пароли не читаю.'
         return _reply(e,'ok','Поля страницы Firefox\n'+'\n'.join(labels)+
-                      '\nВведи данные на сайте самостоятельно. Значения не читала, форму не отправляла.')
+                      '\nДля пустого поля скажи «Заполни поле «Название» текстом «Пример» на странице». Значения не читала.')
     if r.get('state')!='links':
         return _failed(e,r)
     record=snapshot(r,session.generation)
@@ -139,3 +139,39 @@ def handle(session,q):
     state['shown_links']=record
     return _reply(e,'ok','Ссылки внутри сайта\n'+'\n'.join(f'{i}. {url}' for i,url in enumerate(record.urls,1))+
                   '\nДля перехода скажи «Открой вторую ссылку» с нужным номером.')
+
+
+FILL=re.compile(r'заполни поле «([^«»\r\n]{2,56})» (?:текстом )?«([^«»\r\n]{1,160})»'
+                r' (?:на (?:этой )?странице|в firefox|во вкладке)',re.I)
+
+
+def fill(session,label,value):
+    """Confirm an exact public origin, visible label and literal before writing."""
+    from .atspi26 import safe_field
+    from .fields26 import SECRET
+    from .navigator26 import _reply,_failed
+    e=session.e
+    if session.app!='firefox':
+        return _reply(e,'unavailable','Для заполнения страницы требуется Firefox с расширением.')
+    if (not safe_field(label) or SECRET.search(value) or web.PRIVATE.search(value) or
+            not value.strip() or not re.fullmatch(r'[а-яёa-z0-9 .,!()?\-]+',value,re.I)):
+        return _reply(e,'forbidden','Для этого поля или текста используй ручной ввод. Пароли и коды в чат не присылай.')
+    with session.permit('Сверить название и доступность поля Firefox'):
+        probe=session.rpc('probeField',label=label)
+    if probe.get('state')!='emptyField':
+        return _failed(e,probe)
+    origin=probe.get('origin')
+    if (not isinstance(origin,str) or not web.safe_url(origin+'/') or urlsplit(origin).path or
+            not probe.get('ref') or type(probe.get('epoch')) is not int or
+            not isinstance(probe.get('revision'),str) or not probe['revision']):
+        return _reply(e,'unavailable','Не удалось подтвердить адрес или поле.')
+    details=f'Ввести «{value}» в пустое поле «{label}» на {origin}. Сайт может сразу получить текст. Без отправки формы.'
+    with session.permit(details,network=True,confirm=True):
+        session.check()
+        e.effect_requested=True
+        e.outcome='unknown'
+        r=session.rpc('fillField',ref=probe['ref'],epoch=probe['epoch'],revision=probe['revision'],
+                      origin=origin,label=label,value=value)
+    if r.get('state')!='filled' or r.get('ref')!=probe['ref']:
+        return _reply(e,'unknown','Не удалось подтвердить текст в поле. Проверь его вручную. Повтора не будет.')
+    return _reply(e,'ok',f'В поле «{label}» проверила точный текст. Кнопку отправки не нажимала.')
