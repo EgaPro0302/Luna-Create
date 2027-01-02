@@ -142,7 +142,7 @@ def answer(text):
         from .equations import solve
         if result:=solve(q,only):
             return result
-    q = re.sub(r'^(?:а )?(?:сколько будет|сколько получится|вычисли|посчитай|реши)\s+','',q)
+    q = re.sub(r'^(?:а )?(?:сколько будет|сколько получится|чему равно|чему равен|вычисли|посчитай|реши)\s+','',q)
     if result:=quantities(q,only):
         return result
     q = re.sub(r'(?<=[0-9)])(['+SUPER+']+)',lambda m:'^'+m[1].translate(str.maketrans(SUPER,'0123456789')),q)

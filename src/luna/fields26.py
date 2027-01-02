@@ -4,8 +4,8 @@ import re
 from .atspi26 import NAVIGATION,safe_field
 from .demonstrate26 import observe,version,focus,summary
 
-FIELDS=re.compile(r'(?:покажи|перечисли|назови) (?:доступные )?поля (?:в окне|в приложении) (.{1,80})',re.I)
-BUTTONS=re.compile(r'(?:покажи|перечисли|назови) (?:доступные )?кнопки (?:в окне|в приложении) (.{1,80})',re.I)
+FIELDS=re.compile(r'(?:покажи|перечисли|назови|какие(?: есть)?) (?:доступные )?поля (?:в окне|в приложении) (.{1,80})',re.I)
+BUTTONS=re.compile(r'(?:покажи|перечисли|назови|какие(?: есть)?) (?:доступные )?кнопки (?:в окне|в приложении) (.{1,80})',re.I)
 PRESS=re.compile(r'(?:нажми|кликни)(?: на)? кнопку «([^«»]+)» (?:в окне|в приложении) (.{1,80})',re.I)
 INSERT=re.compile(r'(?:введи|впиши|напечатай|вставь)(?: текст)? «([^«»\r\n]{1,256})» в поле «([^«»]+)»'
                   r' (?:в окне|в приложении) (.{1,80})',re.I)
@@ -27,6 +27,24 @@ def handle(e,text,state,cancelled,progress):
     show=FIELDS.fullmatch(q)
     buttons=BUTTONS.fullmatch(q)
     press=PRESS.fullmatch(q)
+    previous=state.pop('button_list',None)
+    shorthand=re.fullmatch(r'открой (настройки|параметры|справку) в (?:(?:окне|приложении) )?([\w -]{1,80})',q,re.I)
+    if shorthand:
+        e.outcome='waiting'
+        hint='Сначала попроси показать кнопки в окне с точным названием приложения.'
+        if not previous or not e.access or previous[3]!=e.access.generation:
+            return hint
+        name=previous[0]
+        forms={name.casefold()}
+        if name.endswith(('а','я')):
+            forms.add(name[:-1].casefold()+'е')
+        label=shorthand[1].casefold().replace('справку','справка')
+        labels=[x for x in previous[4] if x.casefold()==label]
+        if shorthand[2].casefold() not in forms or len(labels)!=1:
+            return hint
+        press=PRESS.fullmatch('Нажми кнопку «'+labels[0]+'» в окне '+name)
+        if not press:
+            return hint
     if not (edit or show or buttons or press):
         return
     e.outcome='forbidden'
@@ -40,6 +58,9 @@ def handle(e,text,state,cancelled,progress):
     manager=e.desktop.windows
     target=manager.match(manager.list(),name)
     app=target['app']
+    if shorthand and (target['id'],target['pid'])!=previous[1:3]:
+        e.outcome='waiting'
+        return 'Окно изменилось. Запроси список кнопок заново.'
     # No title-based application impersonation. No web, chat or shell editing.
     if (name.casefold() not in (app.casefold(),app.casefold().split('.')[-1],target['id'].casefold())
             or re.search('chrome|firefox|chromium|brave|telegram|discord|luna$|konsole|terminal|wallet|keepass',app,re.I)):
@@ -67,6 +88,8 @@ def handle(e,text,state,cancelled,progress):
         return 'Чтение окна запрещено.'
     if show or buttons:
         controls=observe(e,target,cancelled,fields=bool(show),buttons=bool(buttons))
+        if buttons and controls:
+            state['button_list']=(name,target['id'],target['pid'],e.access.generation,tuple(controls))
         e.outcome='ok' if controls else 'unavailable'
         return ('\n'.join('· '+key for key in controls) or 'Подходящих элементов нет.')
     with e.desktop.controller.action(title+' · '+app,cancelled,app=app) as check:

@@ -148,3 +148,32 @@ class Sequences(TestCase):
         self.assertEqual(self.e.outcome,'not_found')
         self.e.start.assert_not_called()
         self.e.desktop.controller.launch.assert_not_called()
+
+    def test_power_verb(self):
+        from luna.intent26 import normalize
+        self.assertEqual(normalize('включи Kate'),'запусти Kate')
+        self.assertEqual([x.kind for x in sequence26.decompose('Включи терминал и сверни его')],['app','window'])
+        for q in ('выключи Kate','включи музыку','включи «Kate»','включи файл Kate'):
+            self.assertEqual(normalize(q),q)
+
+    def test_choice(self):
+        e=self.e
+        reply=ask(e,'Открой терминал или калькулятор')[0]
+        self.assertIn('терминал или калькулятор',reply)
+        e.desktop.controller.launch.assert_not_called()
+        ask(e,'калькулятор')
+        e.desktop.controller.launch.assert_called_once()
+
+    def test_numbers(self):
+        self.assertEqual(ask(self.e,'Чему равно (12 + 6) * 3? Только число.')[0],'54')
+
+    def test_named_navigation(self):
+        self.e.approve=Mock(return_value=True)
+        e=self.e
+        win=dict(app='Палитра',title='Цвет',id='A',pid=888,active=True,minimized=False,resource='Палитра')
+        with patch.object(e.desktop.windows,'list',return_value=[win]),patch('luna.fields26.version',return_value=1),patch('luna.fields26.observe',return_value={'Настройки':True}) as obs:
+            self.assertIn('Настройки',ask(e,'Какие есть кнопки в окне Палитра?')[0])
+            win['pid']+=1
+            self.assertIn('изменилось',ask(e,'Открой настройки в Палитре')[0])
+            self.assertIn('Сначала',ask(e,'Открой настройки в Палитре')[0])
+            obs.assert_called_once()

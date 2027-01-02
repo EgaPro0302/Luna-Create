@@ -351,6 +351,9 @@ class Engine:
                 from .executive import resolve
                 if re.fullmatch(r'[\w +#()-]{2,64}',question) and resolve(question) not in (None,'?'):
                     question='Открой '+question
+            if (previous.get('order')=='choice' and short in previous['options']
+                    and previous['generation']==getattr(self.access,'generation',None)):
+                question='Открой '+short
             if previous.get('order')=='rank':
                 from .selection import position
                 from .task_state import directory_revision

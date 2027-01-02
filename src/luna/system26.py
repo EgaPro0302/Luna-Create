@@ -110,6 +110,14 @@ def application_request(e,q,state,cancelled,progress):
     if not match:
         return
     body=match[1]
+    options=re.split(r' (?:или|либо) ',body)
+    if 2<=len(options)<=5:
+        from .preflight import _app
+        if all(re.fullmatch(r'[\w +()-]{1,60}',x) and (apps.role(x) or _app(x)) for x in options):
+            key=e.folder,state['chat_id'],e.tool_root
+            e.order_prompts[key]=dict(order='choice',options=options,generation=e.access.generation)
+            e.outcome='waiting'
+            return 'Что открыть — '+' или '.join(options)+'?'
     if re.search(r'["«»./:]|\b(?:не|нет|только|кроме|или|либо|если|вместо|файл|папку|документ)\b',body):
         return
     parts=re.split(r'(?:,? и |, )(?:открой |запусти )?',body) if not apps.role(body) else [body]

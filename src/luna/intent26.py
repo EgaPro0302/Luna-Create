@@ -139,6 +139,12 @@ def normalize(text: str) -> str:
     tail=q[verb.end():]
     if mapped in ('открой','запусти','включи','вруби'):
         tail=_clean_object(tail)
+        if mapped in ('включи','вруби') and re.fullmatch(r' [\w +()-]+[.!?]*',tail):
+            from .preflight import _app
+            from .applications import role
+            obj=tail.casefold().strip(' !?.')
+            if _app(obj) or role(obj):
+                mapped='запусти'
     return (verb[1] if mapped==raw else mapped)+tail
 
 
