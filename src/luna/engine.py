@@ -867,6 +867,13 @@ class Engine:
                     r'\b(?:код|python|функци\w*|скрипт\w*|программ\w*|алгоритм\w*|javascript|sql)\b',question,re.I):
                 # A request for five lines of code is not a verse constraint.
                 spec=None
+            if not spec and not paths and mode=='Авто' and self.desktop and self.access:
+                from .goals26 import candidate, infer
+                if candidate(question):
+                    proposed=infer(self,c,question,self.dialogue.state(key),cancelled,progress)
+                    if proposed is not None:
+                        emit(proposed)
+                        return 'Предложение действия'
             if not spec and self.tool_root and self.approve and not paths and mode=='Авто' and len(question)<=1200:
                 from .tools import perform, needs_planner
                 if needs_planner(question) and (source := perform(self,c,question,chat,emit,progress,cancelled)):

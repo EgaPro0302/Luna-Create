@@ -1,6 +1,6 @@
 if (!globalThis.astraFind) {
   globalThis.astraFind = m => {
-    if (m.media) return undefined
+    if (m.media || m.luna26 || m.lunaPage26) return undefined
     if(typeof m.text!=="string" || !m.text || m.text.length>120) return Promise.resolve(false)
     const el = [...document.querySelectorAll("p,h1,h2,li")].find(p=>p.innerText.includes(m.text))
     if(el) el.scrollIntoView({block:"center",behavior:"instant"})

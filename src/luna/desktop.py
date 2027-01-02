@@ -79,7 +79,8 @@ def route(question):
         return 'title',''
     if re.fullmatch(r'(?:(?:покажи|назови|перечисли) )?(?:все (?:файлы|папки)|количество (?:файлов|папок)|сколько (?:файлов|папок))',q):
         return 'inventory',''
-    named = re.fullmatch(r'в каком окне открыт[ао]? (.+)',text,re.I)
+    named = re.fullmatch(r'(?:в каком окне (?:открыт[аоы]?|видно|показан[аоы]?)|'
+                         r'какое окно содержит|найди окно (?:по заголовку|с заголовком)) (.+)',text,re.I)
     if named:
         return 'named',named[1]
     if re.fullmatch(r'что (?:у меня )?(?:сейчас )?(?:у меня )?открыто (?:у меня )?на (?:экране|мониторе)',q):
@@ -373,8 +374,14 @@ class DesktopAgent:
             return (active and active['title']) or 'Не удалось определить заголовок активного окна.'
         if kind=='active':
             return self.windows.format([w for w in items if w['active']])
-        target = self.windows.match(items,name)
+        target = self.windows.match(items,name,fragment=kind in ('switch','named'))
         if kind=='named':
+            from .applications import window_browser
+            key=window_browser(target)
+            if key and self.engine.access.decision('browser',key,task=getattr(self.engine,'request_id',''),
+                                                   consume=True) is False:
+                self.engine.outcome='forbidden'
+                return 'Чтение заголовка браузера запрещено.'
             return self.windows.format([target])
         if kind=='switch':
             self.controller.activate(target,cancelled)

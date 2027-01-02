@@ -50,6 +50,13 @@ class Dialogue:
             self.forget(*key[:2])
         state=self.state(key)
         state['task_id']=engine.request_id
+        for field in ('proposed_goal','choose_site_browser'):
+            if not auto or field=='proposed_goal' and q not in ('да','давай','подтверждаю','открывай','нет','отмена','не надо'):
+                state.pop(field,None)
+            if field=='choose_site_browser' and field in state:
+                from .applications import browser_key
+                if not browser_key(q):
+                    state.pop(field,None)
         rights=getattr(engine.access,'generation',0)
         if 'offer' in state:
             from .choices26 import YES,NO
@@ -127,9 +134,9 @@ def dispatch(engine,text,scope,state,cancelled,progress):
     """Keep the original preflight, executive and model fallback as a single chain."""
     if not engine.access:
         return
-    from . import navigator26, files26, choices26, assist26, handoff26
-    for handler,label in ((handoff26.handle,'Ввод и отправка'),(choices26.handle,'Предпочтения'),(assist26.handle,'Помощь'),
-                          (navigator26.handle,'Браузер и медиа'),(files26.handle,'Файлы')):
+    from . import navigator26, files26, choices26, assist26, handoff26, goals26, fields26
+    for handler,label in ((fields26.handle,'Поля окна'),(handoff26.handle,'Ввод и отправка'),(choices26.handle,'Предпочтения'),(assist26.handle,'Помощь'),
+                          (goals26.handle,'Сайты и приложения'),(navigator26.handle,'Браузер и медиа'),(files26.handle,'Файлы')):
         if cancelled():
             raise InterruptedError
         if handler is navigator26.handle and not engine.desktop:

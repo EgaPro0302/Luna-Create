@@ -25,7 +25,7 @@ async function active() {
 }
 async function request(m) {
   const tab=await active()
-  if(["observe","focus","visit","verify","firstVideo","stream","lower","raise","mediaPause","mediaPlay"].includes(m.op)) return control(m,tab)
+  if(["pageLinks","followLink","formLabels","pageUp","pageDown","observe","focus","visit","verify","firstVideo","stream","lower","raise","mediaPause","mediaPlay"].includes(m.op)) return control(m,tab)
   if(m.op==="status") return {state:grant===tab.id?"ready":"permission"}
   if(m.op==="open" && /^https:\/\/[a-z0-9.-]+\//.test(m.url)) {
     previous=tab.id

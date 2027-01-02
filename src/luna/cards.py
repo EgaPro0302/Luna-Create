@@ -74,17 +74,20 @@ def opening(engine,key,question,cancelled):
         item = engine.receipts.get(key)
         if not item or item.path!=engine.last_files.get(key):
             raise ValueError('Уточни, какой документ открыть.')
-    elif name.casefold().endswith((' из них',' из списка')):
-        from .selection import Listing,fresh,position
+    elif name.casefold().endswith((' из них',' из списка',' из показанных',' из найденных')):
+        from .selection import Listing,pinned,position
         listing = engine.selections.get(key)
         pick = position(name)
         if not isinstance(listing,Listing) or not pick or len(listing.shown[pick])!=1:
             raise ValueError('Уточни номер в показанном списке.')
-        fresh(engine,listing,cancelled)
+        pinned(engine,listing,cancelled)
         item, = listing.shown[pick]
-    elif re.fullmatch(r'(?:первый|второй|третий|четв[её]ртый|пятый|шестой|седьмой|восьмой|девятый|десятый|последний|\d{1,5}(?:-й)?) файл|(?:номер |№\s*)?\d{1,5}',name,re.I):
-        from .selection import fresh,position
-        entries = fresh(engine,engine.selections.get(key),cancelled)
+    elif re.fullmatch(r'(?:первый|второй|третий|четв[её]ртый|пятый|шестой|седьмой|восьмой|девятый|десятый|последний|\d{1,5}(?:-й)?)(?: файл| документ)?|(?:номер |№\s*)?\d{1,5}',name,re.I):
+        from .selection import Listing,pinned,position
+        listing = engine.selections.get(key)
+        entries = pinned(engine,listing,cancelled)
+        if isinstance(listing,Listing):
+            entries = listing.shown
         pick = position(name)
         if not isinstance(entries,tuple) or not pick or len(entries[pick])!=1:
             raise ValueError('Уточни список файлов и номер.')
@@ -96,6 +99,9 @@ def opening(engine,key,question,cancelled):
         item = Receipt(Path(engine.tool_root),name,inspect(engine.tool_root,name))
     else:
         return
+    # Validate the selected receipt before dispatch. open_document repeats
+    # the check immediately before asking the desktop to open the document.
     if cancelled():
         raise InterruptedError
+    checked(engine,item)
     return open_document(engine,item,cancelled)

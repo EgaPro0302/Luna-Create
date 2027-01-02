@@ -116,6 +116,22 @@ class ConfirmList(ValueError):
     pass
 
 
+def pinned(engine,listing,cancelled):
+    """Reuse the displayed order for references. The caller must verify each
+    selected receipt before use, not substitute a different object of that rank.
+    A fresh enumeration is only needed for a new query, count or page.
+    """
+    if not isinstance(listing,Listing):
+        return listing
+    if cancelled():
+        raise InterruptedError
+    if not engine.access or listing.generation!=engine.access.generation:
+        raise ValueError('Доступ изменился. Запроси список заново.')
+    if not engine.access.allows(engine.tool_root,'list_directory'):
+        raise ValueError('Нет разрешения на список файлов.')
+    return listing.items
+
+
 def fresh(engine,entries,cancelled,*,aggregate=False):
     if not isinstance(entries,Listing):
         return entries
@@ -153,7 +169,7 @@ def category_request(engine,key,question,cancelled):
     if not isinstance(listing,(Listing,NamesOnly)) or not listing.root_counts:
         return None,None
     q=' '.join(question.casefold().replace('ё','е').split()).strip(' .?!')
-    names=re.fullmatch(r'(?:(?:а|и|теперь) )+(?:(?:покажи|назови|какие) )?(?:там )?(папки|ярлыки|файлы)',q)
+    names=re.fullmatch(r'(?:(?:а|и|теперь) )*(?:(?:покажи|назови|какие) )?(?:там )?(папки|ярлыки|файлы)',q)
     amount=re.fullmatch(r'(?:а )?сколько (?:там |всего )?(папок|ярлыков|файлов|символических ссылок|объектов)',q)
     why=re.fullmatch(r'(?:а )?почему (?:только |всего )?(?:[0-9]{1,4}(?: файл(?:а|ов)?)?|не все|так мало)',q)
     if not (names or amount or why):
@@ -358,7 +374,7 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         if inspect(engine.tool_root,item.path)!=item.revision:
             raise ValueError('Файл изменился. Запроси список заново.')
         return item.display_name
-    reading = re.match(r'^(?:а )?(?:что (?:в|во)|прочитай|перескажи) ',q)
+    reading = re.match(r'^(?:а |теперь )?(?:что (?:написано )?(?:в|во)|прочитай|прочти|перескажи|покажи (?:содержимое|текст)) ',q)
     count = re.fullmatch(r'(?:а )?сколько (?:их|всего|там)(?: всего| файлов)?',q)
     all_names = re.fullmatch(r'(?:а )?(?:покажи|назови|перечисли)(?: теперь)? (?:все|все имена|весь список)',q)
     expand = continuation(q)
@@ -397,11 +413,12 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
         from .desk_query import parse
         if not isinstance(entries,Listing) or parse(entries.query).extension!=explicit[1]:
             raise ValueError('Уточни предыдущую выборку файлов.')
-    referred = 'из них' in q or 'из показан' in q
+    referred = bool(re.search(r'\bиз (?:них|(?:показанн|найденн)\w*|списка|результатов)\b',q))
     if isinstance(entries,Listing):
         original = entries
         shown = entries.shown
-        entries = fresh(engine,entries,cancelled,aggregate=count or all_names)
+        entries = (fresh(engine,original,cancelled,aggregate=True) if count or all_names
+                   else pinned(engine,original,cancelled))
         if all_names:
             engine.selections[key] = replace(original,items=entries,shown=entries)
         if explicit and not entries[pick]:
@@ -416,6 +433,12 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
                     raise ConfirmList(f'Показано {len(shown)} из {len(original.items)}. Назвать №{pick.stop} из полного списка?')
                 raise ValueError('В показанном списке нет такого номера. Запроси полный список.')
         if count:
+            # An explicit recount supersedes the earlier snapshot. The user
+            # has not seen the new order, so opening a rank must wait for it.
+            if original.items!=entries:
+                engine.selections[key]=replace(original,items=entries,shown=())
+                engine.receipts.pop(key,None)
+                engine.last_files.pop(key,None)
             return str(len(entries))
     if isinstance(entries,NamesOnly):
         if reading:
@@ -447,6 +470,8 @@ def follow(engine,key,question,cancelled,progress,policy,default,history=()):
     if not chosen:
         raise ValueError(f'Такого номера нет. Всего в списке — {len(entries)}.')
     for item in chosen:
+        if cancelled():
+            raise InterruptedError
         if inspect(engine.tool_root,item.path)!=item.revision:
             raise ValueError('Файл изменился. Запроси список заново.')
     if not reading:

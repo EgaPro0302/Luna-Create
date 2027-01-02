@@ -34,36 +34,113 @@ def _single_slip(word, candidate):
     return any(long[:i]+long[i+1:]==short for i in range(1,len(long)))
 
 
+# Only syntax can be repaired here. A fuzzy application name never grants a
+# launch, and the argument of a file, search or text command is never edited.
+_CONNECTIVE = re.compile(r'^(?:(?:а |и )?(?:теперь|дальше|затем|потом|сейчас)[, ]+|а еще |а ещё )', re.I)
+_POLITE = {'пожалуйста', 'плиз', 'пж', 'плз', 'пжлст', 'пжлс', 'пожалуйcта', 'пжалста'}
+_LEAD = re.compile(r'([а-яёa-z]+)(?:[,!]?\s+)', re.I)
+_ACTIONS = ('переключись','поставь','переименуй','вернись','перейди','расскажи',
+            'перенеси','сделай','воспроизведи','выполни','объясни','сохрани','проверь',
+            'назови','скопируй','отмени','закрой','повтори','откройте','запустите')
+
+
+def _close_word(word, reference):
+    # A single insertion, deletion, substitution or transposition.
+    if word == reference:
+        return True
+    if len(word)<5 or len(word)>len(reference)+1:
+        return False
+    if len(word)==len(reference) and sum(x!=y for x,y in zip(word,reference))==1:
+        return True
+    return _single_slip(word,reference)
+
+
+def _please(word):
+    word=word.casefold()
+    return word in _POLITE or _close_word(word,'пожалуйста')
+
+
+def _lead(text):
+    q = text.lstrip()
+    for _ in range(6):
+        prior=q
+        q=_FILLERS.sub('',q)
+        q=_CONNECTIVE.sub('',q)
+        head=_LEAD.match(q)
+        if head and _please(head[1]):
+            q=q[head.end():]
+        if q==prior:
+            break
+    return q
+
+
+def _launch_request(q):
+    """Recognize requests, not questions about the ability or about a command."""
+    form = re.fullmatch(
+        r'(?:(?:ты )?можешь(?: ли ты)?|можно|не мог(?:ла)? бы ты|не могла бы|не мог бы|'
+        r'будь добр[а]?|будь любез(?:ен|на))[, ]+(?:мне )?(?:пожалуйста[, ]+)?'
+        r'(открыть|запустить|открой|запусти) (.+)',q,re.I)
+    if form:
+        return ('открой' if form[1].casefold().startswith('откр') else 'запусти')+' '+form[2]
+    return q
+
+
+def _clean_object(tail):
+    # Only for a standalone application or playback target. Never alter quoted
+    # operands, URLs, paths, clauses and filenames with extensions.
+    if tail.strip().casefold().translate(_LAYOUT) in ('браузер','музыку','калькулятор'):
+        return ' '+tail.strip().casefold().translate(_LAYOUT)
+    match=re.fullmatch(r'[, ]*([а-яёa-z0-9 ,+_-]+?)([.!?]*)',tail,re.I)
+    if not match:
+        return tail
+    words=match[1].split()
+    if not words or len(words)>9:
+        return tail
+    first,last=0,len(words)
+    while first<last and (_please(words[first].strip(',')) or words[first].casefold().strip(',')=='мне'):
+        first+=1
+    while last>first and _please(words[last-1].strip(',')):
+        last-=1
+    obj=' '.join(words[first:last]).strip(', ')
+    if not obj or re.search(r'\b(?:нет|не|без|если|вместо|кроме|только|или|но|папк\w*|файл\w*|документ\w*|проект\w*|поиск\w*|текст\w*|ссылк\w*|сайт\w*)\b',obj,re.I):
+        return tail
+    key=obj.casefold()
+    noun=_NOUN.get(key, key.translate(_LAYOUT))
+    for target in ('браузер','музыку','калькулятор'):
+        if noun==target or _close_word(key,target) and key.startswith(target[:2]):
+            return ' '+target+match[2]
+    if first or last<len(words):
+        from .applications import CATALOG, browser_key
+        from .executive import ALIASES
+        if browser_key(key) or any(key in aliases for d in (CATALOG,ALIASES) for aliases in d.values()):
+            return ' '+obj+match[2]
+    return tail
+
+
 def normalize(text: str) -> str:
-    q = _FILLERS.sub('',text.lstrip())
-    verb = re.match(r'([а-яёa-z]{2,20})(?=\s|[!?.]*$)',q,re.I)
+    q=_launch_request(_lead(text))
+    verb=re.match(r'([а-яёa-z]{2,20})(?=[,\s]|[!?.]*$)',q,re.I)
     if not verb:
         return text
-    raw = verb[1].casefold()
-    mapped = _ALIAS.get(raw,raw)
+    raw=verb[1].casefold()
+    mapped=_ALIAS.get(raw,raw)
     if raw.translate(_LAYOUT) in _VERBS:
-        mapped = raw.translate(_LAYOUT)
-    if mapped not in _VERBS:
-        choices = [v for v in _VERBS if _single_slip(raw,v)]
+        mapped=raw.translate(_LAYOUT)
+    if mapped not in _VERBS and mapped not in _ACTIONS:
+        choices=[v for v in _VERBS if _single_slip(raw,v)]
         if len(choices)!=1:
             return text
-        mapped = choices[0]
-    tail = q[verb.end():]
+        mapped=choices[0]
+    mapped={'откройте':'открой','запустите':'запусти'}.get(mapped,mapped)
+    tail=q[verb.end():]
     if mapped in ('открой','запусти','включи','вруби'):
-        # Match only a complete generic object. A URL, path, search or text
-        # argument may contain the same token and must stay byte-for-byte intact.
-        obj = re.fullmatch(r'\s+([,а-яёa-z]+)([.!?]*)',tail,re.I)
-        if obj:
-            noun = obj[1].casefold()
-            fixed = _NOUN.get(noun,noun.translate(_LAYOUT))
-            if fixed in ('браузер','музыку','калькулятор') and fixed!=noun:
-                tail = ' '+fixed+obj[2]
+        tail=_clean_object(tail)
     return (verb[1] if mapped==raw else mapped)+tail
 
 
 def explain_only(text: str) -> bool:
     """Identify a veto or discussion of an action before entering any adapter."""
-    q = ' '.join(_FILLERS.sub('',text.lstrip()).casefold().replace('ё','е').split())
+    q = ' '.join(_lead(text).casefold().replace('ё','е').split())
     if q.startswith(('как назыв','а как назыв')) or q in ('как это сделать','как показать рабочий стол') or not _ACTION.search(q):
         return False
     if q.startswith(('покажу, как я делаю','покажу как я делаю')):

@@ -148,21 +148,44 @@ def players():
             for name in names if re.fullmatch(r'org\.mpris\.MediaPlayer2\.[\w.\-]+',name,re.ASCII)}
 
 
-def control_player(engine,state,command,cancelled):
+def player_choice(engine,state,index,cancelled):
+    """Continue the exact pending request. Never select by current bus order."""
+    engine.outcome='waiting'
+    pending=state.pop('player_choices',None)
+    if not pending or pending[2]!=engine.access.generation or monotonic()>pending[3]:
+        return 'Выбор плеера устарел. Повтори команду для плеера.'
+    choices,command=pending[:2]
+    if not 1<=index<=len(choices):
+        state['player_choices']=pending
+        return f'Укажи номер плеера от 1 до {len(choices)}.'
+    selected=choices[index-1]
+    return control_player(engine,state,command,cancelled,selected=selected)
+
+
+def control_player(engine,state,command,cancelled,*,selected=None):
     """Use the unique bus owner for both the effect and the independent read."""
-    sessions = players()
+    engine.outcome='unavailable'
+    if command not in ('lower','raise','pause','play'):
+        return 'Для этого действия нужен другой инструмент.'
+    if cancelled():
+        raise InterruptedError
+    state.pop('player_choices',None)
+    sessions=players()
     if not sessions:
         return 'Нет активных медиасессий MPRIS. Открой плеер.'
-    if 'mpris' in state:
-        name,owner = state['mpris']
+    if selected or 'mpris' in state:
+        name,owner = selected or state['mpris']
         if sessions.get(name)!=owner:
-            state.pop('mpris')
+            state.pop('mpris',None)
             return 'Предыдущий плеер отключён. Уточни источник.'
     elif len(sessions)==1:
         name,owner = next(iter(sessions.items()))
     else:
         engine.outcome='waiting'
-        return 'Какой плеер выбрать? '+', '.join(k.split('.')[3] for k in sessions)
+        choices=tuple(sorted(sessions.items()))[:20]
+        state['player_choices']=(choices,command,engine.access.generation,monotonic()+90)
+        return ('Какой плеер выбрать? Скажи «Плеер 2» с нужным номером.\n'+
+                '\n'.join(f'{i}. {name.split(".",3)[3]}' for i,(name,_) in enumerate(choices,1)))
     app = name.split('.')[3]
     def get(key):
         return _bus('get-property',owner,*PLAYER,key)

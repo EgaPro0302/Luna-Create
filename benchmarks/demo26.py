@@ -22,7 +22,11 @@ def show():
     field=QLineEdit()
     field.setEchoMode(QLineEdit.Password)
     field.setText('NOT_FOR_STORAGE')
+    field.setAccessibleName('Secret')
     layout.addWidget(field)
+    note=QLineEdit()
+    note.setAccessibleName('Title')
+    layout.addWidget(note)
     def receive():
         cmd=sys.stdin.readline().strip()
         if cmd=='change':
@@ -31,6 +35,9 @@ def show():
             check.setChecked(False)
             layout.removeWidget(check)
             layout.addWidget(check)
+        elif cmd=='text':
+            print(int(note.text()=='Тестовый  Заголовок' and field.text()=='NOT_FOR_STORAGE'),flush=True)
+            return
         elif cmd=='query':
             print(int(check.isChecked()),flush=True)
         else:
@@ -92,6 +99,14 @@ def test():
             assert control('query')=='1'
             ask('Удали приём Строки')
             assert 'Такого приёма нет' in ask('Повтори приём Строки')
+            assert 'Title' in ask('Покажи поля в окне LunaCheckDemo')
+            status=ask('Введи «Тестовый  Заголовок» в поле «Title» в окне LunaCheckDemo')
+            assert control('text')=='1' and 'проверен' in status
+            assert control('text')=='1'
+            assert 'пустое' in ask('Введи «Другой» в поле «Title» в окне LunaCheckDemo')
+            assert 'ручной' in ask('Введи «Другой» в поле «Secret» в окне LunaCheckDemo')
+            assert control('text')=='1'
+            assert 'NOT_FOR_STORAGE' not in (engine.folder/'access.ini').read_text()
             print('PASS')
         finally:
             engine.close()

@@ -37,6 +37,23 @@ async function control(m,tab) {
     }
     return {state:await stillHere()?"switched":"changed",ref:m.ref}
   }
+  if(["pageLinks","followLink","formLabels","pageUp","pageDown"].includes(m.op)) {
+    if(grant!==tab.id) return {state:"permission"}
+    if(tab.status!=="complete") return {state:"loading"}
+    const version=epoch, here=ref(tab)
+    const unchanged=async()=>matches(await active(),here) && grant===tab.id && epoch===version
+    const follow=m.op==="followLink"
+    if(follow && (!matches(tab,m.ref) || m.epoch!==version)) return changed
+    await browser.tabs.executeScript(tab.id,{file:"page.js"})
+    if(!(await unchanged())) return changed
+    const result=await browser.tabs.sendMessage(tab.id,{lunaPage26:true,op:follow?"pageLinks":m.op})
+    if(!(await unchanged())) return changed
+    if(!follow) return {...result,ref:here,epoch:version}
+    if(result.state!=="links" || m.revision!==result.revision || !result.links.includes(m.url)) return changed
+    const u=checkedAddress(m.url)
+    const next=await browser.tabs.create({url:u.href,windowId:tab.windowId})
+    return {state:"created",ref:ref(next),before:here}
+  }
   if(!matches(tab,m.ref)) return changed
   if(m.op==="visit") {
     const u=checkedAddress(m.url)

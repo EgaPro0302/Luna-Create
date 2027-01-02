@@ -114,3 +114,12 @@ def flatpak_browser(key):
     from .catalog import entries,verified
     item=entries().get(FLATPAK.get(key))
     return item if item and getattr(item,'installation',None) and verified(item) else None
+
+
+def window_browser(window):
+    """Match browser identity by desktop id or resource, never page title."""
+    for field in ('app','resource'):
+        label=window.get(field,'').casefold()
+        key=browser_key(label) or next((k for k,v in FLATPAK.items() if v.casefold()==label),None)
+        if key:
+            return key

@@ -2,6 +2,8 @@
 from contextlib import contextmanager
 import json
 import os
+import re
+import unicodedata
 from pathlib import Path
 import subprocess
 from threading import Event, Lock
@@ -108,7 +110,7 @@ class WindowManager:
         return next((w for w in items if w['active']),None)
 
     @staticmethod
-    def match(items, name):
+    def match(items, name, *, fragment=False):
         key = name.casefold().strip(' «»"?!.,')
         aliases = {'vs code','vscode','visual studio code','code','com.visualstudio.code'}
         def matches(w):
@@ -118,7 +120,24 @@ class WindowManager:
             return key in fields or any(f.endswith('.'+key) for f in fields)
         found = [w for w in items if matches(w)]
         if not found and key not in aliases:
-            found = [w for w in items if key==w['title'].casefold() or key==w['id'].casefold()]
+            found = [w for w in items if key and key==w['id'].casefold()]
+        if not found and key not in aliases:
+            from .applications import CATALOG, browser_key
+            # A caption is page-controlled. Never substitute a page whose title
+            # mimics a known application or a KWin id for that application/id.
+            reserved=(key in CATALOG or browser_key(key) or
+                      re.fullmatch(r'\{?[0-9a-f-]{36}\}?',key))
+            if not reserved:
+                def normal(value):
+                    value=unicodedata.normalize('NFC',value.casefold())
+                    return ' '.join(value.replace('ё','е').split())
+                needle=normal(key)
+                found=[w for w in items if needle and needle==normal(w['title'])]
+                if not found and fragment and len(needle)>=3 and any(c.isalpha() for c in needle):
+                    found=[w for w in items if needle in normal(w['title'])]
+                if fragment and len(found)==1:
+                    # Re-evaluate uniqueness and identity after a permission dialog.
+                    return dict(found[0],_caption_query=name)
         if len(found)!=1:
             if found:
                 raise ValueError('Несколько окон. Укажи идентификатор окна.\n'+WindowManager.format(found))
@@ -252,17 +271,32 @@ class DesktopController:
             raise ValueError('Запуск запрошен. KWin не подтвердил появление окна.')
 
     def activate(self,target,cancelled,back=False,*,app=None,categories=()):
+        from .applications import window_browser
+        if key:=window_browser(target):
+            app=key
+            if 'browser' not in categories:
+                categories=(*categories,'browser')
         before = self.windows.active(self.windows.list())
         with self.action('Переключение · '+target['app'],cancelled,app=app or target['app'],categories=categories) as check:
             check()
             if not before or not target.get('pid'):
                 raise ValueError('Не могу подтвердить фокус или процесс. Выбери окно вручную.')
+            caption=target.get('_caption_query')
+            if caption:
+                items=self.windows.list()
+                fresh=self.windows.match(items,caption,fragment=True)
+                if (any(fresh[k]!=target[k] for k in ('id','pid','app','title')) or
+                        (self.windows.active(items) or {}).get('id')!=before['id']):
+                    raise ValueError('Окно или фокус изменились. Уточни окно заново.')
+                check()
             self.engine.effect_requested=True
             self.windows._query(dict(focus=target['id'],pid=target['pid'],before=before['id']))
             for _ in range(10):
                 check()
                 current = self.windows.active(self.windows.list())
                 if current and current['id']==target['id'] and current['pid']==target['pid']:
+                    if caption and current['title']!=target['title']:
+                        raise ValueError('После переключения заголовок изменился. Проверь окно.')
                     if back:
                         self.previous = None
                     elif not before or before['id']!=target['id']:

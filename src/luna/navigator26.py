@@ -15,6 +15,8 @@ SEARCH = re.compile(r'(?:в браузере )?(?:найди|поищи|загу
                     r'(?:(?:перейди|зайди|пройди) (?:по |на )?|открой )'
                     r'(?:перв(?:ой|ую|ый)|1-?(?:й|ю)) (?:ссылк[уе]|результат|сайт)')
 MEDIA = {'потише':'lower','сделай потише':'lower','погромче':'raise',
+         'тише':'lower','сделай тише':'lower','громче':'raise','сделай громче':'raise',
+         'поставь музыку на паузу':'mediaPause','продолжи музыку':'mediaPlay',
          'сделай погромче':'raise','поставь на паузу':'mediaPause',
          'поставь видео на паузу':'mediaPause','продолжи воспроизведение':'mediaPlay'}
 MESSAGES = {
@@ -130,13 +132,13 @@ class Session:
             raise TimeoutError
 
     @contextmanager
-    def permit(self,description,media=False,network=False):
+    def permit(self,description,media=False,network=False,*,confirm=False):
         categories=('browser',)+('media',)*media+('network',)*network
         self.check()
         if self.policy not in ('auto','ask'):
             raise ValueError('Доступ к браузеру отключён.')
         with self.e.desktop.controller.action(description,self.cancelled,app=self.app,
-                categories=categories,confirm=network and self.policy=='ask') as guard:
+                categories=categories,confirm=confirm or network and self.policy=='ask') as guard:
             self.guard=guard
             try:
                 self.check()
@@ -275,6 +277,12 @@ def handle(engine,text,state,cancelled,progress):
     q=re.sub(r',? пожалуйста$','',q)
     if not engine.access or not engine.desktop:
         return
+    if match:=re.fullmatch(r'(?:выбери )?плеер (?:номер |№ ?)?([0-9]{1,2})',q):
+        from .audio import player_choice
+        if engine.access.decision('media',task=engine.request_id) is False:
+            state.pop('player_choices',None)
+            return _reply(engine,'forbidden','Управление плеером запрещено.')
+        return player_choice(engine,state,int(match[1]),cancelled)
     if match:=re.fullmatch(r'(?:открой|запусти) (?:мне )?(?:браузер |через )?([\w -]+)',q):
         if match[1]=='браузер':
             return _launch(engine,text,_preferred(engine),state,cancelled,progress)
@@ -286,6 +294,14 @@ def handle(engine,text,state,cancelled,progress):
         return _launch(engine,text,apps.browser_key(q),state,cancelled,progress)
     if re.fullmatch(r'(?:не туда,? )?(?:открой )?через другой браузер',q):
         return _choices(engine,state,state.get('browser'))
+    from . import page26
+    if any(pattern.fullmatch(q) for pattern in (page26.LINKS,page26.FIELDS,page26.SCROLL,page26.FOLLOW)):
+        try:
+            return page26.handle(Session(engine,state,cancelled,progress),q)
+        except InterruptedError:
+            raise
+        except (OSError,HTTPException):
+            return _reply(engine,'unavailable','Не удалось подтвердить связь с Firefox или сайтом.')
     search=SEARCH.fullmatch(q)
     site=re.fullmatch(r'(?:открой|запусти) (?:сайт )?(?:ютуб|youtube)',q)
     video=re.fullmatch(r'(?:включи|открой|запусти) (?:первое видео|первый ролик)',q)

@@ -6,6 +6,8 @@ from time import monotonic
 from .task_state import Checkpoint, SUCCESS, UNKNOWN
 
 SERVICES={'soundcloud':'SoundCloud','vk':'ВК'}
+SERVICE_NAMES={'soundcloud':('soundcloud','саундклауд','саунд клауд'),
+               'vk':('vk','вк','вконтакте','в контакте','vkontakte')}
 SERVICE=re.compile(r'\b(sound\s*cloud|саунд\s*клауд[ае]?|вк|vk|вконтакте)\b')
 YES={'да','давай','ага','конечно','подтверждаю','да, включи'}
 NO={'нет','не надо','отмена','не хочу','нет, спасибо'}
@@ -47,6 +49,9 @@ def describe(key,value):
 
 def handle(e,text,state,cancelled,progress):
     q=' '.join(text.casefold().replace('ё','е').strip(' .!?').split())
+    from .navigator26 import MEDIA
+    if q in MEDIA:
+        return
     memory=state['memory']
     offer=state.pop('offer',None)
     current=state.get('music_wait')

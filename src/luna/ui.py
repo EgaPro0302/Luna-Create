@@ -1583,7 +1583,8 @@ class Window(QWidget):
                 self.defer_enter(started)
                 # Give local actions priority over speculative model warm-up.
                 import re
-                if self.pending_enter and re.match(r'^(?:открой|запусти|включи|найди файл|покажи файлы|потише|пауза)\b',q,re.I):
+                from .intent26 import normalize
+                if self.pending_enter and re.match(r'^(?:открой|запусти|включи|найди файл|покажи файлы|потише|пауза)\b',normalize(q),re.I):
                     self.job.requestInterruption()
             return
         if self.job or self.intro or not q:

@@ -58,7 +58,7 @@ def deliver(e,state,cancelled):
         e.outcome='unavailable'
         return 'Почтовый сервис не подключён. Черновик остался в чате. Отправки не было.'
     cp=Checkpoint(e,state['chat_id'],'mail26')
-    if cp.data.get('token')==draft.id:
+    if cp.data.get('token')==draft.id or cp.data.get('status') in ('running','unknown'):
         e.outcome='unknown'
         return 'Запрос уже передан. Проверь «Отправленные» вручную. Повтора не будет.'
     gen=e.access.generation
@@ -99,6 +99,39 @@ def deliver(e,state,cancelled):
     cp.save('unknown')
     return 'Подтверждения нет. Проверь «Отправленные». Повтор заблокирован.'
 
+_ADDRESS = (r'(?a:[a-zA-Z0-9_+-]+(?:\.[a-zA-Z0-9_+-]+)*@'
+            r'(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,63})')
+_DRAFT = re.compile(r'(?:(?:подготовь|составь|напиши) )?(?:черновик письма|письмо) (?:для |на )?'
+                    r'(' + _ADDRESS + r')\s*[:—]\s*(.{1,4096})',re.I|re.S)
+_RECIPIENT = re.compile(r'(?:измени|поменяй|замени) (?:получателя|адресата|адрес)(?: (?:письма|черновика))?'
+                       r'(?: на|:)? (' + _ADDRESS + r')',re.I)
+_BODY = re.compile(r'(?:измени|поменяй|замени) текст (?:письма|черновика)(?: на |\s*[:—]\s*)(.{1,4096})',re.I|re.S)
+
+def edit_draft(e,text,state):
+    current=state.get('draft26')
+    recipient=_RECIPIENT.fullmatch(text)
+    body=_BODY.fullmatch(text)
+    if recipient or body:
+        if not current:
+            e.outcome='waiting'
+            return 'Сначала подготовь письмо в этом чате.'
+        address=recipient[1] if recipient else current.recipient
+        content=body[1] if body else current.body
+    elif m:=_DRAFT.fullmatch(text):
+        address,content=m.groups()
+    elif re.match(r'^(?:(?:подготовь|составь|напиши) )?(?:черновик письма|письмо) [^\s]*@'
+                  r'|^(?:измени|поменяй|замени) (?:получателя|адресата|адрес письма)\b',text,re.I):
+        e.outcome='waiting'
+        return 'Нужны один адрес и текст письма. Получателя не меняла. Отправки не было.'
+    else:
+        return
+    if len(address)>254 or len(address.split('@')[0])>64 or not content.strip() or '\0' in content:
+        e.outcome='waiting'
+        return 'Проверь адрес и текст письма.'
+    if not current or (current.recipient,current.body)!=(address,content):
+        state['draft26']=Draft(address,content,uuid4().hex)
+    return 'Черновик · '+address+'\n'+content+'\nОтправки не было.'
+
 def handle(e,text,state,cancelled,progress):
     q=text.strip(' .!?').casefold().replace('ё','е')
     if q in ('отправь письмо','отправь черновик','отправь его') and 'draft26' in state:
@@ -106,10 +139,13 @@ def handle(e,text,state,cancelled,progress):
     if q in ('не отправляй','отмени отправку','отмена отправки') and 'draft26' in state:
         e.outcome='cancelled'
         return 'Отправки не будет.'
-    if m:=re.fullmatch(r'(?:подготовь |составь )?(?:черновик письма|письмо) (?:для |на )?'
-                       r'([\w.+-]{1,64}@[a-zA-Z0-9.-]{1,128}\.[a-zA-Z]{2,20})\s*[:—]\s*(.{1,4096})',text,re.I|re.S):
-        state['draft26']=Draft(m[1],m[2],uuid4().hex)
-        return 'Черновик · '+m[1]+'\n'+m[2]+'\nОтправки не было.'
+    from .transfers26 import handle as transfer
+    result=transfer(e,text,state,cancelled,progress)
+    if result is not None:
+        return result
+    result=edit_draft(e,text,state)
+    if result is not None:
+        return result
     if re.match(r'^(?:перетащи|перетащить|заполни форму|введи|напечатай|впиши|кликни|щелкни)\b',q):
         e.outcome='waiting'
         message='Wayland не позволяет надёжно отличить ручной ввод в этом режиме. '

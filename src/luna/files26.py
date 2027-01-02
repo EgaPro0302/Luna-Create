@@ -6,7 +6,7 @@ Only the chat holds these references and the last batch undo journal.
 from collections import Counter, deque
 import ctypes
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 import difflib
 import fnmatch
 from io import BytesIO
@@ -21,18 +21,32 @@ from zipfile import ZipFile, BadZipFile, ZIP_DEFLATED, ZIP_STORED
 
 from .file_tools import (components, directory, directory_root, natural_key, publish, Receipt,
                          regular, snapshot, stamp, validate_root, contains_text, TEXT)
-from .selection import position
+from .selection import position, continuation
 from .documents import DOCUMENTS, IMAGES
+from . import file_tools
 
 _BATCH = Lock()
 MIB = 1024**2
 _SEARCH = re.compile(r'(?:найди|поищи|отыщи|ищи)(?: и (открой))? (?:мне )?(?:все )?'
-                     r'(файлы?|документ(?:ы)?|папку|каталог) (.+)',re.I)
+                     r'(файлы?|документ(?:ы)?|папк[уи]|каталоги?) (.+)',re.I)
 _SORT = re.compile(r'(?:рассортируй|разложи|отсортируй) файлы(?: в (?:этой|выбранной) папке)?'
                    r' по (?:типам|расширениям)(?: в (?:этой|выбранной) папке)?',re.I)
 _ZIP = re.compile(r'(?:распакуй|разархивируй|извлеки)(?: архив)? (.+?\.zip)(?:[»"])?(?: в (?:папку )?(.+))?',re.I)
-_RANK = re.compile(r'(?:нет,? |а |теперь )?(?:(открой|покажи|выбери|назови) )?'
-                   r'(из )?([а-яё]+|\d+(?:-й)?)(?: файл| папки)?(?: из них| из списка)?',re.I)
+# Verb and reference are parsed separately. Only complete file references
+# qualify; a numbered paragraph, browser tab or unrelated phrase is not a file.
+_READ = ('прочти','прочитай','покажи текст','покажи содержимое',
+         'что в','что во','что написано в','что написано во')
+_VERB = '|'.join((*_READ,'открой','покажи','выбери','назови','как называется','где находится'))
+_RANK = re.compile(
+    rf'(?:(?:нет|а|теперь|и),? )*(?:({_VERB}) )?'
+    r'(из )?(?:(?:файл|документ|результат) )?(?:(?:номер|под номером|№) ?)?'
+    r'([а-яё]+|\d+(?:-?(?:й|ый|ой|ий|ом|го))?)'
+    r'(?: (?:файл[ае]?|документ[ае]?|результат[ае]?|папки))?'
+    r'(?: из (?:них|списка|(?:показанных|найденных|этих)(?: (?:файлов|документов|результатов))?|результатов(?: поиска)?))?'
+    r'( с конца)?',re.I)
+_SELECTED = re.compile(rf'({_VERB}) (?:его|нем|нем текст|выбранный(?: файл| документ)?|этот (?:файл|документ)|этом файле)',re.I)
+_PAGE = 50
+_MAX_RESULTS = 500
 
 
 def clean(text):
@@ -63,6 +77,12 @@ class Query:
     day: str = ''
     broad: bool = False
     method: str = 'name'
+    multiple: bool = False
+
+
+def syntax(text):
+    """Mask quoted tokens without changing offsets into original paths and text."""
+    return re.sub(r'«[^»]*»|"[^"]*"',lambda m:'_'*len(m[0]),text)
 
 
 def query(text):
@@ -70,13 +90,19 @@ def query(text):
     if not m:
         return
     verb,noun,body = m.groups()
-    if re.search(r'\b(?:по страницам|на рабочем столе|по номеру)\b',body,re.I):
+    if body.count('«')!=body.count('»') or body.count('"')%2:
+        raise ValueError('Закрой кавычки вокруг имени или текста.')
+    pattern = syntax(body)
+    if re.search(r'\b(?:по страницам|на рабочем столе|по номеру)\b',pattern,re.I):
         return
-    local = bool(re.search(r'\b(?:только здесь|в этой папке|только в ней)\b',body,re.I))
-    body = re.sub(r'(?:,? (?:только здесь|(?:только )?в этой папке|только в ней|во всех папках|включая подпапки))+$','',body,flags=re.I)
+    local = bool(re.search(r'\b(?:только здесь|в этой папке|только в ней)\b',pattern,re.I))
+    if m:=re.search(r'(?:^|,? )(?:(?:только здесь|(?:только )?в этой папке|только в ней|во всех папках|включая подпапки)(?:,? |$))+$',pattern,re.I):
+        body = body[:m.start()]
+    if m:=re.match(r'(?:только здесь|(?:только )?в этой папке|только в ней),? ',syntax(body),re.I):
+        body = body[m.end():]
     sub = ''
-    if m:=re.search(r' (?:только )?в папке (.+)$',body,re.I):
-        sub = clean(m[1])
+    if m:=re.search(r'(?:^|,? )(?:только )?в папке (.+)$',syntax(body),re.I):
+        sub = clean(body[m.start(1):])
         body,local = body[:m.start()],True
     method = 'name'
     if m:=re.match(r'(со словом|с текстом|по содержимому|по смыслу|с надписью) ',body,re.I):
@@ -84,8 +110,16 @@ def query(text):
         body = body[m.end():]
     body = re.sub(r'^(?:по названию|с именем|под названием) ','',body,flags=re.I)
     size,day = 0,''
-    if m:=re.search(r'(?:^| )за (\d\d\.\d\d\.\d{4}|сегодня)$',body,re.I):
-        day = m[1] if m[1][0].isdigit() else datetime.now().strftime('%d.%m.%Y')
+    if m:=re.search(r'(?:^| )за (\d\d\.\d\d\.\d{4}|сегодня|вчера|позавчера)$',body,re.I):
+        if m[1][0].isdigit():
+            try:
+                datetime.strptime(m[1],'%d.%m.%Y')
+            except ValueError:
+                raise ValueError('Укажи существующую дату в формате ДД.ММ.ГГГГ.') from None
+            day = m[1]
+        else:
+            offset = ('сегодня','вчера','позавчера').index(folded(m[1]))
+            day = (datetime.now()-timedelta(days=offset)).strftime('%d.%m.%Y')
         body = body[:m.start()]
     if m:=re.search(r'(?:^| )(больше|меньше) (\d{1,12}) ?(кб|мб|б)$',body,re.I):
         size = int(m[2])*{'б':1,'кб':1024,'мб':MIB}[folded(m[3])]
@@ -93,8 +127,12 @@ def query(text):
             size = -size
         body = body[:m.start()]
     name = clean(body) or '*'
-    return Query(name,folded(noun) in ('каталог','папку'),method!='name',local,bool(verb),
-                 sub,size,day,method=method)
+    if method!='name' and not clean(body):
+        raise ValueError('Укажи текст, который нужно найти.')
+    if method=='name' and (ext:=re.fullmatch(r'(?:с расширением|формата|типа) \.?([a-z0-9]{1,12})',body,re.I)):
+        name = '*.'+ext[1]
+    return Query(name,folded(noun).startswith(('каталог','папк')),method!='name',local,bool(verb),
+                 sub,size,day,method=method,multiple=folded(noun).endswith(('ы','и')))
 
 
 def score(spec,name,info):
@@ -136,26 +174,43 @@ class Operation:
 
     def match_body(self,spec,fd,name,s,pending):
         suffix = Path(name).suffix.casefold()
-        if suffix not in (IMAGES if spec.method=='ocr' else TEXT) or s.st_size>20*MIB:
+        formats = IMAGES if spec.method=='ocr' else DOCUMENTS
+        if suffix not in formats or s.st_size>20*MIB:
             pending['формат или размер']+=1
             return 0
         def stop():
             self.check()
             return False
-        if spec.method=='text':
-            return int(contains_text(fd,name,s,spec.name,stop))
+        if spec.method=='text' and suffix in TEXT:
+            try:
+                return int(contains_text(fd,name,s,spec.name,stop))
+            except UnicodeDecodeError:
+                pass  # The local document reader also supports CP1251.
         raw = snapshot(fd,name,s)
-        if spec.method=='ocr':
-            from .documents import parts
-            with TemporaryDirectory() as tmp:
-                image = Path(tmp)/('image'+suffix)
-                image.write_bytes(raw)
-                return int(any(folded(spec.name) in folded(body) for _,body in parts(image,stop)))
+        from .documents import parts
+        # The reader receives a bounded private snapshot, never a mutable path.
+        with TemporaryDirectory() as tmp:
+            copy = Path(tmp)/('document'+suffix)
+            copy.write_bytes(raw)
+            chunks = []
+            size = 0
+            for _,body in parts(copy,stop):
+                self.check()
+                if spec.method!='semantic' and folded(spec.name) in folded(body):
+                    return 1
+                size += len(body)+1
+                if size>2*MIB:
+                    pending['лимит текста документа']+=1
+                    break
+                if spec.method=='semantic':
+                    chunks.append(body)
+            if not chunks:
+                return 0
+            body = '\n'.join(chunks)
         from .semantic import encode
         if self.vector is None:
             self.progress('','Загружаю локальный индекс для поиска по смыслу')
             self.vector = encode([spec.name],stop)[0]
-        body = raw.decode('utf-8-sig')
         score = 0.
         for start in range(0,len(body),8*500):
             windows = [body[k:k+600] for k in range(start,min(len(body),start+8*500),500)]
@@ -209,6 +264,7 @@ class Operation:
         for attr in ('receipts','last_files','selections'):
             getattr(self.engine,attr,{}).pop(self.key,None)
         self.state.pop('found26',None)
+        self.state.pop('matches26',None)
         self.state.pop('selected26',None)
         self.state.pop('query26',None)
         original = spec
@@ -306,9 +362,9 @@ class Operation:
                                             item = Receipt(root,'/'.join(parts+[name]),stamp(s))
                                             count += 1
                                             found.append((-rank,natural_key(item.path),item))
-                                            if len(found)>100:
+                                            if len(found)>2*_MAX_RESULTS:
                                                 found.sort(key=lambda t:t[:2])
-                                                del found[50:]
+                                                del found[_MAX_RESULTS:]
                                         except InterruptedError:
                                             raise
                                         except (OSError,ValueError):
@@ -333,7 +389,8 @@ class Operation:
         self.check()
         self.progress('',f'Проверено {scanned} · совпадений {count}')
         found.sort(key=lambda t:t[:2])
-        rows = [item for _,_,item in found[:50]]
+        self.state['matches26'] = [item for _,_,item in found[:_MAX_RESULTS]]
+        rows = self.state['matches26'][:_PAGE]
         limits = ('\nПропущено · '+', '.join(f'{why} ({n})' for why,n in pending.items())) if pending else ''
         self.state['query26'] = original
         if rows:
@@ -355,7 +412,7 @@ class Operation:
             return self.reply('waiting',f'В {scope} совпадений нет. Помнишь часть названия или расширение?')
         if len(rows)==1:
             self.select(rows[0])
-        if (len(rows)==1 and -found[0][0]==5 and not pending and not spec.folder
+        if (len(rows)==1 and (spec.open or not spec.multiple) and -found[0][0]==5 and not pending and not spec.folder
                 and Path(rows[0].path).suffix.casefold() in DOCUMENTS+IMAGES):
             if spec.open or self.access.allows(rows[0].root,'read_file'):
                 return self.open(rows[0],False)
@@ -370,35 +427,87 @@ class Operation:
                 raise ValueError('Выбранный объект изменился. Повтори поиск.')
             return s
 
-    def show(self,count,limits=''):
-        rows = self.state['found26']
+    def show(self,count,limits='',start=0,rows=None):
+        rows = self.state['found26'] if rows is None else rows
         lines = []
-        for i,item in enumerate(rows,1):
+        for i,item in enumerate(rows[start:],start+1):
             s = self.verify(item)
             date = datetime.fromtimestamp(s.st_mtime).strftime('%d.%m.%Y %H:%M')
             lines.append(f'{i}. {item.trusted_path} · {date} · {s.st_size} Б')
-        more = f' из {count}' if count>len(lines) else ''
-        title = f'Показано {len(lines)}{more}.'
-        if len(lines)>1:
-            title += ' Какой файл выбрать?' if not self.state['query26'].folder else 'Какую папку выбрать?'
-        return self.reply('partial' if limits else 'waiting' if len(lines)>1 else 'ok',
-                          title+'\n'+'\n'.join(lines)+limits)
+        more = f' из {count}' if count>len(rows) else ''
+        title = f'Показано {len(rows)}{more}.'
+        spec = self.state['query26']
+        choose = len(rows)>1 and (spec.open or not spec.multiple)
+        if choose:
+            title += ' Какой файл выбрать?' if not spec.folder else ' Какую папку выбрать?'
+        if count>len(rows):
+            title += ' Скажи «Покажи ещё».' if len(rows)<_MAX_RESULTS else ' Уточни условие поиска.'
+        result = self.reply('partial' if limits or count>len(rows) else 'waiting' if choose else 'ok',
+                            title+'\n'+'\n'.join(lines)+limits)
+        self.state['found26'] = rows
+        return result
+
+    def read(self,item):
+        """Read a fresh, authorized receipt without changing the configured root."""
+        self.permit(item.root,'read')
+        def check():
+            self.check()
+            current = self.verify(item)
+            if not stat.S_ISREG(current.st_mode) or current.st_mode&0o111:
+                raise ValueError('Для чтения выбери обычный документ.')
+            return True
+        check()
+        self.progress('','Проверяю выбранный документ')
+        status = 'Не завершено'
+        try:
+            text = file_tools.execute(item.root,'read_file',item.path,'',lambda *_:check(),
+                                      self.cancelled,revision=item.revision,recheck=check)
+            check()
+            if len(text)>3000:
+                text = text[:3000]+'\n[Показано начало документа]'
+            status = 'Выполнено'
+            self.select(item)
+            return self.reply('partial' if '[Показано начало документа]' in text else 'ok',
+                              text if text.strip() else 'Файл пуст.')
+        finally:
+            self.access.record('Чтение файла',item.path,status)
+
+    def act(self,item,verb):
+        self.verify(item)
+        if verb in _READ:
+            return self.read(item)
+        self.select(item)
+        if verb=='открой':
+            return self.open(item,False)
+        if verb=='где находится':
+            return self.reply('ok',str(item.trusted_path))
+        return self.reply('ok',item.path)
 
     def open(self,item,adjacent):
         from PySide6.QtCore import QProcess
         self.permit(item.root,'read')
         s = self.verify(item)
-        if not stat.S_ISREG(s.st_mode) or s.st_mode&0o111 or Path(item.path).suffix.casefold() not in DOCUMENTS+IMAGES:
+        folder = stat.S_ISDIR(s.st_mode)
+        if folder:
+            with directory_root(item.root) as base, directory(base,components(item.path)) as fd:
+                if mounted(fd)!=mounted(base) or stamp(os.fstat(fd))!=item.revision:
+                    return self.reply('forbidden','Папка находится на другом диске или изменилась.')
+        elif not stat.S_ISREG(s.st_mode) or s.st_mode&0o111 or Path(item.path).suffix.casefold() not in DOCUMENTS+IMAGES:
             return self.reply('forbidden','Открываю только поддерживаемые документы и изображения без права запуска.')
-        if self.access.decision('control','dolphin' if adjacent else '*',task=self.task,consume=True) is False:
+        app = 'dolphin' if adjacent or folder else '*'
+        if self.access.decision('control',app,task=self.task) is False:
             return self.reply('forbidden','Открытие запрещено настройками управления.')
         if not self.engine.approve or not self.engine.approve(
-                'Показать в Dolphin' if adjacent else 'Открытие файла',str(item.trusted_path),
-                'Показать рядом в файловом менеджере.' if adjacent else 'Передать приложению по умолчанию.'):
+                'Показать в Dolphin' if app=='dolphin' else 'Открытие файла',str(item.trusted_path),
+                'Показать рядом в файловом менеджере.' if adjacent else
+                'Открыть папку.' if folder else 'Передать приложению по умолчанию.'):
             return self.reply('waiting',f'Нашла {item.trusted_path}. Открытие не разрешено.')
         self.verify(item)
+        if self.access.decision('control',app,task=self.task,consume=True) is False:
+            return self.reply('forbidden','Управление запрещено. Открытие отменено.')
         self.check()
-        program,args = ('/usr/bin/dolphin',['--select']) if adjacent else ('/usr/bin/xdg-open',[])
+        program = '/usr/bin/dolphin' if app=='dolphin' else '/usr/bin/xdg-open'
+        args = ['--select'] if adjacent else []
         self.engine.effect_requested = True
         sent,_ = QProcess.startDetached(program,args+[str(item.trusted_path)])
         if not sent:
@@ -415,19 +524,37 @@ class Operation:
             return self.search(replace(spec,broad=True))
         if not rows:
             return
-        if q in ('покажи найденные','покажи результаты','покажи найденное'):
+        if q in ('покажи найденные','покажи результаты','покажи найденное','покажи результаты поиска'):
             return self.show(*self.state['summary26'])
+        count,limits = self.state['summary26']
+        if q in ('сколько найдено','сколько совпадений','сколько их','сколько всего','сколько результатов'):
+            for root in {item.root for item in self.state['matches26']}:
+                self.permit(root,'list')
+            return self.reply('partial' if limits else 'ok',str(count)+limits)
+        if q in ('не знаю','не помню'):
+            return self.reply('partial' if limits else 'ok',
+                              'Оставила найденные варианты. Выбери номер, когда будет удобно.'+limits)
+        if mode:=continuation(q):
+            matches = self.state['matches26']
+            start = 0 if mode=='all' else len(rows)
+            end = min(len(matches),start+_PAGE) if mode=='next' else len(matches)
+            if end<=start:
+                if count>len(matches):
+                    return self.reply('partial',f'Показаны первые {len(matches)} из {count}. Уточни поиск.')
+                return self.reply('partial' if limits else 'ok',f'Список показан полностью. Совпадений — {count}.'+limits)
+            return self.show(count,limits,start,matches[:end])
         if re.fullmatch(r'(?:покажи|назови) (?:первые|последние) (?:[а-я]+|\d+)',q):
             if pick:=position(q):
                 for item in rows[pick]:
                     self.verify(item)
                 return self.reply('ok','\n'.join(item.path for item in rows[pick]))
-        if q in ('открой рядом','открой его','открой выбранный файл','открой в папке'):
+        selected = _SELECTED.fullmatch(q)
+        if selected or q in ('открой рядом','открой в папке','покажи в папке'):
             item = self.state.get('selected26')
             if not item:
-                return self.reply('waiting','Какой номер из показанных открыть?')
-            return self.open(item,q in ('открой рядом','открой в папке'))
-        if not (m:=_RANK.fullmatch(q)) or not (pick:=position(m[3])):
+                return self.reply('waiting','Какой номер из показанных выбрать?')
+            return self.act(item,selected[1]) if selected else self.open(item,True)
+        if not (m:=_RANK.fullmatch(q)) or not (pick:=position(m[3]+(m[4] or ''))):
             return
         if m[2]:
             folders = list(dict.fromkeys(item.trusted_path.parent for item in rows))[pick]
@@ -439,15 +566,12 @@ class Operation:
         for item in chosen:
             self.verify(item)
         if len(chosen)>1:
-            self.state['found26'] = chosen
+            answer = self.show(len(chosen),rows=chosen)
+            self.state['matches26'] = chosen
             self.state['summary26'] = len(chosen),''
             self.state.pop('selected26',None)
-            return self.show(len(chosen))
-        item, = chosen
-        self.select(item)
-        if m[1]=='открой':
-            return self.open(item,False)
-        return self.reply('ok',item.path)
+            return answer
+        return self.act(chosen[0],m[1])
 
     def batch(self,archive=None,target=None,undo=False):
         root = validate_root(self.root)
@@ -728,7 +852,11 @@ class Batch:
 def handle(engine,text,state,cancelled,progress):
     text = text.strip().rstrip('?!')
     q = folded(text).rstrip('.')
-    spec = query(text)
+    try:
+        spec = query(text)
+    except ValueError as exc:
+        engine.outcome='waiting'
+        return str(exc)
     archive = _ZIP.fullmatch(text.removesuffix('.'))
     sort = _SORT.fullmatch(q)
     undo = q in ('отмени изменения','отменить изменения','откати изменения','отмени сортировку','отмени распаковку')
@@ -749,7 +877,7 @@ def handle(engine,text,state,cancelled,progress):
         if sort or undo:
             return op.batch(undo=undo)
         if (op.key in getattr(engine,'selections',{}) or
-                re.match(r'(?:создай|запиши|добавь|перемести|переименуй|удали|открой файл) ',q)):
+                re.match(r'(?:создай|запиши|добавь|перемести|переименуй|удали) ',q)):
             state.pop('selected26',None)
             state.pop('found26',None)
             return

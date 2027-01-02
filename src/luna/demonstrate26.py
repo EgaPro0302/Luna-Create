@@ -1,4 +1,4 @@
-"""User-sampled checkbox changes. No input logging, text fields, screenshots or scripts."""
+"""User-sampled checkbox changes. Demonstrations exclude text fields. Explicit editing uses a separate request."""
 import json
 from pathlib import Path
 import re
@@ -12,8 +12,10 @@ def version(target):
     stat=Path('/proc',str(target['pid']),'exe').stat()
     return [stat.st_dev,stat.st_ino,stat.st_mtime_ns]
 
-def observe(e,target,cancelled,setting=None):
+def observe(e,target,cancelled,setting=None,*,fields=False,guard=None):
     def check():
+        if guard:
+            guard()
         if cancelled():
             raise InterruptedError
         windows=e.desktop.windows.list()
@@ -23,8 +25,10 @@ def observe(e,target,cancelled,setting=None):
             raise ValueError('Чтение окна запрещено.')
     check()
     request={'pid':target['pid'],'title':target['title']}
+    if fields:
+        request['fields']=True
     if setting:
-        request['set']=setting
+        request['insert' if fields else 'set']=setting
     with subprocess.Popen(['/usr/bin/python3','-I',str(Path(__file__).with_name('atspi26.py'))],
                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0) as child:
         try:

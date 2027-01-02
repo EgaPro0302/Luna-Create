@@ -51,6 +51,10 @@ class State22(TestCase):
         with self.assertRaisesRegex(ValueError,'полн'):
             ask(self.e,'Седьмой из них')
         self.assertEqual(ask(self.e,'Да')[0],FILES[6])
+        # A visible rank binds to the displayed file, not to the current
+        # directory order. A changed target must still invalidate its receipt.
         (self.root/'item0.py').touch()
+        self.assertEqual(ask(self.e,'Второй из них')[0],FILES[1])
+        (self.root/FILES[1]).write_bytes(b'changed')
         with self.assertRaisesRegex(ValueError,'изменил'):
             ask(self.e,'Второй из них')
