@@ -53,6 +53,9 @@ def handle(e,text,state,cancelled,progress):
             e.outcome='waiting'
             return 'Выбери окно с ошибкой и покажи сообщение ещё раз.'
         error=True
+    if re.fullmatch(r'(?:помоги |подскажи,? как )?включить т[её]мную тему(?: в этом окне)?',q):
+        e.outcome='waiting'
+        return 'В каком приложении изменить оформление? Укажи окно и покажи раздел настроек. Системную тему не меняла.'
     if not (game or error or choice or settings):
         return system26.handle(e,text,state,cancelled,progress)
     screen=e.screen

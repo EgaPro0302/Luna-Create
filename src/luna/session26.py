@@ -168,6 +168,18 @@ def dispatch(engine,text,scope,state,cancelled,progress):
             not engine.selections.get((engine.folder,scope[0],engine.tool_root))):
         engine.outcome='waiting'
         return 'В этом чате нет актуального предложения. Уточни действие.','Уточнение'
+    if re.fullmatch(r'(?:открой|запусти) (?:программу|приложение) [\w +()-]{1,60}[.!?]*',text,re.I):
+        from .executive import resolve
+        name=text.split(' ',2)[2].rstrip(' .!?')
+        if resolve(name) is None:
+            engine.outcome='not_found'
+            return 'В доступном каталоге приложений нет «'+name+'». Ничего не запускала.','Программы'
+    if re.fullmatch(r'(?:подготовь|настрой) (?:мне )?(?:компьютер|рабочее место) для работы (?:с|над) проектом [\w -]{1,60}[.!?]*',text,re.I):
+        engine.outcome='waiting'
+        return 'Какие программы нужны для проекта — редактор, файловый менеджер или оба? Укажи папку и редактор.','Уточнение'
+    if re.match(r'^(?:удали|выброси|сотри) (?:папку|каталог)\b',text,re.I):
+        engine.outcome='unavailable'
+        return 'Удаление каталогов недоступно. Папку и её содержимое не меняла.','Ограничения'
     # Unsupported requests for effects must not become a fabricated model receipt.
     if re.match(r'^(?:отправь|опубликуй|купи|оплати|установи (?:программу|пакет)|загрузи файл на|выполни sudo)\b',text,re.I):
         engine.outcome='unavailable'

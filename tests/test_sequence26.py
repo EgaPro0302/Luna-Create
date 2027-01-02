@@ -98,7 +98,7 @@ class Sequences(TestCase):
         record=e.dialogue.traces[-1].describe()
         self.assertIn('forbidden',record)
         self.assertNotIn('ВК',record)
-        self.assertNotIn('vk.com',record)
+        self.assertNotIn('vk.ru',record)
         for i in range(45):
             ask(e,'не открывай секрет')
         self.assertEqual(len(e.dialogue.traces),40)
@@ -128,3 +128,23 @@ class Sequences(TestCase):
         ask(self.e,'Открой хром, хотя нет, лучше фаерфокс')
         self.e.desktop.controller.launch.assert_called_once()
         self.assertEqual(self.e.desktop.controller.launch.call_args.args[0],'firefox')
+
+    def test_bad_model_target_never_enters_legacy_planner(self):
+        state=self.e.dialogue.state((self.home,1,self.e.tool_root))
+        with patch('luna.tools.complete',return_value='{"intent":"chat","subject":""}') as model:
+            reply=goals26.infer(self.e,None,'Мне бы найти файлы с именем Расписание',state,
+                               lambda:False,Mock())
+            self.assertEqual(model.call_count,2)
+            self.assertIn('Уточни',reply)
+            self.assertNotIn('proposed_goal',state)
+            self.assertEqual(self.e.outcome,'waiting')
+
+    def test_missing_app_and_folder_guard(self):
+        (self.home/'Пример').mkdir()
+        ask(self.e,'Удали папку Пример')
+        self.assertEqual(self.e.outcome,'unavailable')
+        self.assertTrue((self.home/'Пример').exists())
+        ask(self.e,'Открой программу НеУстановлена005')
+        self.assertEqual(self.e.outcome,'not_found')
+        self.e.start.assert_not_called()
+        self.e.desktop.controller.launch.assert_not_called()

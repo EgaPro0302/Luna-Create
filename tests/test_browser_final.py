@@ -39,7 +39,7 @@ class BrowserFinal(TestCase):
 
     @patch('luna.web.public_results')
     def test_require_actual_result_and_confirm_it(self,results):
-        results.return_value=[dict(url='https://vk.ru/'),dict(url='https://vk.com/',sponsored=True)]
+        results.return_value=[dict(url='https://vk.ru.fake.org/'),dict(url='https://vk.com/',sponsored=True)]
         self.request('Зайди в ВК по первой ссылке')
         self.assertNotEqual(self.e.outcome,'ok')
         self.exchange.assert_not_called()
@@ -55,12 +55,22 @@ class BrowserFinal(TestCase):
         self.assertEqual(results.call_count,2)
 
     @patch('luna.web.public_results')
+    def test_first_matching_origin_and_no_results(self,results):
+        results.side_effect=[[dict(url='https://vk.ru/'),dict(url='https://vk.com/')],
+                             ValueError('Источник недоступен (HTTP 202).')]
+        self.assertIn('vk.ru',self.request('Зайди в ВК по первой ссылке'))
+        self.assertIn('202',self.request('Зайди в ВК по первой ссылке'))
+        self.request('да')
+        self.exchange.assert_not_called()
+        self.send.assert_not_called()
+
+    @patch('luna.web.public_results')
     def test_direct_is_not_search(self,results):
         self.exchange.side_effect=[self.observed,self.created,self.verified]*3
         self.request('Зайди ка ты мне в вкшечку')
         self.request('Мне бы щас на ютуб попасть')
         self.request('Открой YouTube в новой вкладке')
-        self.assertEqual([r['url'] for r in self.ops('visit')],['https://vk.com/',nav.YOUTUBE,nav.YOUTUBE])
+        self.assertEqual([r['url'] for r in self.ops('visit')],['https://vk.ru/',nav.YOUTUBE,nav.YOUTUBE])
         results.assert_not_called()
 
     @patch('luna.audio.players')

@@ -34,7 +34,7 @@ class Routing(TestCase):
                 self.start.reset_mock()
                 ask(e,text,i+1)
                 self.assertEqual(self.start.call_count,1,text)
-                self.assertEqual(self.start.call_args.args[0],'https://vk.com/')
+                self.assertEqual(self.start.call_args.args[0],'https://vk.ru/')
                 self.assertEqual(self.start.call_args.args[2],'firefox')
                 self.assertEqual(e.outcome,'waiting')
             e.start.assert_not_called()
@@ -74,7 +74,7 @@ class Routing(TestCase):
         self.start.assert_not_called()
 
     def test_no_guessing(self):
-        for data in ({'intent':'website','subject':'https://vk.com/'},
+        for data in ({'intent':'website','subject':'https://vk.ru/'},
                      {'intent':'files','subject':'../x'},
                      {'intent':'application','subject':'Kate','raw':'system'},
                      {'intent':'website','subject':'Dolphin'}):
@@ -89,7 +89,7 @@ class Routing(TestCase):
         e.approve.return_value=False
         ask(e,'открой Vk')
         e.approve.assert_called_once()
-        self.assertIn('https://vk.com/',e.approve.call_args.args[1])
+        self.assertIn('https://vk.ru/',e.approve.call_args.args[1])
         self.start.assert_not_called()
         e.access.settings().setValue('internet','auto')
         e.access.set_rule('network','deny')
@@ -100,6 +100,6 @@ class Routing(TestCase):
 
     def test_verified_site(self):
         self.exchange.side_effect=[dict(state='ready',ref={'tab':1}),dict(state='created',ref={'tab':2},before={'tab':1}),dict(state='verified')]
-        self.assertIn('vk.com',ask(self.e,'Открой ВК')[0])
+        self.assertIn('vk.ru',ask(self.e,'Открой ВК')[0])
         self.assertEqual(self.e.outcome,'ok')
         self.assertEqual([x.args[0]['op'] for x in self.exchange.call_args_list],['observe','visit','verify'])

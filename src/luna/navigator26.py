@@ -8,7 +8,7 @@ from urllib.parse import urlsplit,urlencode
 from . import applications as apps, browser, web
 
 MUSIC = {('soundcloud','likes'): 'https://soundcloud.com/you/likes',
-         ('vk','music'): 'https://vk.com/audio'}
+         ('vk','music'): 'https://vk.ru/audio'}
 YOUTUBE = 'https://www.youtube.com/'
 SEARCH = re.compile(r'(?:в браузере )?(?:найди|поищи|загугли) (?:в (?:сети|интернете|браузере) )?'
                     r'(.{2,90}?)(?:,? (?:и|затем|потом) |, )'
@@ -109,6 +109,13 @@ def first_result(topic,rows):
         host=u.hostname.removeprefix('www.')
         # Only a home page. Never convert a request for a link into a file,
         # state-changing endpoint, tracking redirect or arbitrary URI scheme.
+        if name=='vk.ru' and host in ('vk.com','vk.ru') and known:
+            # Both host names belong to this service. Keep the actual first
+            # result, never synthesize an address or accept an arbitrary path.
+            if u.path in ('','/') and not u.query and not u.fragment:
+                return 'https://'+u.hostname+'/',skipped
+            skipped=True
+            continue
         if (u.path not in ('','/') or u.query or u.fragment or
             not (host==name if '.' in name else host.count('.')==1 and
                  host.split('.')[0]==name and host.split('.')[1] in ('com','org','net','ru','io','dev','edu'))):
@@ -539,7 +546,13 @@ def handle(engine,text,state,cancelled,progress):
             return _reply(engine,'waiting','Укажи название публичного сайта без личных данных.')
         with session.permit('Поиск и переход · '+topic,network=True):
             progress('','Проверяю обычные результаты поиска')
-            url,skipped=first_result(topic,web.public_results(topic,session.check))
+            try:
+                rows=web.public_results(topic,session.check)
+            except ValueError as exc:
+                if 'HTTP 202' not in str(exc):
+                    raise
+                return _reply(engine,'unavailable','Поисковик не вернул выдачу (HTTP 202). Ссылку не открывала. Попробуй позже или попроси открыть сайт напрямую.')
+            url,skipped=first_result(topic,rows)
             if not url:
                 return 'Не удалось подтвердить домен обычного результата. Укажи публичный адрес сайта.'
             session.check()

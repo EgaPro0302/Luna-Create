@@ -56,7 +56,7 @@ def run(model):
                 assert not warm.called
                 assert len(w.asked)==(0 if i==4 else 1)
                 if i<4:
-                    assert spawn.call_count==1 and spawn.call_args.args==('/usr/bin/firefox',[] if not i else ['https://vk.com/'])
+                    assert spawn.call_count==1 and spawn.call_args.args==('/usr/bin/firefox',[] if not i else ['https://vk.ru/'])
                 else:
                     spawn.assert_not_called()
                 assert w.engine.outcome==('forbidden' if i==5 else 'waiting' if i in (1,2,3) else 'ok')

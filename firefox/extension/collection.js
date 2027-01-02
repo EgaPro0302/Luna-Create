@@ -77,7 +77,7 @@
     }
     if(m.op==="stream" || m.op==="nextTrack") {
       const sc=location.hostname==="soundcloud.com" && location.pathname==="/you/likes"
-      const vk=location.hostname==="vk.com" && location.pathname==="/audio"
+      const vk=["https://vk.ru","https://vk.com"].includes(location.origin) && location.pathname==="/audio"
       if(!sc && !vk) return state("mismatch")
       if(shown('.header__login,[data-testid="login-button"],.VkIdForm').length) return state("login")
       const list=shown(sc?'.collectionLike,.collectionLikes,.collectionSection__tracks':'.audio_page__audio_rows')

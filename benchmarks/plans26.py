@@ -43,6 +43,11 @@ def run(model):
                     status=e.outcome,calls=trace.calls,seconds=round(monotonic()-trace.start,3),
                     models=[dict(name=i['actual'],verified=i['confirmed'],purpose=i['purpose'])
                             for i in trace.inference])
+            except ValueError as exc:
+                return dict(text=text,answer=str(exc).replace(str(home),'<test>'),route='failure',
+                    status='error',calls=trace.calls,seconds=round(monotonic()-trace.start,3),
+                    models=[dict(name=i['actual'],verified=i['confirmed'],purpose=i['purpose'])
+                            for i in trace.inference])
             finally:
                 current.reset(token)
         try:

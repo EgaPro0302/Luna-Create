@@ -172,7 +172,7 @@ def execute(e,text,scope,state,cancelled,progress):
             observe({system26:'Помощь',goals26:'Сайты и приложения',
                      choices26:'Предпочтения',navigator26:'Браузер и медиа'}[adapter])
             if (not resume and step.kind=='music' and previous=='site'
-                    and state.get('last_url')=='https://vk.com/'
+                    and state.get('last_url')=='https://vk.ru/'
                     and re.fullmatch(r'(?:включи|вруби) музыку[.!?]*',clause,re.I)):
                 clause='Включи музыку через ВК'
             result=adapter.handle(e,clause,state,cancelled,progress)

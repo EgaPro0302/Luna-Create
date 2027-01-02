@@ -268,6 +268,7 @@ def infer(e,client,text,state,cancelled,progress,*,previous=''):
     from copy import deepcopy
     progress('','Определяю цель и объект')
     generation=e.access.generation
+    explicit_files=re.fullmatch(r'(?:(?:мне|я) )?(?:(?:бы|нужно|надо|хочу) )?(?:найти|отыскать|поискать) (?:файлы?|документы?) (?:с именем|по имени|с названием) (.{1,64})',text.strip(' .!?'),re.I)
     for attempt in range(2):
         if cancelled() or e.access.generation!=generation:
             raise InterruptedError
@@ -281,6 +282,8 @@ def infer(e,client,text,state,cancelled,progress,*,previous=''):
         system=('Выбери одно действие. '+', '.join(k+' — '+descriptions[k] for k in options)+
                 '. В subject скопируй точное название объекта из просьбы без глагола и предлога, '
                 'сохрани регистр. Для chat оставь пустую строку. Верни только JSON.')
+        if explicit_files and 'files' in options:
+            system+=' Для поиска по имени выбери files. Копируй только название после слов «с именем» или «по имени».'
         if previous:
             system+=' Проверен предыдущий шаг '+previous+'.'
         if attempt:
@@ -293,6 +296,9 @@ def infer(e,client,text,state,cancelled,progress,*,previous=''):
                 raise InterruptedError
             data=_parse(raw)
             goal=proposal(data,text)
+            if explicit_files and 'files' in options and (
+                    not goal or goal.kind!='files' or goal.subject!=explicit_files[1]):
+                raise ValueError
             if goal is None:
                 break
             if data['intent'] not in options or goal.kind in ('site','discover') and 'website' not in options:
@@ -300,5 +306,7 @@ def infer(e,client,text,state,cancelled,progress,*,previous=''):
             return offer(e,goal,state)
         except ValueError:
             continue
+    if explicit_files:
+        return _reply(e,'waiting','Не смогла подтвердить имя файла. Уточни его в кавычках.')
     if re.match(r'^(?:открой|запусти|зайди|перейди)\b',clean(text)):
         return _reply(e,'waiting','Что открыть — приложение из меню, файл или сайт? Уточни название.')
