@@ -12,7 +12,7 @@ _ALIAS = {
 }
 _NOUN = {'brauzer':'браузер', 'бразуер':'браузер', 'броузер':'браузер',
          'muzyku':'музыку', 'muziku':'музыку', 'музон':'музыку', 'музло':'музыку'}
-_FILLERS = re.compile(r'^(?:(?:луна|luna|ну|давай|блин|бля(?:ть|дь)?|пожалуйста|пж|плиз|плз)[!,]?\s+)+', re.I)
+_FILLERS = re.compile(r'^(?:(?:луна?|luna|ну|давай|блин|бля(?:ть|дь)?|пожалуйста|пж|плиз|плз)[!,]?\s+)+', re.I)
 _ACTION = re.compile(
     r'\b(?:откр|закр|запуст|запуск|включ|выключ|удал|сотр|стер|перемест|переимен|созда|'
     r'добав|запис|запиш|сохран|наж|установ|скача|отправ|встав|напечат|печата|'
@@ -123,6 +123,10 @@ def normalize(text: str) -> str:
     if not verb:
         return text
     raw=verb[1].casefold()
+    # A missing ы would reverse the meaning of выключи and выруби.
+    # Preserve the entire negative/off verb before typo repair.
+    if raw.startswith(('выключ','выруб','отключ')):
+        return q
     mapped=_ALIAS.get(raw,raw)
     if raw.translate(_LAYOUT) in _VERBS:
         mapped=raw.translate(_LAYOUT)
@@ -142,6 +146,8 @@ def explain_only(text: str) -> bool:
     """Identify a veto or discussion of an action before entering any adapter."""
     q = ' '.join(_lead(text).casefold().replace('ё','е').split())
     if q.startswith(('как назыв','а как назыв')) or q in ('как это сделать','как показать рабочий стол') or not _ACTION.search(q):
+        return False
+    if re.fullmatch(r'покажи(?: мне)?,? как это сделать[.!?]*',q):
         return False
     if q.startswith(('покажу, как я делаю','покажу как я делаю')):
         return False

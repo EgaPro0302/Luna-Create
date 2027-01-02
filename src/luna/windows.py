@@ -146,12 +146,13 @@ class WindowManager:
 
     @staticmethod
     def format(items,compact=False):
+        from .applications import display_name
         lines = []
         for w in items:
             state = 'активно' if w['active'] else 'свёрнуто' if w['minimized'] else 'открыто'
-            if w['fullscreen']:
+            if w.get('fullscreen'):
                 state += ', полный экран'
-            line = f"{w['app']} · {w['title']} · {state}"
+            line = f"{display_name(w)} · {w['title']} · {state}"
             lines.append(line if compact else line+f" · {w['output']} · {w['id']}")
         return 'Окна KWin\n'+('\n'.join(lines) or 'Нет подходящих окон.')
 
@@ -214,7 +215,7 @@ class DesktopController:
 
     def launch(self,name,cancelled):
         from PySide6.QtCore import QProcess
-        from .applications import CATALOG,installed
+        from .applications import CATALOG,installed,profile_picker,display_name,ProfileRequired
         from .catalog import entries,verified,launch_args
         item = entries().get(name[8:]) if name.startswith('desktop:') else None
         if item and not verified(item):
@@ -248,7 +249,9 @@ class DesktopController:
             raise ValueError('Открыто несколько окон. Уточни заголовок окна.')
         if existing:
             self.activate(existing[0],cancelled,app=app,categories=categories)
-            return 'Активно · '+name
+            if profile_picker(existing[0]):
+                raise ProfileRequired('Открыт выбор профиля Firefox. Выбери профиль и скажи «Проверь запуск».')
+            return 'Активно · '+display_name(existing[0])
         if not item and not installed(name):
             raise ValueError('Приложение не установлено в системном каталоге.')
         with self.action('Запуск · '+name,cancelled,confirm=bool(item and item.installation=='user'),app=app,categories=categories) as check:
@@ -265,10 +268,72 @@ class DesktopController:
                 raise ValueError('Не удалось запустить приложение.')
             for _ in range(30):
                 check()
-                if matches():
-                    return 'Окно открыто · '+name
+                opened=matches()
+                if len(opened)==1:
+                    window=opened[0]
+                    if profile_picker(window):
+                        self.record_target(window)
+                        raise ProfileRequired('Открыт выбор профиля Firefox. Выбери профиль и скажи «Проверь запуск».')
+                    # A process or a background browser window is not a focused browser.
+                    if window.get('active') or 'browser' not in categories:
+                        self.record_target(window)
+                        return 'Окно открыто · '+display_name(window)
                 self.stop.wait(.15)
-            raise ValueError('Запуск запрошен. KWin не подтвердил появление окна.')
+            raise ValueError('Запуск запрошен. KWin не подтвердил единственное окно и нужный фокус.')
+
+    def record_target(self,w):
+        from .applications import window_app
+        scope=getattr(self.engine,'screen_scope',None)
+        if (not scope or not getattr(self.engine,'dialogue',None) or not w.get('id')
+                or not w.get('pid') or w['pid']==os.getpid() or w['app']=='Luna'):
+            return
+        state=self.engine.dialogue.state(scope)
+        seen=state.get('window_history',[])
+        item=(w['id'],w['pid'],window_app(w),self.engine.access.generation)
+        state['window_history']=[item]+[ref for ref in seen if ref[0]!=item[0]][:11]
+
+    def change_window(self,target,operation,cancelled):
+        from .applications import window_browser,window_app,display_name
+        labels={'minimize':'Свернуть','restore':'Восстановить','maximize':'Развернуть'}
+        if (operation not in labels or not target.get('pid') or target['pid']==os.getpid()
+                or target['app']=='Luna'):
+            raise ValueError('Нужно другое окно приложения.')
+        def identity(w):
+            return w['id'],w['pid'],window_app(w)
+        ref=identity(target)
+        def current(items):
+            return next((w for w in items if identity(w)==ref),None)
+        def done(w):
+            if operation=='minimize':
+                return w['minimized']
+            return (not w['minimized'] and w['active'] and
+                    (operation!='maximize' or w.get('maximized')))
+        before=self.windows.active(self.windows.list()) or {}
+        categories=('browser',) if window_browser(target) else ()
+        with self.action(labels[operation]+' · '+display_name(target),cancelled,
+                         app=ref[2],categories=categories) as check:
+            items=self.windows.list()
+            active=self.windows.active(items) or {}
+            fresh=current(items)
+            if not fresh or active.get('id')!=before.get('id'):
+                raise ValueError('Окно или фокус изменились. Уточни цель.')
+            if not done(fresh):
+                check()
+                self.engine.effect_requested=True
+                self.windows._query(dict(focus=ref[0],pid=ref[1],before=active.get('id',''),action=operation))
+                for _ in range(12):
+                    check()
+                    fresh=current(self.windows.list())
+                    if not fresh or done(fresh):
+                        break
+                    self.stop.wait(.1)
+            if not fresh or not done(fresh):
+                self.engine.outcome='unknown'
+                return 'KWin не подтвердил состояние окна. Повтора не было.'
+            self.record_target(fresh)
+            self.engine.outcome='ok'
+            return display_name(fresh)+' · '+{'minimize':'свёрнуто','restore':'восстановлено',
+                                               'maximize':'развёрнуто'}[operation]
 
     def activate(self,target,cancelled,back=False,*,app=None,categories=()):
         from .applications import window_browser
@@ -290,13 +355,17 @@ class DesktopController:
                     raise ValueError('Окно или фокус изменились. Уточни окно заново.')
                 check()
             self.engine.effect_requested=True
-            self.windows._query(dict(focus=target['id'],pid=target['pid'],before=before['id']))
+            payload=dict(focus=target['id'],pid=target['pid'],before=before['id'])
+            if target.get('minimized'):
+                payload['action']='restore'
+            self.windows._query(payload)
             for _ in range(10):
                 check()
                 current = self.windows.active(self.windows.list())
                 if current and current['id']==target['id'] and current['pid']==target['pid']:
                     if caption and current['title']!=target['title']:
                         raise ValueError('После переключения заголовок изменился. Проверь окно.')
+                    self.record_target(current)
                     if back:
                         self.previous = None
                     elif not before or before['id']!=target['id']:
@@ -362,7 +431,9 @@ class DesktopController:
         if not target or target.get('pid')==os.getpid() or target['app']=='Luna':
             raise ValueError('Укажи другое окно по названию или идентификатору KWin.')
         title = 'Закрыть окно '+target['app']+' · '+target['title'][:120]+'? Несохранённые изменения могут быть потеряны.'
-        with self.action(title,cancelled,confirm=True,app=target['app']) as check:
+        from .applications import window_browser,window_app
+        with self.action(title,cancelled,confirm=True,app=window_app(target),
+                         categories=('browser',) if window_browser(target) else ()) as check:
             current = self.windows.match(self.windows.list(),target['id'])
             if any(current[k]!=target[k] for k in ('pid','id','app','title')):
                 raise ValueError('Окно изменилось. Закрытие отменено.')

@@ -12,23 +12,35 @@ def version(target):
     stat=Path('/proc',str(target['pid']),'exe').stat()
     return [stat.st_dev,stat.st_ino,stat.st_mtime_ns]
 
-def observe(e,target,cancelled,setting=None,*,fields=False,guard=None):
+def observe(e,target,cancelled,setting=None,*,fields=False,buttons=False,guard=None):
+    writing=setting is not None
+    cursor=None
     def check():
+        nonlocal cursor
         if guard:
             guard()
         if cancelled():
             raise InterruptedError
-        windows=e.desktop.windows.list()
-        if not any(all(w[k]==target[k] for k in ('id','app','pid','title')) for w in windows):
+        manager=e.desktop.windows
+        windows=manager._query({'pointer':True}) if writing else manager.list()
+        match=next((w for w in windows if all(w[k]==target[k] for k in ('id','app','pid','title'))),None)
+        if not match:
             raise ValueError('Окно изменилось. Покажи настройку заново.')
+        if writing:
+            if not match['active'] or not match.get('cursor') or cursor and cursor!=match['cursor']:
+                raise InterruptedError
+            cursor=match['cursor']
         if e.access.decision('screen',target['app'],task=e.request_id) is False:
             raise ValueError('Чтение окна запрещено.')
     check()
     request={'pid':target['pid'],'title':target['title']}
     if fields:
         request['fields']=True
-    if setting:
-        request['insert' if fields else 'set']=setting
+    if buttons:
+        request['buttons']=True
+    if writing:
+        request['active']=True
+        request['insert' if fields else 'press' if buttons else 'set']=setting
     with subprocess.Popen(['/usr/bin/python3','-I',str(Path(__file__).with_name('atspi26.py'))],
                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,bufsize=0) as child:
         try:
@@ -50,12 +62,39 @@ def observe(e,target,cancelled,setting=None,*,fields=False,guard=None):
                     continue
                 if not line or len(line)>65536:
                     break
-                check()
+                # An intentional press can move focus to a new dialog. The caller
+                # verifies that dialog independently, using PID and window ID.
+                if buttons and writing:
+                    guard()
+                else:
+                    check()
                 return json.loads(line)
         finally:
             if child.poll() is None:
                 child.kill()
     raise ValueError('Не удалось получить однозначный ответ AT-SPI. Проверь состояние вручную.')
+
+def focus(e,target,check):
+    manager=e.desktop.windows
+    visible=manager.list()
+    fresh=next((w for w in visible if all(w[k]==target[k] for k in ('id','app','pid','title'))),None)
+    if not fresh:
+        raise ValueError('Окно изменилось. Укажи цель заново.')
+    if not fresh['active']:
+        active=manager.active(visible)
+        if not active or active['app']!='Luna' or fresh['minimized']:
+            raise ValueError('Фокус изменился. Вернись в нужное окно и повтори просьбу.')
+        check()
+        e.effect_requested=True
+        manager._query(dict(focus=fresh['id'],pid=fresh['pid'],before=active['id']))
+        for _ in range(10):
+            check()
+            active=manager.active(manager.list())
+            if active and all(active[k]==target[k] for k in ('id','app','pid','title')):
+                return
+            e.desktop.controller.stop.wait(.04)
+        raise ValueError('KWin не подтвердил фокус. Ввод отменён.')
+
 
 def change(e,target,steps,cancelled,progress):
     app=target['app']
@@ -69,10 +108,11 @@ def change(e,target,steps,cancelled,progress):
             e.outcome='partial' if done else 'unavailable'
             return f'Подтверждено шагов · {done}. Настройка «{name}» недоступна.'
         if before[name]!=value:
-            with e.desktop.controller.action(app+' · '+name+' → '+('вкл' if value else 'выкл'),cancelled,
+            with e.desktop.controller.action('Активировать окно '+app+' · '+name+' → '+('вкл' if value else 'выкл'),cancelled,
                                              app=app,confirm=True) as check:
                 check()
-                observe(e,target,cancelled,(name,value))
+                focus(e,target,check)
+                observe(e,target,cancelled,(name,value),guard=check)
                 check()
             if observe(e,target,cancelled).get(name)!=value:
                 e.outcome='partial' if done else 'unknown'
@@ -88,6 +128,10 @@ def command(e,text,state,cancelled,progress):
     replay=re.fullmatch(r'(повтори|покажи(?: мне)?|удали) прием ([\w -]{1,48})',q)
     finish=q in ('заверши демонстрацию','запиши шаг демонстрации')
     prefs=e.access.settings()
+    if demo and demo.get('generation')!=e.access.generation:
+        state.pop('demo',None)
+        e.outcome='cancelled'
+        return 'Права изменились. Демонстрация остановлена.'
     if replay:
         item=prefs.value('demo26/'+replay[2],'')
         if not item:
@@ -100,8 +144,10 @@ def command(e,text,state,cancelled,progress):
             if cancelled() or prefs.value('demo26/'+replay[2],'')!=item:
                 raise InterruptedError
             prefs.remove('demo26/'+replay[2])
+            state.pop('last_demo',None)
             return 'Приём удалён.'
         data=json.loads(item)
+        state['last_demo']=replay[2]
         if replay[1].startswith('покажи'):
             return data['app']+'\n'+summary(data['steps'])
     if begin and not begin[1]:
@@ -131,6 +177,7 @@ def command(e,text,state,cancelled,progress):
             raise InterruptedError
         prefs.setValue(key,json.dumps(review,ensure_ascii=False))
         state.pop('review')
+        state['last_demo']=match[1]
         return 'Сохранила проверенные шаги.'
     if not (begin or direct or replay or finish):
         return
@@ -158,6 +205,12 @@ def command(e,text,state,cancelled,progress):
         return summary(steps) or 'Изменений не вижу.'
     app=begin[1] if begin else direct[3] if direct else data['app']
     target=e.desktop.windows.match(e.desktop.windows.list(),app)
+    if (app.casefold() not in (target['app'].casefold(),target['app'].casefold().split('.')[-1],
+                               target['id'].casefold()) or
+            re.search('chrome|firefox|chromium|brave|telegram|discord|luna$|konsole|terminal|wallet|keepass',
+                      target['app'],re.I)):
+        e.outcome='forbidden'
+        return 'Для демонстрации выбери обычное приложение по точному имени.'
     if e.access.decision('screen',target['app'],task=e.request_id,consume=True) is False or not e.approve or not e.approve(
             'Чтение видимых флажков',target['app'],'Только выбранное окно. Без текста и нажатий клавиш.'):
         e.outcome='forbidden'
@@ -167,7 +220,9 @@ def command(e,text,state,cancelled,progress):
         if not before:
             raise ValueError('AT-SPI не нашёл доступных флажков в этом окне.')
         state.pop('review',None)
-        state['demo']=dict(target=target,before=before,steps=[],paused=False,version=version(target))
+        state.pop('last_demo',None)
+        state['demo']=dict(target=target,before=before,steps=[],paused=False,version=version(target),
+                           generation=e.access.generation)
         return 'Демонстрация · '+target['app']+'. Меняй один флажок и нажимай «Записать шаг».'
     steps=[(direct[2],direct[1].casefold()=='включи')] if direct else data['steps']
     if not direct and (target['app']!=app or version(target)!=data.get('version')):
@@ -175,4 +230,5 @@ def command(e,text,state,cancelled,progress):
     return change(e,target,steps,cancelled,progress)
 
 def summary(steps):
-    return '\n'.join(f'{i}. {name} → '+('вкл' if value else 'выкл') for i,(name,value) in enumerate(steps,1))
+    return '\n'.join(f'{i}. '+('Установи' if value else 'Сними')+' флажок «'+name+'».'
+                     for i,(name,value) in enumerate(steps,1))

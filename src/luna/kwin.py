@@ -13,23 +13,38 @@ SCRIPTING = 'org.kde.kwin.Scripting'
 BRIDGE = 'org.luna.WindowSnapshot'
 JS = """
 const windows = workspace.windowList().filter(w => (w.normalWindow || w.dialog) && !w.skipTaskbar);
-function eligible(w) {
-    return !w.minimized && !w.skipSwitcher &&
+function available(w) {
+    return !w.skipSwitcher &&
         (!w.desktops.length || w.desktops.includes(workspace.currentDesktop)) &&
         (!w.activities.length || w.activities.includes(workspace.currentActivity));
 }
+function eligible(w) { return !w.minimized && available(w); }
 const target = windows.find(w => String(w.internalId) === TARGET);
 const guard = GUARD;
 if (guard) {
-    if (target && target.pid === guard.pid && eligible(target) && workspace.activeWindow &&
-        String(workspace.activeWindow.internalId) === guard.before) workspace.activeWindow = target;
+    const activeId = workspace.activeWindow ? String(workspace.activeWindow.internalId) : "";
+    if (target && target.pid === guard.pid && available(target) && activeId === guard.before) {
+        if (guard.action === "minimize") {
+            if (target.minimizable) target.minimized = true;
+        } else if (guard.action === "maximize") {
+            if (target.maximizable) {
+                target.minimized = false;
+                target.setMaximize(true, true);
+                workspace.activeWindow = target;
+            }
+        } else {
+            if (guard.action === "restore") target.minimized = false;
+            if (eligible(target)) workspace.activeWindow = target;
+        }
+    }
 } else if (target && CLOSE_PID === null) workspace.activeWindow = target;
 else if (target && target.pid === CLOSE_PID && target.closeable) target.closeWindow();
 const items = windows.map(w => ({
     id: String(w.internalId), title: String(w.caption).slice(0, 300),
     app: String(w.desktopFileName || w.resourceClass), resource: String(w.resourceClass),
+    cursor: POINTER ? [workspace.cursorPos.x, workspace.cursorPos.y] : undefined,
     stack: w.stackingOrder, eligible: eligible(w), active: w === workspace.activeWindow, minimized: w.minimized,
-    fullscreen: w.fullScreen, maximized: w.maximized, output: w.output ? w.output.name : '',
+    fullscreen: w.fullScreen, maximized: w.maximizeMode === 3, output: w.output ? w.output.name : '',
     rect: [w.frameGeometry.x, w.frameGeometry.y, w.frameGeometry.width, w.frameGeometry.height],
     cx: w.frameGeometry.x + w.frameGeometry.width/2, cy: w.frameGeometry.y + w.frameGeometry.height/2, pid: w.pid
 }));
@@ -53,10 +68,16 @@ def snapshot(target, watch=False):
     close_pid = None
     guard = None
     desktop = isinstance(target,dict) and 'desktop' in target
-    if desktop:
+    pointer=target=={'pointer':True}
+    if pointer:
+        target=''
+    elif desktop:
         showing,target = target['desktop'],''
     elif isinstance(target,dict) and 'focus' in target:
-        guard = dict(pid=target['pid'],before=target['before'])
+        action=target.get('action','focus')
+        if action not in ('focus','restore','maximize','minimize') or type(target['pid'])!=int or target['pid']<=0:
+            raise ValueError('Invalid window operation')
+        guard = dict(pid=target['pid'],before=target['before'],action=action)
         target = target['focus']
     elif isinstance(target,dict):
         close_pid,target = target['pid'],target['close']
@@ -106,7 +127,7 @@ def snapshot(target, watch=False):
             source = ('workspace.slotToggleShowDesktop();'
                       'callDBus(DEST, "/Luna", "org.luna.WindowSnapshot", "Receive", "done");')
         else:
-            source = (JS.replace('GUARD',json.dumps(guard)).replace('CLOSE_PID',json.dumps(close_pid))
+            source = (JS.replace('POINTER',json.dumps(pointer)).replace('GUARD',json.dumps(guard)).replace('CLOSE_PID',json.dumps(close_pid))
                       .replace('TARGET',json.dumps(target)))
         script.write_text(source.replace('DEST',json.dumps(bus.get_unique_name())))
         number, = call('/Scripting', SCRIPTING, 'loadScript', '(ss)', (str(script), name)).unpack()

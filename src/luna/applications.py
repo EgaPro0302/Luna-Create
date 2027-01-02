@@ -15,6 +15,7 @@ CATALOG = {
     'kate': ('kate','кейт'),
     'dolphin': ('dolphin','долфин','дельфин'),
     'kcalc': ('kcalc','калькулятор','кей кальк'),
+    'konsole': ('konsole','терминал','консоль'),
 }
 
 
@@ -123,3 +124,74 @@ def window_browser(window):
         key=browser_key(label) or next((k for k,v in FLATPAK.items() if v.casefold()==label),None)
         if key:
             return key
+
+# Roles are whole application operands, never fragments of a filename.
+_DIRECTORY = re.compile(
+    r'(?:файлов(?:ый|ого) (?:менеджер[а]?|проводник[а]?)|проводник[а]?|'
+    r'(?:штуку|программу|приложение),? (?:через |в )?котор(?:ую|ой|ом) (?:я )?'
+    r'(?:файлы (?:смотрю|открываю)|(?:смотрю|открываю) файлы))')
+
+
+def directory_handler():
+    import subprocess
+    from .catalog import entries,verified
+    try:
+        handler=subprocess.check_output(['/usr/bin/xdg-mime','query','default','inode/directory'],
+                                        text=True,timeout=2,stderr=subprocess.DEVNULL).strip()
+    except (OSError,subprocess.SubprocessError,UnicodeError):
+        return None
+    if handler=='org.kde.dolphin.desktop':
+        return 'dolphin'
+    if handler.endswith('.desktop'):
+        item=entries().get(handler[:-8])
+        if item and verified(item):
+            return 'desktop:'+item.path.stem
+
+
+def role(name):
+    if _DIRECTORY.fullmatch(name):
+        return 'directory'
+    if name in ('терминал','эмулятор терминала','консоль'):
+        return 'terminal'
+    if name in ('калькулятор','калькулятором'):
+        return 'calculator'
+    if name in ('браузер','браузеру','браузером'):
+        return 'browser'
+
+
+def role_app(e,kind):
+    if kind=='directory':
+        return directory_handler()
+    if kind=='browser':
+        return browser_key(e.access.settings().value('prefs/browser','')) or default_browser()
+    if kind=='calculator':
+        return 'kcalc'
+    if kind=='terminal':
+        # The role grants only opening a terminal, never shell arguments.
+        return 'konsole'
+
+
+def app_id(name):
+    key=name.removeprefix('desktop:').casefold()
+    return next((k for k,v in FLATPAK.items() if v.casefold()==key),key.removeprefix('org.kde.'))
+
+
+def window_app(w):
+    return window_browser(w) or app_id(w['app'])
+
+
+def display_name(w):
+    key=window_app(w)
+    return {'firefox':'Firefox','brave-browser':'Brave','google-chrome':'Google Chrome',
+            'chromium':'Chromium','dolphin':'Dolphin','kate':'Kate','konsole':'Konsole',
+            'kcalc':'Калькулятор','code':'VS Code'}.get(key,w['app'].split('.')[-1])
+
+
+class ProfileRequired(ValueError):
+    """Firefox needs the user to select a profile before navigation."""
+
+
+def profile_picker(w):
+    return window_browser(w)=='firefox' and bool(re.search(
+        r'выбор (?:профиля|пользователя)|выберите профиль|choose user profile|profile manager|choose a profile',
+        w.get('title',''),re.I))

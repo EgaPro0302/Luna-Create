@@ -3,6 +3,9 @@ import json
 import re
 import sys
 
+NAVIGATION={'настройки','параметры','справка','settings','preferences','help'}
+
+
 def safe(name):
     return bool(re.fullmatch(r'[a-zа-яё][a-zа-яё -]{1,55}',name,re.I)
                 and not re.search(r'парол|секрет|токен|ключ|доступ|оплат|покуп|платеж|платёж|публи|удал|защит|соглас|отправ|установ|админ|разреш|данны|синхрон|подели|подпис|парол|вход|сетев|облак|secret|password|token|payment|security|privacy|delete|purchase|send|install|share|sync|login|allow|permission|consent|upload|admin|public|private|passkey|clipboard|буфер',name,re.I))
@@ -16,13 +19,16 @@ def safe_field(name):
 
 def nodes(A,req):
     def children(node):
-        for i in range(min(node.get_child_count(),256)):
+        count=node.get_child_count()
+        if not 0<=count<=256:
+            raise ValueError
+        for i in range(count):
             child=node.get_child_at_index(i)
             if child:
                 yield child
     roots=[win for app in children(A.get_desktop(0)) if app.get_process_id()==req['pid']
            for win in children(app) if win.get_name()==req['title']]
-    if len(roots)!=1:
+    if (len(roots)!=1 or req.get('active') and not roots[0].get_state_set().contains(A.StateType.ACTIVE)):
         raise ValueError
     todo=roots
     found={}
@@ -43,7 +49,13 @@ def nodes(A,req):
                                                           A.StateType.ENABLED)) and not flags.contains(A.StateType.MULTI_LINE)):
                     found[name]=None if name in found else (item.get_character_count()==0,item)
             continue
-        if req.get('fields'):
+        if req.get('buttons') and role==A.Role.PUSH_BUTTON:
+            flags=item.get_state_set()
+            name=item.get_name() or ''
+            if safe(name) and all(flags.contains(k) for k in (A.StateType.SHOWING,A.StateType.ENABLED)):
+                found[name]=None if name in found else (True,item)
+            continue
+        if req.get('fields') or req.get('buttons'):
             todo.extend(children(item))
             continue
         if role==A.Role.CHECK_BOX:
@@ -81,6 +93,21 @@ def main():
         verified=bool(after and after[1]==item and item.get_character_count()==len(value)
                       and A.Text.get_text(item,0,len(value))==value)
         print(json.dumps({'verified':verified}))
+    elif 'press' in req and req.get('buttons'):
+        name=req['press']
+        if name.casefold() not in NAVIGATION:
+            raise ValueError
+        _,item=current[name]
+        actions=[i for i in range(item.get_n_actions())
+                 if (item.get_action_name(i) or '').casefold() in ('press','click','нажать')]
+        if len(actions)!=1:
+            raise ValueError
+        print('ready',flush=True)
+        if sys.stdin.readline().strip()!='commit':
+            raise InterruptedError
+        if nodes(A,req).get(name)!=(True,item) or not item.do_action(actions[0]):
+            raise ValueError
+        print('{}')
     elif 'set' in req:
         name,desired=req['set']
         before,item=current[name]

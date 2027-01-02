@@ -291,7 +291,7 @@ class DesktopAgent:
             def windows():
                 items = self.windows.list()
                 if re.search(r'программ|приложени|окна|окон|подробн',question,re.I):
-                    return self.windows.format(items,compact=True)
+                    return self.window_list(items)
                 active = self.windows.active(items)
                 if not active:
                     return f'Открытых окон — {len(items)}.'
@@ -368,7 +368,7 @@ class DesktopAgent:
         if kind=='windows':
             if 'кроме' in question.casefold():
                 items = [w for w in items if w['app'].casefold()!='luna']
-            return self.windows.format(items)
+            return self.window_list(items)
         if kind=='title':
             active = self.windows.active(items)
             return (active and active['title']) or 'Не удалось определить заголовок активного окна.'
@@ -389,3 +389,20 @@ class DesktopAgent:
         if kind=='inspect':
             return self.inspect(target,progress,cancelled)
         raise ValueError('Неизвестное действие рабочего стола.')
+
+    def window_list(self,items):
+        from .applications import window_browser,window_app
+        access=self.engine.access
+        def permitted(w):
+            if not access:
+                return False
+            task=getattr(self.engine,'request_id','')
+            key=window_app(w)
+            return (access.decision('screen',key,task=task) is not False and
+                    (not window_browser(w) or access.decision('browser',key,task=task) is not False))
+        visible=[w for w in items if permitted(w)]
+        result=self.windows.format(visible,compact=True)
+        if len(visible)!=len(items):
+            self.engine.outcome='partial'
+            return result+'\nЧасть окон скрыта правилами доступа.'
+        return result

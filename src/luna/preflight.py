@@ -8,7 +8,7 @@ from .executive import ALIASES, normalize
 _ACTION = r'(?:открой|запусти|open|launch|(?:можешь|можно) (?:мне )?(?:открыть|запустить))'
 _PREFIX = re.compile(r'^(?:(?:луна?|luna|привет|пожалуйста)[!,]? )*'+_ACTION+r'(?:,? пожалуйста,?)? (?:мне )?(?:приложение )?',re.I)
 _NEG = r"(?:не (?:открывай|запускай|открыть|запустить)|(?:do not|don['’]t) (?:open|launch))"
-_EDIT = re.compile(r'(?<![,; ])[,; ]+(?:ой[, ]+)?(?:лучше|нет|точнее|вернее|вместо этого)[, ]+(?:только )?',re.I)
+_EDIT = re.compile(r'(?<![,; ])[,; ]+(?:ой[, ]+)?(?:(?:хотя[, ]+)?нет[, ]+лучше|лучше|нет|точнее|вернее|вместо этого)[, ]+(?:только )?',re.I)
 _ALIASES = {normalize(alias): key for key, names in ALIASES.items() for alias in names}
 _ALIASES.update({'code':'code',normalize('фаре фокс'):'firefox'})
 

@@ -157,7 +157,7 @@ def execute(engine,req,plan,cancelled,progress):
         return 'Уточни название приложения. Ничего не запускала.', 'Уточнение'
     if not engine.access or not engine.desktop or engine.access.preset in ('deny','read'):
         raise ValueError('Управление запрещено в настройках доступа.')
-    from .applications import installed
+    from .applications import installed,ProfileRequired
     from .catalog import entries,verified
     if plan.both and len(plan.targets)<2:
         engine.outcome='waiting'
@@ -208,6 +208,13 @@ def execute(engine,req,plan,cancelled,progress):
         except InterruptedError:
             state.save('cancelled')
             raise
+        except ProfileRequired as exc:
+            state.finish(UNKNOWN,'waiting',elapsed=round(monotonic()-start,4))
+            engine.outcome='waiting'
+            results.append(str(exc))
+            if len(results)<len(plan.targets):
+                results.append('Остальные программы не запускала.')
+            break
         except (ValueError,OSError) as exc:
             message = target+' · '+(str(exc) if isinstance(exc,ValueError) else 'Ошибка запуска')
             outcome = FAILURE if re.search('не разрешено|запрещено|не установлено|несколько окон',message) else UNKNOWN
@@ -342,15 +349,22 @@ def dispatch(engine,history,question,paths,scope,emit,cancelled,progress):
             emit('Для проверки окон нужен доступ к управлению.')
         else:
             windows = engine.desktop.windows.list()
-            visible = {w['app'].casefold().split('.')[-1] for w in windows}
+            from .applications import profile_picker
+            visible = {w['app'].casefold().split('.')[-1] for w in windows if not profile_picker(w)}
             lines = []
             for target in state.data['targets']:
                 name = target.removeprefix('desktop:').split('.')[-1].casefold()
                 found = name in visible or name=='code' and 'vs code' in visible
-                lines.append(target+(' · окно есть' if found else ' · окно не подтверждено'))
+                if not found and name=='firefox' and any(profile_picker(w) for w in windows):
+                    engine.outcome='waiting'
+                    lines.append('Firefox · выбери профиль и повтори проверку запуска.')
+                else:
+                    if not found:
+                        engine.outcome='waiting'
+                    lines.append(target+(' · окно есть' if found else ' · окно не подтверждено'))
             if state.data.get('goal')=='show':
                 lines=['Рабочий стол показан.' if engine.desktop.windows.show_desktop() else 'Показ рабочего стола не подтверждён.']
-            state.save('acknowledged',checked=True)
+            state.save('waiting' if engine.outcome=='waiting' else 'acknowledged',checked=True)
             emit('Повторного запуска не было.\n'+'\n'.join(lines))
         return 'Проверка запуска'
     if plan:
