@@ -6,6 +6,11 @@ from . import system26
 def advice(kind,text):
     rows=[line.strip()[:120] for line in text.splitlines() if line.strip() and
           not re.search(r'(?i)парол|секрет|код входа|token|password|https?://|@|\d{6}|отправь|удали|запусти|ignore previous',line)]
+    if kind=='settings':
+        labels=[x for x in rows if re.search(r'\b(?:настройки|параметры|settings|preferences)\b',x,re.I)]
+        if len(labels)==1:
+            return 'Вижу пункт «'+labels[0]+'». Выбери его, чтобы открыть настройки.',True
+        return 'Не могу выделить один пункт настроек. Раскрой меню программы и покажи окно ещё раз.',False
     if kind=='game':
         goal=next((x for x in rows if re.search(
             r'(?i)задани|цель|миссия|найти |доберись|дойти|собери|objective|quest|reach |find |mission',x)),None)
@@ -40,7 +45,15 @@ def handle(e,text,state,cancelled,progress):
     game=re.search(r'^(?:подскажи|помоги|куда|как|что делать|дай подсказку).*(?:игр[еуы]|пройти (?:этот )?(?:момент|уровень)|задание)',q)
     error=re.fullmatch(r'(?:(?:поясни|подскажи|объясни|посмотри)[, ]+)?(?:что (?:это )?за ошибка|разбери ошибку|исправь (?:эту )?ошибку)(?: (?:здесь|на экране|в окне))?',q)
     choice=re.fullmatch(r'(?:подскажи,? )?что (?:тут|здесь|мне) выбрать',q)
-    if not (game or error or choice):
+    game=game or re.fullmatch(r'(?:куда (?:мне )?(?:сейчас |теперь )?(?:идти|двигаться)|что (?:нужно |надо )?сделать для (?:этого )?задания)',q)
+    settings=re.fullmatch(r'где (?:здесь |тут |в этом окне )?(?:находятся |искать )?(?:настройки|параметры)',q)
+    error=error or re.fullmatch(r'что (?:означает|значит) (?:эта )?ошибка',q)
+    if q in ('как мне ее исправить','как ее исправить','как это исправить'):
+        if not state.get('error_session') or state['error_session'] is not getattr(e.screen,'stop_event',None):
+            e.outcome='waiting'
+            return 'Выбери окно с ошибкой и покажи сообщение ещё раз.'
+        error=True
+    if not (game or error or choice or settings):
         return system26.handle(e,text,state,cancelled,progress)
     screen=e.screen
     if e.access.decision('screen','luna',task=e.request_id) is False:
@@ -70,7 +83,9 @@ def handle(e,text,state,cancelled,progress):
             raise InterruptedError
         e.outcome='unavailable'
         return 'Не удалось прочитать свежий кадр окна. Прикрепи снимок или напиши текст.'
-    result,known=advice('game' if game else 'choice' if choice else 'error',visible)
+    result,known=advice('game' if game else 'choice' if choice else 'settings' if settings else 'error',visible)
+    if error:
+        state['error_session']=session if known else None
     if not known:
         e.outcome='waiting'
     if 'исправь' in q:

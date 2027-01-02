@@ -116,6 +116,13 @@ class Access:
                     self.generation += 1
 
     def decision(self,category,app='*',scope='*',task='',consume=False):
+        from .trace26 import active
+        result = self._decision(category,app,scope,task,consume)
+        if (row := active.get()) is not None and category in CATEGORIES:
+            row.rules.add(category+'='+{True:'allow',False:'deny',None:'policy'}[result])
+        return result
+
+    def _decision(self,category,app,scope,task,consume):
         """Return None for the legacy policy. Only consume at the operation boundary."""
         if category not in CATEGORIES:
             return False

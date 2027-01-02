@@ -203,6 +203,7 @@ class Window(QWidget):
         self.generation=0
         self.chat_keys={}
         self.pending_enter = None
+        self.command_queue = []
         self.partial = ''
         self.stream_key = None
         self.history = []
@@ -1387,7 +1388,47 @@ class Window(QWidget):
         self.notice.setText('Запрос в очереди. Нажми Стоп для отмены.')
         self.fit_hero()
 
+    def enqueue_command(self, text, started):
+        """Queue explicit standalone commands only, never consent or a follow-up."""
+        import re
+        from .applications import CATALOG
+        from .memory import SECRET
+        if self.paths() or os.getenv('LUNA_NO_QUEUE')=='1' or len(text)>160 or SECRET.search(text):
+            return False
+        q=text.casefold().strip(' !?.')
+        fact=re.fullmatch(r'(?:покажи|перечисли|назови) (?:открытые (?:окна|программы|вкладки)|предпочтения)|'
+                          r'самодиагностика|диагностика инструментов|какая у тебя модель|'
+                          r'(?:найди|поищи) файлы (?:с именем )?[\w-]{2,52}',q)
+        app=re.fullmatch(r'(?:открой|запусти) ([\w -]+)',q)
+        if not fact and not (app and (app[1] in ('браузер','файловый менеджер') or
+                                      any(app[1] in names for names in CATALOG.values()))):
+            return False
+        if len(self.command_queue)>=10:
+            self.notice.setText('В очереди уже 10 запросов. Черновик сохранён.')
+            return True
+        self.command_queue.append((self.enter_scope()[:-2],text,started))
+        self.input.clear()
+        self.save_draft()
+        self.notice.setText(f'В очереди {len(self.command_queue)}. Стоп отменит всю очередь.')
+        return True
+
+    def drain_commands(self, job):
+        scope,text,entered=self.command_queue[0]
+        if (job.cancelled or job.error or job.outcome!='ok' or self.intro or
+                self.input.toPlainText() or scope!=self.enter_scope()[:-2] or
+                perf_counter()-entered>90):
+            count=len(self.command_queue)
+            self.command_queue.clear()
+            self.notice.setText(f'Очередь остановлена. Не запущено запросов · {count}.')
+            return
+        self.command_queue.pop(0)
+        self.input.setPlainText(text)
+        self.send(queued_at=entered)
+        if not self.job:
+            self.command_queue.clear()
+
     def emergency(self):
+        self.command_queue.clear()
         self.engine.desktop.controller.stop.set()
         if self.pending_enter or (self.job and self.job.args and not self.job.cancelled):
             self.action()
@@ -1414,6 +1455,7 @@ class Window(QWidget):
             self.animate()
 
     def action(self):
+        self.command_queue.clear()
         if self.pending_enter:
             self.pending_enter = None
             self.kit.send_icon(False)
@@ -1541,6 +1583,8 @@ class Window(QWidget):
                     self.save_draft()
                     self.draw()
                     return
+            if self.enqueue_command(q,started):
+                return
             self.notice.setText('Задача выполняется. Черновик сохранён. Пауза и Стоп доступны в Ctrl+Shift+J.')
             return
         if self.pending_enter:
@@ -1899,6 +1943,9 @@ class Window(QWidget):
             else:
                 self.notice.setText(job.error or 'Проверь черновик и результат предыдущей операции перед отправкой.')
 
+        elif self.command_queue:
+            self.drain_commands(job)
+
     def painted(self,summary,folder,trace):
         if self.folder==folder and self.engine.request_id==summary['request_id']:
             summary.update(first_paint=trace.first_paint,last_paint=trace.last_paint,ready=trace.ready,
@@ -1920,6 +1967,7 @@ class Window(QWidget):
             self.notice.setText('Не удалось сохранить диагностику.')
 
     def closeEvent(self,event):
+        self.command_queue.clear()
         from .hotkey26 import stop
         stop(self)
         self.idle_check.stop()

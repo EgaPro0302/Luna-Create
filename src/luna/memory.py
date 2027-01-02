@@ -270,3 +270,24 @@ def search_chats(folder,chat,topic,cancelled):
                 if len(hits)==3:
                     break
     return 'Из прошлых диалогов\n'+'\n'.join(hits) if hits else 'В последних 3000 доступных репликах совпадений нет.'
+
+
+def profile_summary(folder,access):
+    """Only explicit facts and confirmed choices. No history or inferred claims."""
+    from .choices26 import read,describe
+    from pathlib import Path
+    lines=[]
+    file=Path(folder)/'history.sqlite3' if folder else None
+    if file and file.is_file():
+        db=sqlite3.connect(file.resolve().as_uri()+'?mode=ro',uri=True)
+        try:
+            lines=[cat+' · '+body for _,cat,body in facts(db) if not SECRET.search(body)]
+        finally:
+            db.close()
+    if access:
+        for key,row in read(access).items():
+            if row['confirmed']:
+                label=describe(key,row['value'])
+                if not SECRET.search(label):
+                    lines.append('Выбор · '+label)
+    return '\n'.join(lines[:40]) or 'В этом профиле нет подтверждённых записей.'

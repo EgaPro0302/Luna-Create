@@ -80,7 +80,7 @@ class Engine:
 
     def forget_chat(self,chat):
         self.dialogue.forget(self.folder,chat)
-        for mapping in (self.groups,self.web_sources,self.selections,self.receipts,self.last_files,self.order_prompts,self.topic_prompts,self.checkpoints):
+        for mapping in (self.groups,self.web_sources,self.selections,self.receipts,self.last_files,self.created_files,self.order_prompts,self.topic_prompts,self.checkpoints):
             for key in tuple(mapping):
                 if key[:2]==(self.folder,chat):
                     del mapping[key]
@@ -316,7 +316,7 @@ class Engine:
         return self.dialogue.run(self,history,question,paths,scope,emit,status,cancelled,progress)
 
     def _turn(self,history,question,paths,scope,emit,status,cancelled,progress):
-        turn_key=(self.folder,scope[0],self.tool_root)
+        turn_key=self.screen_scope=(self.folder,scope[0],self.tool_root)
         previous_web=self.web_sources.get(turn_key)
         if previous_web and paths:
             previous_web[4].active=False
@@ -327,6 +327,11 @@ class Engine:
             if clock:=local_clock(question):
                 emit(clock)
                 return 'Часы компьютера'
+            if re.fullmatch(r'(?:(?:покажи|расскажи),? )?что (?:ты )?(?:обо мне (?:помнишь|запомнила)|(?:помнишь|запомнила) обо мне)[?!.]*',question,re.I):
+                from .memory import profile_summary
+                enabled=len(scope)<6 or scope[5]
+                emit(profile_summary(self.folder,self.access) if enabled else 'Память отключена.')
+                return 'Память'
             reply=preference(self,question)
             if reply:
                 emit(reply)

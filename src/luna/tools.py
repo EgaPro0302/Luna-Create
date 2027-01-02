@@ -175,7 +175,9 @@ def complete(client, model, messages, tokens, *, allow_partial=False, stream_pie
                    max_tokens=tokens,**options)
     trace = current.get()
     if trace:
-        trace.begin_call(model,'planner' if messages and messages[0].get('content')==PROMPT else 'answer',client=client,messages=messages)
+        schema=options.get('response_format',{}).get('json_schema',{}).get('name')
+        planner=schema in ('action','step','goal') or messages and messages[0].get('content')==PROMPT
+        trace.begin_call(model,'planner' if planner else 'answer',client=client,messages=messages)
     if stream_piece is None:
         result = client.post('/v1/chat/completions',json=payload).raise_for_status().json()
         if trace:

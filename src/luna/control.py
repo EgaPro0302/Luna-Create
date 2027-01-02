@@ -4,7 +4,7 @@ import shutil
 import sqlite3
 from PySide6.QtCore import QProcess,QThread,Qt,QTimer
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QHBoxLayout,QLabel,QPushButton,QComboBox,
-    QMessageBox,QPlainTextEdit)
+    QMessageBox,QPlainTextEdit,QCheckBox)
 from .backups import backup
 from . import qwen35 as q
 from .config import profiles,public_name,ROOT,RUNTIME,MODEL,LARGER_MODEL,LARGER_FILE,LARGER_SHA,FLASH
@@ -52,6 +52,22 @@ class Control(QDialog):
         self.result.setWordWrap(True)
         self.result.setTextInteractionFlags(Qt.TextSelectableByMouse)
         self.box.addWidget(self.result)
+        tracing = QCheckBox('Диагностика маршрутов · последние 40 запросов в памяти')
+        dialogue = self.engine.dialogue
+        tracing.setChecked(dialogue.tracing)
+        log = QPlainTextEdit(readOnly=True)
+        log.setMaximumHeight(100)
+        log.setPlainText('\n'.join(row.describe() for row in reversed(tuple(dialogue.traces))))
+        log.setVisible(tracing.isChecked())
+        def toggle(enabled):
+            dialogue.tracing = enabled
+            if not enabled:
+                dialogue.traces.clear()
+                log.clear()
+            log.setVisible(enabled)
+        tracing.toggled.connect(toggle)
+        self.box.addWidget(tracing)
+        self.box.addWidget(log)
         self.buttons = []
         for items in [[('Загрузить',self.load),('Остановить',self.stop),('Настройки',parent.options),
                        ('Проверить SHA-256',self.verify)],

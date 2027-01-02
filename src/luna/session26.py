@@ -23,6 +23,8 @@ class Turn:
 class Dialogue:
     def __init__(self):
         self.by_chat={}
+        self.tracing=False
+        self.traces=deque(maxlen=40)
         self.owner=Lock()
 
     def state(self,key):
@@ -45,11 +47,15 @@ class Dialogue:
             engine.topic_prompts.pop(key,None)
             engine.pending_plan=None
             self.state(key).pop('offer',None)
+            self.state(key).pop('sequence',None)
         q=text.casefold().strip(' !?.')
         if auto and re.match(r'^(?:начн[её]м заново|забудь контекст|новая тема|сменим тему)\b',q):
-            self.forget(*key[:2])
+            engine.forget_chat(scope[0])
         state=self.state(key)
         state['task_id']=engine.request_id
+        from .choices26 import YES,NO,RESUME
+        if not auto or q not in YES|NO|RESUME:
+            state.pop('sequence',None)
         for field in ('proposed_goal','choose_site_browser'):
             if not auto or field=='proposed_goal' and q not in ('да','давай','подтверждаю','открывай','нет','отмена','не надо'):
                 state.pop(field,None)
@@ -59,7 +65,6 @@ class Dialogue:
                     state.pop(field,None)
         rights=getattr(engine.access,'generation',0)
         if 'offer' in state:
-            from .choices26 import YES,NO
             if not auto or q not in YES|NO:
                 state.pop('offer',None)
         if auto and (q in ('стоп','останови всё','останови все','отмени задачу') or
@@ -99,6 +104,10 @@ class Dialogue:
             if cancelled() and getattr(engine.receipt,'request_id',None)!=engine.request_id:
                 raise InterruptedError
             emit(value)
+        from . import trace26
+        route=trace26.Route() if self.tracing else None
+        token=trace26.active.set(route)
+        source=''
         try:
             if auto and explain_only(text):
                 state.pop('offer',None)
@@ -116,6 +125,7 @@ class Dialogue:
         except InterruptedError:
             turn.outcome=engine.outcome='cancelled'
             state.pop('offer',None)
+            state.pop('sequence',None)
             state.pop('demo',None)
             state.pop('music_wait',None)
             if engine.access:
@@ -126,6 +136,10 @@ class Dialogue:
             turn.outcome=engine.outcome='error'
             raise
         finally:
+            trace26.active.reset(token)
+            if route and self.tracing:
+                route.finish(engine,source,turn.outcome)
+                self.traces.append(route)
             state['events'].append((turn.request,turn.outcome,round(monotonic()-turn.started,2)))
             if engine.access and hasattr(engine.access,'clear_task'):
                 engine.access.clear_task(engine.request_id)
@@ -135,6 +149,9 @@ def dispatch(engine,text,scope,state,cancelled,progress):
     if not engine.access:
         return
     from . import navigator26, files26, choices26, assist26, handoff26, goals26, fields26
+    from .sequence26 import execute
+    if (sequence:=execute(engine,text,scope,state,cancelled,progress)) is not None:
+        return sequence,'План действий'
     for handler,label in ((fields26.handle,'Поля окна'),(handoff26.handle,'Ввод и отправка'),(choices26.handle,'Предпочтения'),(assist26.handle,'Помощь'),
                           (goals26.handle,'Сайты и приложения'),(navigator26.handle,'Браузер и медиа'),(files26.handle,'Файлы')):
         if cancelled():
@@ -143,6 +160,8 @@ def dispatch(engine,text,scope,state,cancelled,progress):
             continue
         result=handler(engine,text,state,cancelled,progress)
         if result is not None:
+            from .trace26 import observe
+            observe(label)
             return result,label
     if (text.casefold().strip(' !?.')=='да' and
             not engine.pending_order and not engine.pending_plan and not engine.pending_topic and

@@ -54,6 +54,11 @@ jobs:
           .venv/bin/python tests/astra_input.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
           .venv/bin/python tests/status22.py
           .venv/bin/python tests/tasks22.py
+          PYTHONPATH=src:. .venv/bin/python tests/tasks26.py
+          PYTHONPATH=src:. .venv/bin/python tests/queue26.py
+          PYTHONPATH=src:. .venv/bin/python benchmarks/qt_requests26.py
+          for script in firefox/extension/*.js; do node --check "$script"; done
+          .venv/bin/python -m py_compile firefox/host.py
           .venv/bin/python tests/sound22.py
           .venv/bin/python benchmarks/accept_dev20.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"
           .venv/bin/python benchmarks/scenarios_v1.py 2>&1 | tee "$RUNNER_TEMP/luna-checks.log"

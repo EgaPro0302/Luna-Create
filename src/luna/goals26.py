@@ -41,6 +41,13 @@ def target(text):
     if len(text)>180 or re.search(r'[«»"\x60/:@\\\n]', text):
         return
     q=clean(text)
+    # A conversational navigation request must still identify one known
+    # destination. Keep the explicit browser, and never search unknown slang.
+    indirect=re.fullmatch(r'(?:мне бы|хочу|мне надо) (?:(?:щас|сейчас) )?(?:(?:зайти|попасть) )?(?:в|на) (.+?)(?: попасть| зайти)?',q)
+    if indirect and indirect[1] in services():
+        return Goal('site',indirect[1])
+    q=re.sub(r'^(зайди|перейди)(?:-ка| ка)(?: ты)?(?: мне)? ',r'\1 ',q)
+    q=re.sub(r' в новой вкладке$', '',q)
     m=re.fullmatch(r'(?:(?:в браузере|в интернете) )?(открой|запусти|зайди|перейди|откройте|открой-ка) (.+)',q)
     if not m:
         return
@@ -74,6 +81,8 @@ def target(text):
         body=body.split(' ',1)[1]
     if not re.fullmatch(r'[а-яa-z0-9][а-яa-z0-9 .-]{0,62}',body):
         return
+    if body in ('вкшечку','вкшку'):
+        body='вк'
     if body in services():
         return Goal('site',body,handler)
     if explicit and web.safe_url('https://'+body+'/'):
@@ -201,15 +210,6 @@ SCHEMA={
     'properties':{'intent':{'type':'string','enum':['application','website','files','chat']},
                   'subject':{'type':'string','maxLength':64}}
 }
-PROMPT=(
-    'Классифицируй текущую просьбу. application — открыть программу, website — перейти на сайт, '
-    'files — найти локальные файлы по имени, chat — всё остальное, в том числе вопрос, '
-    'совет, запрет, условие, пример или несколько действий. В subject скопируй точное название '
-    'объекта из просьбы без глагола и предлога, сохрани регистр. Для chat оставь пустую строку. '
-    'Не придумывай названия, пути и адреса. Верни только JSON.'
-)
-
-
 def candidate(text):
     """Unresolved operator requests only. Avoid routing ordinary chat twice."""
     q=clean(text)
@@ -245,28 +245,60 @@ def proposal(data,text):
     if kind=='website':
         return Goal('site' if clean(name) in services() else 'discover',clean(name))
     if kind=='files':
+        if not re.search(r'\b(?:файл(?:ы|а|ов)?|документ\w*)\b',text,re.I):
+            raise ValueError('Нет явного указания на локальный файл.')
         return Goal('files',name)
     raise ValueError('Неизвестный вид запроса.')
 
 
-def infer(e,client,text,state,cancelled,progress):
+def allowed_intents(e):
+    # Re-observe the policy on every proposal. Never consume a permission here.
+    options=['chat']
+    if e.desktop and e.access.preset not in ('deny','read'):
+        options.append('application')
+        if web.mode(e.access) in ('ask','auto') and e.access.decision('network') is not False:
+            options.append('website')
+    if e.tool_root and not e.access.blocked('list_directory'):
+        options.append('files')
+    return options
+
+
+def infer(e,client,text,state,cancelled,progress,*,previous=''):
     from .tools import complete,_parse
+    from copy import deepcopy
     progress('','Определяю цель и объект')
-    correction=''
-    for _ in range(2):
-        if cancelled():
+    generation=e.access.generation
+    for attempt in range(2):
+        if cancelled() or e.access.generation!=generation:
             raise InterruptedError
+        options=allowed_intents(e)
+        if options==['chat']:
+            break
+        schema=deepcopy(SCHEMA)
+        schema['properties']['intent']['enum']=options
+        descriptions={'application':'открыть программу','website':'перейти на сайт',
+                      'files':'найти локальные файлы по имени','chat':'остальное или вопрос'}
+        system=('Выбери одно действие. '+', '.join(k+' — '+descriptions[k] for k in options)+
+                '. В subject скопируй точное название объекта из просьбы без глагола и предлога, '
+                'сохрани регистр. Для chat оставь пустую строку. Верни только JSON.')
+        if previous:
+            system+=' Проверен предыдущий шаг '+previous+'.'
+        if attempt:
+            system+=' Проверь поля. Объект должен дословно встречаться в запросе.'
         try:
-            raw=complete(client,e.model,[dict(role='system',content=PROMPT+correction),
+            raw=complete(client,e.model,[dict(role='system',content=system),
                dict(role='user',content=text)],80,
-               response_format={'type':'json_schema','json_schema':dict(name='goal',schema=SCHEMA)})
-            if cancelled():
+               response_format={'type':'json_schema','json_schema':dict(name='goal',schema=schema)})
+            if cancelled() or e.access.generation!=generation:
                 raise InterruptedError
-            goal=proposal(_parse(raw),text)
+            data=_parse(raw)
+            goal=proposal(data,text)
             if goal is None:
                 break
+            if data['intent'] not in options or goal.kind in ('site','discover') and 'website' not in options:
+                raise ValueError
             return offer(e,goal,state)
         except ValueError:
-            correction=' Проверь поля. Объект должен дословно встречаться в запросе.'
+            continue
     if re.match(r'^(?:открой|запусти|зайди|перейди)\b',clean(text)):
         return _reply(e,'waiting','Что открыть — приложение из меню, файл или сайт? Уточни название.')
