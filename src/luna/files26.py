@@ -44,7 +44,7 @@ _RANK = re.compile(
     r'(?: (?:файл[ае]?|документ[ае]?|результат[ае]?|папки))?'
     r'(?: из (?:них|списка|(?:показанных|найденных|этих)(?: (?:файлов|документов|результатов))?|результатов(?: поиска)?))?'
     r'( с конца)?',re.I)
-_SELECTED = re.compile(rf'({_VERB}) (?:его|нем|нем текст|выбранный(?: файл| документ)?|этот (?:файл|документ)|этом файле)',re.I)
+_SELECTED = re.compile(rf'({_VERB}) (?:его|ее|эту папку|нем|нем текст|выбранный(?: файл| документ)?|этот (?:файл|документ)|этом файле)',re.I)
 _PAGE = 50
 _MAX_RESULTS = 500
 
@@ -78,6 +78,9 @@ class Query:
     broad: bool = False
     method: str = 'name'
     multiple: bool = False
+    suffixes: tuple = ()
+    current: bool = False
+    newest: bool = False
 
 
 def syntax(text):
@@ -90,7 +93,7 @@ def syntax(text):
 # or content access. Conflicting methods require a new choice.
 _METHODS = {
     'name': ('по названию','по имени','с именем','под названием'),
-    'text': ('со словом','с текстом','по содержимому','по содержанию','с фразой'),
+    'text': ('со словом','с текстом','по содержимому','по содержанию','с фразой','по фразе'),
     'semantic': ('по смыслу',),
     'ocr': ('с надписью',),
 }
@@ -114,16 +117,45 @@ def search_method(body,previous=None):
 
 
 def query(text):
+    # Keep syntax separate from literals: a filename can itself contain a
+    # date, a service name or an instruction.
+    typed = re.fullmatch(
+        r'((?:найди|поищи|отыщи|ищи)(?: и открой)? (?:мне )?(?:все )?)'
+        r'(последний измен[её]нный |самый свежий )?'
+        r'(текстовы[йе] (?:документ[ы]?|файлы?)|pdf|txt|docx|xlsx|изображения|вложенную папку)'
+        r'(?: (.*))?',text,re.I)
+    suffixes = ()
+    newest = False
+    if typed:
+        from .pdf_search import REQUEST as page_request
+        if page_request.fullmatch(text.strip(' !?.')):
+            return
+        verb,latest,kind,tail=typed.groups()
+        newest=bool(latest)
+        kind=folded(kind)
+        if kind.startswith('вложенн'):
+            noun='папку'
+        else:
+            noun='файлы'
+            suffixes=(('.txt','.md','.log') if kind.startswith('текстовы') else
+                      tuple(IMAGES) if kind=='изображения' else ('.'+kind,))
+        text=verb+noun+' '+(tail or '*')
+    text=re.sub(r'^((?:найди|поищи|отыщи|ищи) (?:все )?(?:файлы|документы)),? '
+                r'(?:которые я (?:изменял[а]?|изменил[а]?|менял[а]?)|измен[её]нные) '
+                r'(сегодня|вчера|позавчера)\b',r'\1 за \2',text,flags=re.I)
     m = _SEARCH.fullmatch(text)
     if not m:
         return
     verb,noun,body = m.groups()
+    if folded(noun).startswith(('папк','каталог')):
+        body=re.sub(r'^с проектом ','',body,flags=re.I)
     pattern = syntax(body)
     if re.search('[«»"“”„]',pattern):
         raise ValueError('Закрой кавычки вокруг имени или текста.')
     if re.search(r'\b(?:по страницам|на рабочем столе|по номеру)\b',pattern,re.I):
         return
-    local = bool(re.search(r'\b(?:только здесь|в этой папке|только в ней)\b',pattern,re.I))
+    current = bool(re.search(r'\b(?:в этой папке|только в ней|только здесь)\b',pattern,re.I))
+    local = current
     if m:=re.search(r'(?:^|,? )(?:(?:только здесь|(?:только )?в этой папке|только в ней|во всех папках|включая подпапки)(?:,? |$))+$',pattern,re.I):
         body = body[:m.start()]
     if m:=re.match(r'(?:только здесь|(?:только )?в этой папке|только в ней),? ',syntax(body),re.I):
@@ -133,6 +165,8 @@ def query(text):
         sub = clean(body[m.start(1):])
         body,local = body[:m.start()],True
     body,method = search_method(body)
+    if method=='text' and re.search(r' внутри$',syntax(body),re.I):
+        body=body[:-7].strip()
     size,day = 0,''
     if m:=re.search(r'(?:^| )за (\d\d\.\d\d\.\d{4}|сегодня|вчера|позавчера)$',body,re.I):
         if m[1][0].isdigit():
@@ -158,10 +192,13 @@ def query(text):
     if method=='name' and (ext:=re.fullmatch(r'(?:с расширением|формата|типа) \.?([a-z0-9]{1,12})',body,re.I)):
         name = '*.'+ext[1]
     return Query(name,folded(noun).startswith(('каталог','папк')),method!='name',local,bool(verb),
-                 sub,size,day,method=method,multiple=folded(noun).endswith(('ы','и')))
+                 sub,size,day,method=method,multiple=folded(noun).endswith(('ы','и')),
+                 suffixes=suffixes,current=current,newest=newest)
 
 
 def score(spec,name,info):
+    if spec.suffixes and Path(name).suffix.casefold() not in spec.suffixes:
+        return 0
     if (spec.size>0 and info.st_size<=spec.size or spec.size<0 and info.st_size>=-spec.size
             or spec.day and datetime.fromtimestamp(info.st_mtime).strftime('%d.%m.%Y')!=spec.day):
         return 0
@@ -188,12 +225,14 @@ class Operation:
         self.generation = self.access.generation
         self.task = state.get('task_id',getattr(engine,'request_id',''))
         self.root = Path(engine.tool_root)
-        self.grants = set()
+        self.grants = {}
         self.key = (getattr(engine,'folder',None),state.get('chat_id'),engine.tool_root)
         self.vector = None
 
     def select(self,item):
         self.state['selected26'] = item
+        if self.state['query26'].folder:
+            self.state['folder26'] = item
         if item.root==self.root and not self.state['query26'].folder and hasattr(self.engine,'receipts'):
             self.engine.receipts[self.key] = item
             self.engine.last_files[self.key] = item.path
@@ -251,14 +290,18 @@ class Operation:
 
     def permit(self,root,group):
         self.check()
+        identity = stamp(validate_root(root).stat())[:2]
         if (root,group) in self.grants:
+            if (self.grants[root,group]!=identity or
+                    self.access.decision(group,'luna',str(root),self.task) is False):
+                raise PermissionError('Папка или права изменились. Повтори запрос.')
             return
         verdict = self.access.decision(group,'luna',str(root),self.task,consume=True)
         tool = {'list':'search_files','read':'read_file','write':'create_file'}[group]
         if verdict is False or verdict is None and not self.access.allows(root,tool):
             label = {'list':'список','read':'чтение','write':'запись'}[group]
             raise PermissionError(f'Нет разрешения на {label} в папке {root}. Проверь «Доступ».')
-        self.grants.add((root,group))
+        self.grants[root,group]=identity
 
     def reply(self,status,message):
         self.check()
@@ -287,6 +330,14 @@ class Operation:
         return roots,spec
 
     def search(self,spec):
+        if spec.current and (folder:=self.state.get('folder26')):
+            self.verify_folder(folder)
+            spec=replace(spec,sub=str(folder.trusted_path),current=False)
+        elif spec.current and self.state.get('found26') and self.state['query26'].folder:
+            return self.reply('waiting','Какую папку из показанного списка выбрать? Укажи номер.')
+        if spec.folder:
+            self.state.pop('folder26',None)
+        self.state.pop('read26',None)
         for attr in ('receipts','last_files','selections'):
             getattr(self.engine,attr,{}).pop(self.key,None)
         self.state.pop('found26',None)
@@ -387,7 +438,8 @@ class Operation:
                                                     continue
                                             item = Receipt(root,'/'.join(parts+[name]),stamp(s))
                                             count += 1
-                                            found.append((-rank,natural_key(item.path),item))
+                                            found.append((-s.st_mtime_ns if spec.newest else -rank,
+                                                          natural_key(item.path),item))
                                             if len(found)>2*_MAX_RESULTS:
                                                 found.sort(key=lambda t:t[:2])
                                                 del found[_MAX_RESULTS:]
@@ -415,6 +467,9 @@ class Operation:
         self.check()
         self.progress('',f'Проверено {scanned} · совпадений {count}')
         found.sort(key=lambda t:t[:2])
+        if spec.newest and found:
+            found = [row for row in found if row[0]==found[0][0]]
+            count=len(found)
         self.state['matches26'] = [item for _,_,item in found[:_MAX_RESULTS]]
         rows = self.state['matches26'][:_PAGE]
         limits = ('\nПропущено · '+', '.join(f'{why} ({n})' for why,n in pending.items())) if pending else ''
@@ -438,11 +493,20 @@ class Operation:
             return self.reply('waiting',f'В {scope} совпадений нет. Помнишь часть названия или расширение?')
         if len(rows)==1:
             self.select(rows[0])
-        if (len(rows)==1 and (spec.open or not spec.multiple) and -found[0][0]==5 and not pending and not spec.folder
+        if (len(rows)==1 and (spec.open or not spec.multiple and not spec.broad) and -found[0][0]==5 and not pending and not spec.folder
                 and Path(rows[0].path).suffix.casefold() in DOCUMENTS+IMAGES):
             if spec.open or self.access.allows(rows[0].root,'read_file'):
                 return self.open(rows[0],False)
         return self.show(count,limits)
+
+    def verify_folder(self,item):
+        """A bound folder may gain children, but cannot change identity."""
+        self.permit(item.root,'list')
+        with directory_root(validate_root(item.root)) as base, directory(base,components(item.path)) as fd:
+            info=os.fstat(fd)
+            if stamp(info)[:2]!=item.revision[:2] or mounted(fd)!=mounted(base):
+                raise ValueError('Выбранная папка изменилась. Выбери её заново.')
+            return replace(item,revision=stamp(info))
 
     def verify(self,item):
         self.permit(item.root,'list')
@@ -493,6 +557,8 @@ class Operation:
                 text = text[:3000]+'\n[Показано начало документа]'
             status = 'Выполнено'
             self.select(item)
+            prior=self.state.get('read26',())
+            self.state['read26']=[r for r in prior if r!=item][-1:]+[item]
             return self.reply('partial' if '[Показано начало документа]' in text else 'ok',
                               text if text.strip() else 'Файл пуст.')
         finally:
@@ -547,8 +613,10 @@ class Operation:
         if rows is None:
             return
         spec = self.state['query26']
+        if re.fullmatch(r'(?:ищи|поищи|посмотри) (?:получше|по?глубже|глубже|тщательнее)(?:, (?:она?|он[ои]) точно (?:где-то |там )?есть)?',q):
+            return self.search(replace(spec,broad=True,open=False))
         if q in ('не помню','не знаю','ищи дальше','продолжи поиск') and not rows:
-            return self.search(replace(spec,broad=True))
+            return self.search(replace(spec,broad=True,open=False))
         if not rows:
             return
         if q in ('покажи найденные','покажи результаты','покажи найденное','покажи результаты поиска'):
@@ -577,6 +645,8 @@ class Operation:
                 return self.reply('ok','\n'.join(item.path for item in rows[pick]))
         selected = _SELECTED.fullmatch(q)
         if selected or q in ('открой рядом','открой в папке','покажи в папке'):
+            if q.endswith((' ее',' эту папку')) and not spec.folder:
+                return
             item = self.state.get('selected26')
             if not item:
                 return self.reply('waiting','Какой номер из показанных выбрать?')
@@ -598,7 +668,10 @@ class Operation:
             self.state['summary26'] = len(chosen),''
             self.state.pop('selected26',None)
             return answer
-        return self.act(chosen[0],m[1])
+        verb=m[1]
+        if not verb and self.state.get('read26') and re.match(r'^(?:а |и )?теперь ',q):
+            verb='прочитай'
+        return self.act(chosen[0],verb)
 
     def batch(self,archive=None,target=None,undo=False):
         root = validate_root(self.root)
@@ -656,6 +729,8 @@ class Batch:
 
     def guard(self):
         self.op.check()
+        for area,group in self.op.grants:
+            self.op.permit(area,group)
         with directory_root(self.op.root) as current:
             if not os.path.samestat(os.fstat(self.base),os.fstat(current)):
                 raise ValueError('Папка изменилась.')
@@ -664,9 +739,7 @@ class Batch:
         if mounted(fd)!=self.mount:
             raise ValueError('Обнаружена вложенная точка монтирования.')
 
-    def destination(self,proposed):
-        parent,name = split(proposed)
-        occupied = set()
+    def plan_folders(self,parent):
         for i in range(len(parent)):
             sub = '/'.join(parent[:i+1])
             if sub in self.reserved:
@@ -678,6 +751,11 @@ class Batch:
                         self.folders[sub] = stamp(os.fstat(fd))[:2]
                 except FileNotFoundError:
                     self.folders[sub] = None
+
+    def destination(self,proposed):
+        parent,name = split(proposed)
+        occupied = set()
+        self.plan_folders(parent)
         if not parent or self.folders['/'.join(parent)]:
             with directory(self.base,parent) as fd:
                 self.validate(fd)
@@ -717,7 +795,12 @@ class Batch:
                         or member.orig_filename!=member.filename or ':' in path):
                     raise ValueError('В ZIP есть ссылка, специальная или неподдерживаемая запись.')
                 if member.is_dir():
+                    if member.file_size or stat.S_ISREG(mode):
+                        raise ValueError('Некорректная запись каталога в архиве.')
+                    self.plan_folders(components(target+'/'+path))
                     continue
+                if stat.S_ISDIR(mode):
+                    raise ValueError('Каталог без завершающего разделителя в архиве.')
                 total += member.file_size
                 if member.file_size>20*MIB or total>64*MIB:
                     raise ValueError('Лимит распаковки 64 МиБ, один файл до 20 МиБ.')
@@ -786,11 +869,14 @@ class Batch:
             self.plan_sort()
             title = 'Сортировка'
             data = {}
-        if not self.moves:
+        new_folders=[name for name,identity in self.folders.items() if not identity]
+        if not self.moves and not new_folders:
             return self.op.reply('not_found','Нет обычных файлов для операции.')
         prefix = (archive+'\n') if archive else ''
         preview = prefix+f'Без замены файлов · {len(self.moves)}\n'+'\n'.join(
             f'{source} → {dest}' for source,dest,_ in self.moves)
+        if new_folders:
+            preview+='\nНовые папки\n'+'\n'.join(new_folders)
         self.confirm(title,preview)
         fs = os.fstatvfs(self.base)
         if fs.f_bavail*fs.f_frsize < sum(map(len,data.values()))+(len(data)+len(self.folders))*fs.f_frsize:
@@ -825,7 +911,8 @@ class Batch:
                 self.op.state['undo26'] = previous
         self.guard()
         self.op.access.record(title,'','Выполнено')
-        return self.op.reply('ok',f'{title} · проверено файлов {len(self.moves)}. Для отката скажи «Отмени изменения».')
+        return self.op.reply('ok',f'{title} · проверено файлов {len(self.moves)}, новых папок {len(new_folders)}. '
+                             'Для отката скажи «Отмени изменения».')
 
     def rollback(self):
         entry = self.op.state.get('undo26')
@@ -836,7 +923,7 @@ class Batch:
             raise ValueError('Для отката нужна исходная папка.')
         self.confirm('Откат изменений','\n'.join(
             f'{c.path} → {c.origin}' if c.origin else
-            ('Убрать пустую папку ' if c.folder else 'Удалить распакованный файл ')+c.path
+            ('Убрать пустую папку ' if c.folder else 'Удалить созданный файл ')+c.path
             for c in reversed(changes)))
         self.op.engine.effect_requested = True
         for change in reversed(changes.copy()):
@@ -887,8 +974,8 @@ def handle(engine,text,state,cancelled,progress):
     archive = _ZIP.fullmatch(text.removesuffix('.'))
     sort = _SORT.fullmatch(q)
     undo = q in ('отмени изменения','отменить изменения','откати изменения','отмени сортировку','отмени распаковку')
-    if not (spec or archive or sort or undo or 'found26' in state):
-        return
+    undo=undo or bool(state.get('undo26') and q=='отмени последнее действие'
+                      and state.get('undo_request26')==state.get('last_verified'))
     if not engine.tool_root or not engine.access:
         if spec or archive or sort or undo:
             engine.outcome='forbidden'
@@ -897,12 +984,17 @@ def handle(engine,text,state,cancelled,progress):
     op = Operation(engine,state,cancelled,progress)
     previous = state.get('undo26')
     try:
+        from . import workspace26
+        if (result:=workspace26.handle(op,text.removesuffix('.'),q)) is not None:
+            return result
         if spec:
             return op.search(spec)
         if archive:
             return op.batch(clean(archive[1]),clean(archive[2]) if archive[2] else None)
         if sort or undo:
             return op.batch(undo=undo)
+        if 'found26' not in state:
+            return
         if (op.key in getattr(engine,'selections',{}) or
                 re.match(r'(?:создай|запиши|добавь|перемести|переименуй|удали) ',q)):
             state.pop('selected26',None)
@@ -927,3 +1019,6 @@ def handle(engine,text,state,cancelled,progress):
         if isinstance(exc,ValueError) and not isinstance(exc,UnicodeError):
             return str(exc)
         return 'Не удалось проверить файл или папку. Проверь путь и подключение диска.'
+    finally:
+        if state.get('undo26') and state['undo26'] is not previous and state['undo26'][2]:
+            state['undo_request26']=op.task if 'current' in state else None
